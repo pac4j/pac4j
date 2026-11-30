@@ -9,6 +9,7 @@ import org.pac4j.core.context.WebContext;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.credentials.extractor.CredentialsExtractor;
+import org.pac4j.core.util.Announcement;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.Pac4jConstants;
 
@@ -21,7 +22,8 @@ import java.util.Optional;
  * To extract a remote IP address.
  * Search for headers as defined in an array.
  * The first match will be returned as specified for {@code enhanced for} iteration over arrays.
- * By default, if no proxy ip is setted ({@link #setProxyIp(String)}), only request from proxy IP will be accepted.
+ * Each configured header should contain a single client IP address. The entire value is passed to the authenticator.
+ * Set {@link #setProxyIp(String)} to accept headers only from that proxy.
  *
  * @author Jerome Leleu
  * @author Guilherme I F L Weizenmann
@@ -31,6 +33,11 @@ import java.util.Optional;
 @Setter
 @ToString
 public class IpExtractor implements CredentialsExtractor {
+
+    private static final Announcement ANNOUNCE_MULTIPLE_IPS = new Announcement(
+        "IpExtractor expects a single client IP address and received a value containing a comma. "
+            + "The authenticator receives the entire value. Configure your trusted proxy to overwrite the IP header "
+            + "with a single client address.");
 
     private List<String> alternateIpHeaders = Collections.emptyList();
 
@@ -75,7 +82,11 @@ public class IpExtractor implements CredentialsExtractor {
             return Optional.empty();
         }
 
-        return Optional.of(new TokenCredentials(ip.get()));
+        val address = ip.get();
+        if (address.contains(",")) {
+            ANNOUNCE_MULTIPLE_IPS.announce();
+        }
+        return Optional.of(new TokenCredentials(address));
     }
 
     private Optional<String> ipFromHeaders(WebContext context) {

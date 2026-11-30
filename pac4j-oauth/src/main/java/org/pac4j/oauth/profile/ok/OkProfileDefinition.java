@@ -58,7 +58,7 @@ public class OkProfileDefinition extends OAuthProfileDefinition {
     /** Constant <code>PIC_2="pic_2"</code> */
     public static final String PIC_2 = "pic_2";
 
-    private static final String API_BASE_URL = "http://api.ok.ru/fb.do?";
+    private static final String API_BASE_URL = "https://api.ok.ru/fb.do?";
 
     /**
      * <p>Constructor for OkProfileDefinition.</p>

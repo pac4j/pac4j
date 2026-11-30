@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Main concepts and components&#58;
+title: Main concepts and components
 seo_title: "Java security model: concepts and components | pac4j"
 description: "Understand pac4j's security model: authentication clients, authenticators, user profiles, authorizers, matchers and web integration components."
 ---

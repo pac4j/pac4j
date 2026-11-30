@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Matchers&#58;
+title: Matchers
 seo_title: "Request matchers, CORS and HTTP security headers | pac4j"
 description: "Configure when pac4j security applies to a request, manage CORS and HTTP security headers, and define custom request matchers."
 ---

@@ -1,6 +1,6 @@
 ---
 layout: idoc
-title: Implementations comparison regarding the version of pac4j&#58;
+title: Implementations comparison regarding the version of pac4j
 seo_title: "Core version compatibility by framework integration | pac4j"
 description: "Find the pac4j core versions used by framework integrations to choose compatible Java authentication and authorization libraries."
 ---

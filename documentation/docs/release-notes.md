@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Release notes&#58;
+title: Release notes
 seo_title: "Release notes for Java security and authentication | pac4j"
 description: "Review pac4j release notes for supported Java lines, including authentication features, security fixes, dependency updates and API changes."
 ---
@@ -16,6 +16,9 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - Fix a race condition in the `AzureAdIdTokenValidator` and the `AzureAdLogoutTokenValidator`: with the multi-tenant `{tenantid}` issuer, concurrent logins or back-channel logouts from different tenants could wrongly reject a valid token
 - SAML logout now rejects ambiguous or badly encoded parameter names in HTTP-Redirect messages
 - Improved `ConcurrentMapStore` write performance: each write checks a single bucket for expired entries, the buckets being checked in turn (`AbstractConcurrentMapStore.purgeExpired()` now purges one bucket per call)
+- Warn when `IpExtractor` receives a comma-separated IP address list
+- <u>Security</u>: fix the Ok profile URL to HTTPS (`OkClient`)
+- <u>Security</u>: fix bypass for specific OIDC / `HeaderClient` scenario
 
 **v6.6.1**:
 - The `JwtAuthenticator` now rejects a JWT whose `nbf` (not before) date is in the future
@@ -54,17 +57,17 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - `JwtAuthenticator`: reject RSA/EC-only encryption without a signature; warn for other encryption-only configurations
 
 **v6.5.9**:
-- Security fix: always apply the CSRF protection for direct clients after an indirect client authentication
+- <u>Security fix</u>: always apply the CSRF protection for direct clients after an indirect client authentication
 
 **v6.5.8**:
-- Security fix: the logout redirect URL is rejected if it contains a control character or a space (the browsers strip tabs and new lines before parsing a URL, which allowed an open redirect with `/<TAB>/evil.example.org`)
+- <u>Security fix</u>: the logout redirect URL is rejected if it contains a control character or a space (the browsers strip tabs and new lines before parsing a URL, which allowed an open redirect with `/<TAB>/evil.example.org`)
 
 **v6.5.7**:
 - OIDC: ProfileCreator - skip nonce when Bearer Access Token is used
 - SAML: OpenSAML can be initialized when a standalone Apache Xerces is on the classpath
 
 **v6.5.6**:
-- Security fixes/hardenings:
+- <u>Security fixes</u>/hardenings:
   - an unsigned SAML `LogoutRequest` can no longer destroy a session based on the `NameID` (when the IdP sends no `SessionIndex`) unless the signature is validated
   - fix an open redirect in the logout
   - fix the reversed profile type check of the `CheckProfileTypeAuthorizer` (this may change the outcome of existing type checks in both directions)
@@ -94,7 +97,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - respect `scope`, `token_endpoint_auth_method`, `request_object_signing_alg`, `id_token_signed_response_alg` and `response_types` claims from OpenID federation explicit registration response
 
 **v6.5.1**:
-- Security fix on the `pac4j-core` module
+- <u>Security fix</u> on the `pac4j-core` module
 
 **v6.5.0**:
 - Removed the GAE, CouchDB and SpringBoot modules
@@ -119,7 +122,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 **v6.4.1**:
 - Ensures proper initialization of `SAML2Configuration`
 - Expires the entity statement after `validityInDays` in `DefaultEntityConfigurationGenerator`
-- Security fixes on the `pac4j-core` and `pac4j-ldap` modules
+- <u>Security fixes</u> on the `pac4j-core` and `pac4j-ldap` modules
 
 **v6.4.0**:
 - Upgrade to Shiro v2.1 for security reasons. Defaults remain the ones of Shiro v1.13 though and will change in a future major version.
@@ -142,7 +145,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - Upgrade Jackson to v2.21.1 (annotations to v2.21)
 
 **v6.3.3**:
-- Security fix on the `pac4j-jwt` module
+- <u>Security fix</u> on the `pac4j-jwt` module
 
 **v6.3.2**:
 - Reinforce security in `PathMatcher`
@@ -204,7 +207,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - SAML2: `maximumAuthenticationLifetime` is set to `0` by default to disable the validation of `authnInstant` in SAML2 assertions.
 
 **v6.0.6**:
-- Security fix: cannot accept empty OIDC credentials
+- <u>Security fix</u>: cannot accept empty OIDC credentials
 
 **v6.0.5**:
 - Allow to force the reloading of the SAML metadata
@@ -272,13 +275,13 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - OIDC: Fix issue with rejected logout token (backchannel logout)
 
 **v5.7.11**:
-- Security fix on the `pac4j-core` module
+- <u>Security fix</u> on the `pac4j-core` module
 
 **v5.7.10**:
-- Security fixes on the `pac4j-core` and `pac4j-ldap` modules
+- <u>Security fixes</u> on the `pac4j-core` and `pac4j-ldap` modules
 
 **v5.7.9**:
-- Security fix on the `pac4j-jwt` module
+- <u>Security fix</u> on the `pac4j-jwt` module
 
 **v5.7.8**:
 - Fix the X509 `SubjectDN` parsing
@@ -287,7 +290,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - OIDC: prevent creating a profile from an unvalidated access token
 
 **v5.7.7**:
-- Security fix: cannot accept empty OIDC credentials
+- <u>Security fix</u>: cannot accept empty OIDC credentials
 
 **v5.7.6**:
 - De-duplicate user profile attribute values (avoid memory overconsumption)
@@ -329,7 +332,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 
 **v5.6.1**:
 - Allow to override the "computation" of the `defaultUrl` in the `DefaultLogoutLogic`
-- Security fix on the `logoutUrlPattern`
+- <u>Security fix</u> on the `logoutUrlPattern`
 
 **v5.6.0**:
 - Added a new `pac4j-springbootv3` module for Spring Boot v3 (JDK 17)
@@ -469,18 +472,18 @@ description: "Review pac4j release notes for supported Java lines, including aut
 ### JDK8:
 
 **v4.5.10**:
-- Security fix on the `pac4j-ldap` module
+- <u>Security fix</u> on the `pac4j-ldap` module
 
 **v4.5.9**:
-- Security fix on the `pac4j-jwt` module
+- <u>Security fix</u> on the `pac4j-jwt` module
 
 **v4.5.8**:
 - Only 'SAML version 2' in metadata
 - Fix `ConcurrentModificationException` in `ProfileManager.removeOrRenewExpiredProfiles`
-- Security fix: cannot accept empty OIDC credentials
+- <u>Security fix</u>: cannot accept empty OIDC credentials
 
 **v4.5.7**:
-- Security fix on the `logoutUrlPattern`
+- <u>Security fix</u> on the `logoutUrlPattern`
 
 **v4.5.6**:
 - Fix [CVE-2022-22965](https://spring.io/blog/2022/03/31/spring-framework-rce-early-announcement)

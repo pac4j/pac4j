@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Security filter&#58;
+title: Security filter
 seo_title: "Protect Java application URLs with security filters | pac4j"
 description: "Configure pac4j security filters to authenticate requests, apply authorizers and matchers, and handle login redirects or access-denied responses."
 ---

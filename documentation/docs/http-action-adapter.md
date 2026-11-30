@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: HTTP action adapter&#58;
+title: HTTP action adapter
 seo_title: "HTTP action adapters for Java web frameworks | pac4j"
 description: "Learn how pac4j HTTP action adapters translate authentication and authorization outcomes into responses for your Java web framework."
 ---

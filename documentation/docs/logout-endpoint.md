@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Logout endpoint&#58;
+title: Logout endpoint
 seo_title: "Java logout and single logout configuration | pac4j"
 description: "Configure local logout, session destruction, identity provider logout and redirect validation with the pac4j logout endpoint."
 ---

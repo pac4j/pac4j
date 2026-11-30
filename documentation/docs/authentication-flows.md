@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Authentication flows&#58;
+title: Authentication flows
 seo_title: "Java authentication flows: web login and REST APIs | pac4j"
 description: "Understand pac4j's redirect-based login for web applications and direct authentication for web services, including credential validation and user profiles."
 ---

@@ -1,6 +1,6 @@
 ---
 layout: alldoc
-title: <i class="fa fa-user" aria-hidden="true"></i> All <i>pac4j</i> engine/core documentations&#58;
+title: All <i>pac4j</i> engine/core documentations
 seo_title: "Java security documentation by version | pac4j"
 description: "Browse current and archived pac4j documentation by release to find the Java authentication and authorization reference for your version."
 ---
@@ -16,7 +16,7 @@ description: "Browse current and archived pac4j documentation by release to find
     .jdk-label { margin-top: 1.4rem; margin-bottom: .7rem; }
 </style>
 
-<p class="caption">MAJOR: ⚠️ public API breaking changes + 🧹 CLEANUP of deprecated classes &mdash; MINOR: small runtime breaking changes, no public API breaking changes, classes are deprecated</p>
+<p class="caption">MAJOR: ⚠️ JDK / public API breaking changes + 🧹 CLEANUP of deprecated classes &mdash; MINOR: small runtime breaking changes, no public API breaking changes, classes are deprecated</p>
 
 <div class="text-center" style="padding-top: 8px">
 

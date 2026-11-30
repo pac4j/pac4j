@@ -49,6 +49,16 @@ public final class IpExtractorTests implements TestsConstants {
     }
 
     @Test
+    public void testPreserveCommaSeparatedHeaderValue() {
+        val addresses = "192.0.2.1, 198.51.100.2";
+        val ipExtractor = new IpExtractor(HEADER_NAME);
+        ipExtractor.setProxyIp(LOCALHOST);
+        val context = MockWebContext.create().setRemoteAddress(LOCALHOST).addRequestHeader(HEADER_NAME, addresses);
+        val credentials = (TokenCredentials) ipExtractor.extract(new CallContext(context, new MockSessionStore())).orElseThrow();
+        assertEquals(addresses, credentials.getToken());
+    }
+
+    @Test
     public void testRetrieveIpFromHeaderUsingConstructor() {
         val context = MockWebContext.create().addRequestHeader(HEADER_NAME, GOOD_IP).setRemoteAddress(LOCALHOST);
         // test for varargs

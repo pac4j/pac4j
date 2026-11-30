@@ -222,9 +222,28 @@ public class OidcProfileCreatorTests implements TestsConstants {
     }
 
     @Test
+    public void testBearerWithoutUserInfoEndpointReturnsNoProfile() {
+        when(configuration.isCallUserInfoEndpoint()).thenReturn(true);
+        val creator = new OidcProfileCreator(configuration, new OidcClient(configuration));
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+
+        assertTrue(creator.create(ctx, new TokenCredentials("access-token")).isEmpty());
+    }
+
+    @Test
+    public void testBearerWithUserInfoDisabledReturnsNoProfile() {
+        when(configuration.isCallUserInfoEndpoint()).thenReturn(false);
+        val client = new OidcClient(configuration);
+        client.setAuthenticator(new OidcAuthenticator(configuration, client));
+        val creator = new OidcProfileCreator(configuration, client);
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+
+        assertTrue(creator.create(ctx, new TokenCredentials("access-token")).isEmpty());
+    }
+
+    @Test
     public void testBearerAccessTokenSkipNonce() throws Exception {
         when(configuration.isIncludeAccessTokenClaimsInProfile()).thenReturn(true);
-        when(configuration.isCallUserInfoEndpoint()).thenReturn(true);
         when(configuration.isUseNonce()).thenReturn(true);
         ProfileCreator creator = new OidcProfileCreator(configuration, new OidcClient(configuration));
         var webContext = MockWebContext.create();
@@ -234,9 +253,14 @@ public class OidcProfileCreatorTests implements TestsConstants {
         var accessTokenToken = new PlainJWT(accessTokenClaims);
         credentials.setToken(accessTokenToken.serialize());
 
-        // create does not throw exception in this case and we do not extract the token claims
-        var profile = creator.create(new CallContext(webContext, new MockSessionStore()), credentials);
-        assertTrue(profile.isPresent());
-        assertNull(profile.get().getAttribute("client"));
+        val webServer = startUserInfoEndpoint("pac4j");
+        try {
+            when(configuration.send(any(), any())).thenCallRealMethod();
+            val profile = creator.create(new CallContext(webContext, new MockSessionStore()), credentials).orElseThrow();
+            assertEquals("pac4j", profile.getId());
+            assertNull(profile.getAttribute("client"));
+        } finally {
+            webServer.stop();
+        }
     }
 }

@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Web context authorizers&#58;
+title: Web context authorizers
 seo_title: "CSRF protection and HTTP request authorization | pac4j"
 description: "Configure pac4j web authorizers for CSRF protection and access rules based on client IP addresses or HTTP methods."
 ---

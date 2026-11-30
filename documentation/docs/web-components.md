@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Web components&#58;
+title: Web components
 seo_title: "Security filters, callbacks and logout components | pac4j"
 description: "Explore the web components a pac4j integration provides: security filters, authentication callbacks and logout endpoints backed by shared security logic."
 ---

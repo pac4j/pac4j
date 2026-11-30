@@ -157,6 +157,10 @@ public class OidcProfileCreator extends ProfileDefinitionAware implements Profil
                 }
             }
 
+            if (!regularOidcFlow && StringUtils.isBlank(profile.getId())) {
+                return Optional.empty();
+            }
+
             // add attributes of the ID token if they don't already exist
             if (oidcCredentials != null && oidcCredentials.getIdToken() != null) {
                 for (val entry : oidcCredentials.toIdToken().getJWTClaimsSet().getClaims().entrySet()) {

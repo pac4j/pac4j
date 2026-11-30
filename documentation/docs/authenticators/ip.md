@@ -35,6 +35,16 @@ IpClient ipClient = new IpClient(new IpRegexpAuthenticator("10\\..*"));
 
 The IP address is retrieved via the `context.getRemoteAddr()` method. Though, on some infrastructure, the IP address is available in an HTTP header (like `X-Forwarded-For` or `x-real-ip`). So you can define the HTTP headers (one or more) from which you preferably want to retrieve the IP address. You can set the proxy IP, so pac4j can check if the remote address of the request is from your proxy server before searching in headers.
 
+<div class="notice-cards">
+<div class="warning">
+  <i class="fa fa-exclamation-triangle fa-2x" aria-hidden="true"></i>
+  <strong>Each configured IP header must contain a single client IP address.</strong>
+  Configure your trusted reverse proxy to overwrite the header with the client address it has determined.
+  If the proxy appends to an incoming header, a client-supplied prefix can match your regular expression.
+  When the extracted value contains a comma, pac4j logs a warning once and passes the entire value to the authenticator.
+</div>
+</div>
+
 **Examples:**
 
 ```java

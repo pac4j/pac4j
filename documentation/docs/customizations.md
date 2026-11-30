@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Customizations&#58;
+title: Customizations
 seo_title: "Customize Java authentication and security logic | pac4j"
 description: "Extend pac4j credential extraction, authentication, profile creation and security flows, or customize its integration with your Java web framework."
 ---
