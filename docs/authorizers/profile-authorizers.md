@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: User profile authorizers&#58;
+title: User profile authorizers
 seo_title: "Role and user profile authorization in Java | pac4j"
 description: "Control access with pac4j profile authorizers using roles, permissions, authentication levels and user profile attributes."
 ---

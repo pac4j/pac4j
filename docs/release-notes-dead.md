@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Release notes (dead versions)&#58;
+title: Release notes (dead versions)
 seo_title: "Archived release notes for pac4j 1.x and 2.x | pac4j"
 description: "Browse historical pac4j 1.x and 2.x release notes covering Java authentication features, client APIs and security improvements."
 ---
@@ -43,7 +43,7 @@ description: "Browse historical pac4j 1.x and 2.x release notes covering Java au
 
 **v1.9.7**:
 
-- Security fix on `JwtAuthenticator`
+- <u>Security fix</u> on `JwtAuthenticator`
 
 **v1.9.6**:
 

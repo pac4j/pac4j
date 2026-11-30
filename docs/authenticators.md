@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Authenticators&#58;
+title: Authenticators
 seo_title: "Java credential validation and authenticators | pac4j"
 description: "Learn how pac4j authenticators validate credentials, encode passwords and create user profiles, with options for performance and session storage."
 ---

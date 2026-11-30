@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Callback endpoint&#58;
+title: Callback endpoint
 seo_title: "Authentication callback configuration in Java | pac4j"
 description: "Configure the pac4j callback endpoint to validate login credentials, save user profiles, renew sessions and redirect users after authentication."
 ---

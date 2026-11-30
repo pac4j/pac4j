@@ -1,6 +1,6 @@
 ---
 layout: ddoc
-title: Release process&#58;
+title: Release process
 seo_title: "Maintainer guide to publishing a release | pac4j"
 description: "Follow the pac4j release process, from Javadoc checks and Maven release commands to publishing artifacts on Maven Central."
 ---

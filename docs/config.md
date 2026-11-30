@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Security configuration&#58;
+title: Security configuration
 seo_title: "Java security configuration with Config and Clients | pac4j"
 description: "Configure pac4j authentication clients, authorizers, matchers and security logic using the Config and Clients classes in your Java application."
 ---

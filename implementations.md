@@ -1,6 +1,6 @@
 ---
 layout: idoc
-title: <i class="fa fa-user" aria-hidden="true"></i> All available <i>pac4j</i> implementations&#58;
+title: All available <i>pac4j</i> implementations
 seo_title: "Java security integrations and supported frameworks | pac4j"
 description: "Find pac4j integrations for Spring Boot, Jakarta EE, Play, Vert.x, JAX-RS and other Java frameworks, and compare their authentication and authorization features."
 ---
@@ -41,7 +41,7 @@ description: "Find pac4j integrations for Spring Boot, Jakarta EE, Play, Vert.x,
     }
 </style>
 
-<h2>All <i>pac4j</i> implementations offer <a href="docs/implementations/comparison.html"><b>similar</b> features</a>:</h2>
+<h2 id="framework-integrations">Framework integrations. <a class="btn nowrap" href="docs/implementations/comparison.html">Compare features <span aria-hidden="true">&rarr;</span></a></h2>
 
 <div class="implem-block">
     <div class="implem"><a target="_blank" href="https://github.com/pac4j/spring-webmvc-pac4j"><img height="100" src="/img/logo-spring-webmvc.png" /></a><a href="/how-to-secure-a-java-application-with-oidc.html"><h3>Spring Web MVC<br /><small>(Spring Boot)</small></h3></a></div>

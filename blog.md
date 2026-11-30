@@ -1,6 +1,6 @@
 ---
 layout: homeblog
-title: <i class="fa fa-info-circle" aria-hidden="true"></i> Blog&#58;
+title: "Blog & guides"
 seo_title: "Java security blog and authentication tutorials | pac4j"
 description: "Explore Java authentication tutorials and articles on OIDC, SAML, CAS, JWT and JWKS, plus pac4j release news and security advisories."
 ---

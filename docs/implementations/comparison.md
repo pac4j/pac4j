@@ -17,22 +17,7 @@ Here are the main feature categories:
 - [profile management](./profile.html)
 - [authorization checks](./authorization.html).
 
-<style>
-  table {
-    margin-top: 40px;
-    width: 50%
-  }
-  table, tr, td, img {
-    border: 0
-  }
-</style>
-
-<table>
-    <tr>
-        <td><img src="/img/green_check.png" /></td>
-        <td>= supported or available</td>
-        <td></td>
-        <td><img src="/img/red_cross.png" /></td>
-        <td>= not supported or not available</td>
-    </tr>
-</table>
+<ul class="comparison-legend" aria-label="Feature support">
+  <li><img src="/img/supported.svg" alt=""> Supported or available</li>
+  <li><img src="/img/unsupported.svg" alt=""> Not supported or not available</li>
+</ul>

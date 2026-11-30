@@ -1,6 +1,6 @@
 ---
 layout: doc
-title: Clients&#58;
+title: Clients
 seo_title: "Java authentication clients and supported mechanisms | pac4j"
 description: "Explore pac4j authentication clients for OIDC, SAML, CAS, OAuth and more, including direct and redirect-based clients, callback URLs and profile options."
 ---
