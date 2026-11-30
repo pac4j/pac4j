@@ -1,9 +1,8 @@
 ---
 layout: blog
-draft: true
 title: "DPoP in action with pac4j (1/2): client support"
 author: Jérôme LELEU
-date: November 25, 2026
+date: November 30, 2026
 tags: [guide, oidc, spring, cas]
 description: "Follow an OIDC login in a Spring Boot application with and without a DPoP nonce, and see how CAS 8.1.0-RC3 binds the access token to the pac4j 6.7.0 client's key."
 ---
