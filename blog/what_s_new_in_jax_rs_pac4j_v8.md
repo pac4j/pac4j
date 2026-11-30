@@ -3,7 +3,7 @@ layout: blog
 title: "JAX-RS + pac4j now supports Jersey 4 and RESTEasy 7"
 author: Jérôme LELEU
 date: September 21, 2026
-tags: [rel, guide]
+tags: [rel, guide, jaxrs]
 seo_title: "JAX-RS security with Jersey 4 and RESTEasy 7 | pac4j"
 description: "Secure Jakarta REST endpoints with jax-rs-pac4j 8. Learn which module to choose for Jersey or RESTEasy and configure a protected endpoint."
 ---

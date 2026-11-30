@@ -3,7 +3,7 @@ layout: blog
 title: More OpenID Federation with pac4j and Connect2id (2/2)
 author: Jérôme LELEU
 date: May 18, 2026
-tags: [tuto]
+tags: [tuto, openid]
 seo_title: "OpenID Federation with Connect2id: explicit registration | pac4j"
 description: "Continue the pac4j and Connect2id OpenID Federation tutorial with a closer look at login and explicit client registration."
 ---

@@ -3,7 +3,7 @@ layout: blog
 title: OpenID Federation with pac4j and Connect2id (1/2)
 author: Jérôme LELEU
 date: April 1, 2026
-tags: [tuto]
+tags: [tuto, openid]
 seo_title: "OpenID Federation in Java with Connect2id | pac4j"
 description: "Follow an OpenID Federation example with pac4j as the Java relying party, Connect2id as the provider and a simulated trust anchor."
 ---

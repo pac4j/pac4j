@@ -3,7 +3,7 @@ layout: blog
 title: JakartaEE is coming
 author: Jérôme LELEU
 date: April 2022
-tags: [guide, rel]
+tags: [guide, rel, jee]
 seo_title: "Jakarta EE migration and Java servlet support | pac4j"
 description: "Follow the pac4j 5.x migration from javax.servlet to jakarta.servlet and the separation of Java EE and Jakarta EE dependencies."
 ---

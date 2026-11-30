@@ -8,5 +8,9 @@ howto: Howto
 spring: Spring
 cas: CAS
 oidc: OIDC
+openid: OPENID
 saml: SAML
+jwt: JWT
+jee: JEE
+jaxrs: JAXRS
 fund: Funding

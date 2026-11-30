@@ -3,7 +3,7 @@ layout: blog
 title: jee-pac4j versus pac4j-jee
 author: Jérôme LELEU
 date: December 2021
-tags: [guide]
+tags: [guide, jee]
 seo_title: "jee-pac4j vs pac4j-jee: understanding the modules | pac4j"
 description: "Understand the difference between pac4j protocol modules, framework integrations and the Java EE components introduced in pac4j 5.2."
 ---

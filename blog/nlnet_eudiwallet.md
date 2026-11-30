@@ -3,7 +3,7 @@ layout: blog
 title: NLnet funding for EUDI Wallet/eIDAS 2.0 support
 author: Jérôme LELEU
 date: August 26, 2026
-tags: [fund]
+tags: [fund, openid]
 seo_title: "NLnet funding for EUDI Wallet and eIDAS 2.0 support | pac4j"
 description: "Learn about NLnet funding for EUDI Wallet support in pac4j and the work to bring wallet-based authentication to Java applications."
 ---
