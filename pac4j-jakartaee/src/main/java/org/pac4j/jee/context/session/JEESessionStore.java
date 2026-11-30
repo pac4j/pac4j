@@ -83,7 +83,7 @@ public class JEESessionStore extends PrefixedSessionStore {
         if (httpSession.isPresent()) {
             val value = httpSession.get().getAttribute(prefixedKey);
             if (LOGGER.isDebugEnabled()) {
-                LOGGER.debug("Get value: {} for key: {}", valueForLog(key, value), prefixedKey);
+                LOGGER.debug("Get value: {} for key: {}", getValueForLog(key, value), prefixedKey);
             }
             return Optional.ofNullable(value);
         } else {
@@ -107,7 +107,7 @@ public class JEESessionStore extends PrefixedSessionStore {
             try {
                 httpSession.get().setAttribute(prefixedKey, value);
                 if (LOGGER.isDebugEnabled()) {
-                    LOGGER.debug("Set key: {} for value: {}", prefixedKey, valueForLog(key, value));
+                    LOGGER.debug("Set key: {} for value: {}", prefixedKey, getValueForLog(key, value));
                 }
             } catch (IllegalStateException e) {
                 LOGGER.debug("Session has already been invalidated.");

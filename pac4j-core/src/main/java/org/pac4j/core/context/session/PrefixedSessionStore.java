@@ -22,7 +22,7 @@ public abstract class PrefixedSessionStore implements SessionStore {
     }
 
     /** Mask private DPoP keys before handing session attribute values to the logger. */
-    public static Object valueForLog(final String key, final Object value) {
+    public static Object getValueForLog(final String key, final Object value) {
         if (value != null && key != null && key.startsWith(Pac4jConstants.DPOP_KEY_SESSION_ATTRIBUTE_PREFIX)) {
             return ProtocolMessages.MASK;
         }
