@@ -3,7 +3,7 @@ layout: blog
 title: OpenID Federation with pac4j, Connect2id and CAS
 author: Jérôme LELEU
 date: September 2026
-tags: [tuto, cas]
+tags: [tuto, cas, openid]
 seo_title: "OpenID Federation with Connect2id and a CAS trust anchor | pac4j"
 description: "Configure CAS as a trust anchor for OpenID Federation between a pac4j Java client and Connect2id, including subordinate entity registration."
 ---

@@ -1,5 +1,4 @@
 :root {
-  --title-gradient: linear-gradient(90deg, #e6b800, #f4c430);
   --blue: #1565c0;
   --active-menu-bg: color-mix(in srgb, var(--blue), white 22%);
   --blue-dark: #0d47a1;
@@ -340,7 +339,7 @@ div.warning .fa, .notice-cards > div .fa { color: #e8871e; }
   max-width: 100%;
   padding: .12em .35em;
   color: #fff;
-  background: var(--title-gradient);
+  background-color: #f4c430;
   border-radius: var(--radius);
 }
 .doc-version {
@@ -429,7 +428,11 @@ div.warning .fa, .notice-cards > div .fa { color: #e8871e; }
 .tag-spring { background: #6db33f; }
 .tag-cas { background: #ef6c00; }
 .tag-oidc { background: #007b83; }
+.tag-openid { background: #176e82; }
 .tag-saml { background: #5261b8; }
+.tag-jwt { background: #804188; }
+.tag-jee { background: #895031; }
+.tag-jaxrs { background: #995430; }
 .tag-fund {
   background: linear-gradient(135deg, #f6d365 0%, #d4a017 45%, #f7e08a 70%, #c8901a 100%);
   color: #4a3208;
@@ -835,6 +838,7 @@ main:has(.not-found) .container {
 
 @media (max-width: 560px) {
   .container { padding: 0 12px; }
+  .title { margin-block: .625rem 1.25rem; padding-block: .625rem; }
   p { text-align: left; }
   #home #engine { max-width: 100%; }
   #home .hero-sub { font-size: .98rem; }

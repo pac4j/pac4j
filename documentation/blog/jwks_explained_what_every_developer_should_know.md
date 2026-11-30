@@ -3,7 +3,7 @@ layout: blog
 title: JWKS explained&colon; what every developer should know
 author: Jérôme LELEU
 date: June 2026
-tags: [guide]
+tags: [guide, jwt]
 seo_title: "What is JWKS? JSON Web Keys and JWT verification | pac4j"
 description: "Understand JWK and JWKS meaning, JSON key format and their role in JWT signature verification, OpenID Connect and cryptographic key management."
 ---

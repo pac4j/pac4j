@@ -30,6 +30,7 @@ description: "Explore Java authentication tutorials and articles on OIDC, SAML, 
         <a href="/how-to-secure-a-java-application-with-{{ protocol }}.html">How to secure a Java client application with {{ protocol | upcase }} (using Spring Boot)</a>
         <span class="tag tag-howto">{{ site.data.blogtags.howto }}</span>
         <span class="tag tag-{{ protocol }}">{{ site.data.blogtags[protocol] }}</span>
+        <span class="tag tag-spring">{{ site.data.blogtags.spring }}</span>
     </li>
 {% endfor %}
 </ul>
