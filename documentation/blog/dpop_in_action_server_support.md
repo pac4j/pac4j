@@ -3,7 +3,7 @@ layout: blog
 draft: true
 title: "DPoP in action with pac4j (2/2): server support"
 author: Jérôme LELEU
-date: November 25, 2026
+date: December 3, 2026
 tags: [guide, oidc, spring, cas]
 description: "Protect an API with the pac4j 6.7.0 DirectDPoPAuthClient, verify the request proof, and validate the access token with CAS 8.1.0-RC3 introspection."
 ---

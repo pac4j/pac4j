@@ -144,4 +144,6 @@ Contributions are welcome: read the [contribution guide](CONTRIBUTING.md) to get
 
 [![CAS in the cloud](https://www.pac4j.org/img/new_cas_in_the_cloud_logo.png)](https://www.casinthecloud.com) *The CAS and pac4j consulting company*
 
+[<img src="documentation/img/sta_logo.svg" width="56" alt="Sovereign Tech Agency">](https://www.sovereign.tech) *Sovereign Tech Agency*
+
 [![NLnet](https://www.pac4j.org/img/nlnet-logo.png)](https://nlnet.nl) *NLnet foundation*
