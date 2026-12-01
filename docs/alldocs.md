@@ -12,7 +12,7 @@ description: "Browse current and archived pac4j documentation by release to find
     .version-group .ver-major { display: block; font-size: 1.9rem; margin: .4rem 0 0; }
     .version-group .ver-minor:first-child, .version-group .ver-major:first-child,
     .version-group .ver-minor:first-child a, .version-group .ver-major:first-child a { color: #e6b800; font-weight: 700; }
-    hr { margin-top: 1.6rem; margin-bottom: 1.6rem; }
+    .version-group + hr { width: 50%; margin: 1.6rem auto; }
     .caption { margin-bottom: 1.6rem; }
     .jdk-label { margin-top: 1.4rem; margin-bottom: .7rem; }
     .jdk-label:first-child { margin-top: 0; }
