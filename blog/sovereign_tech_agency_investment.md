@@ -1,15 +1,15 @@
 ---
 layout: blog
-title: Sovereign Tech Agency funding for pac4j v7
+title: Sovereign Tech Agency investment for pac4j v7
 author: Jérôme LELEU
-date: November 23, 2026
+date: December 2, 2026
 draft: true
-tags: [fund]
-seo_title: "Sovereign Tech Agency funding for pac4j v7, OpenID Federation and OpenID4VP | pac4j"
-description: "pac4j is funded by the Sovereign Tech Agency: pac4j v7 on JDK 21, a more complete OpenID Federation and OpenID4VP support, and the OpenID certifications."
+tags: [fund, openid, oidc, release]
+seo_title: "Sovereign Tech Agency investment for pac4j v7, OpenID Federation and OpenID4VP | pac4j"
+description: "Sovereign Tech Agency invested in pac4j: pac4j v7 on JDK 21, a more complete OpenID Federation and OpenID4VP support, and the OpenID certifications."
 ---
 
-I am really happy to announce that, a few days ago, pac4j was awarded funding by the <a href="https://www.sovereign.tech" target="_blank">Sovereign Tech Agency</a>. 🍾 🎉 After <a href="/blog/nlnet_eudiwallet.html">NLnet</a> in August, this is the second time pac4j is sponsored by a European organisation.
+I am really happy to announce that, a few days ago, the <a href="https://www.sovereign.tech" target="_blank">Sovereign Tech Agency</a> invested in pac4j. 🍾 🎉 After <a href="/blog/nlnet_eudiwallet.html">NLnet</a> in August, this is the second time pac4j is sponsored by a European organisation.
 
 Beyond the money, and therefore the time it gives me to work on the project, I take it as a real recognition of the usefulness of the library and of the work accomplished over the past 15 years.
 
@@ -21,12 +21,12 @@ The latest releases have brought two new protocols to pac4j:
 - [OpenID Federation](/docs/clients/openid-connect-federation.html) in v6.4.0
 - [OpenID4VP](/docs/clients/openid4vp.html), for the EUDI Wallet / eIDAS 2.0, in v6.6.0.
 
-This funding makes it possible to consolidate all this work, while opening a new stream: **pac4j v7**, based on JDK 21.
+This investment makes it possible to consolidate all this work, while opening a new stream: **pac4j v7**, based on JDK 21.
 
 
-## What is funded
+## What is planned
 
-Four tasks are sponsored.
+Four tasks received investment.
 
 ### 1) New version 7 of pac4j
 
@@ -58,7 +58,7 @@ Since v6.6.0, a pac4j application can authenticate users with a digital wallet, 
 
 ### 4) Official OpenID certifications
 
-The goal is to get pac4j officially certified by the <a href="https://openid.net/certification/" target="_blank">OpenID Foundation</a> for OpenID Connect, OpenID Federation and OpenID4VP: passing the conformance tests, and then the official certifications themselves, whose fees are covered by the funding.
+The goal is to get pac4j officially certified by the <a href="https://openid.net/certification/" target="_blank">OpenID Foundation</a> for OpenID Connect, OpenID Federation and OpenID4VP: passing the conformance tests, and then the official certifications themselves, whose fees are covered by the investment.
 
 
 ## Timeline

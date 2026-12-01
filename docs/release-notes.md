@@ -5,6 +5,12 @@ seo_title: "Release notes for Java security and authentication | pac4j"
 description: "Review pac4j release notes for supported Java lines, including authentication features, security fixes, dependency updates and API changes."
 ---
 
+### JDK21:
+
+**v7.0.0**:
+- Removed the `pac4j-config` module
+
+
 ### JDK17:
 
 **v6.7.0**:
