@@ -119,7 +119,15 @@ To correlate proxy information, the `CasProxyReceptor` uses an internal [`Store`
 
 ### d) In a stateless way
 
-In fact, you can even login with the CAS login page using a **direct** [`DirectCasClient`](https://github.com/pac4j/pac4j/blob/master/pac4j-cas/src/main/java/org/pac4j/cas/client/direct/DirectCasClient.java). No callback URL will be involved: the requested URL will be called back after the CAS login. No session will be created and thus no logout will be necessary.
+The [`DirectCasClient`](https://github.com/pac4j/pac4j/blob/master/pac4j-cas/src/main/java/org/pac4j/cas/client/direct/DirectCasClient.java) authenticates users through the CAS login page without creating a session. Set `serviceUrl` to the absolute URL of the application endpoint registered with CAS. CAS returns the user to this endpoint after login, and the client uses the same URL to validate the ticket.
+
+```java
+var client = new DirectCasClient(config, "https://app.example.org/protected");
+```
+
+Applications that already use `new DirectCasClient(config)` must call `client.setServiceUrl(...)` before initialization.
+
+Subclasses can override `retrieveServiceUrl(CallContext ctx)` to select a trusted, registered service URL for the current request. The client calls this method for both the login redirect and ticket validation.
 
 
 ---

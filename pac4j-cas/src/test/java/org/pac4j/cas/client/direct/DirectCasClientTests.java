@@ -15,8 +15,7 @@ import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.test.util.TestsConstants;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.pac4j.core.util.CommonHelper.addParameter;
 
 /**
@@ -27,11 +26,15 @@ import static org.pac4j.core.util.CommonHelper.addParameter;
  */
 public final class DirectCasClientTests implements TestsConstants {
 
+    private static final String SERVICE_URL = CALLBACK_URL + "?lang=fr";
+    private static final String REQUEST_URL = "https://other.example.org/resource";
+
     @Test
     public void testInitOk() {
         val configuration = new CasConfiguration();
         configuration.setLoginUrl(LOGIN_URL);
         val client = new DirectCasClient(configuration);
+        client.setServiceUrl(SERVICE_URL);
         client.init();
     }
 
@@ -42,11 +45,17 @@ public final class DirectCasClientTests implements TestsConstants {
     }
 
     @Test
+    public void testInitMissingServiceUrl() {
+        val client = new DirectCasClient(new CasConfiguration());
+        TestsHelper.expectException(client::init, TechnicalException.class, "serviceUrl cannot be blank");
+    }
+
+    @Test
     public void testInitGatewayForbidden() {
         val configuration = new CasConfiguration();
         configuration.setLoginUrl(LOGIN_URL);
         configuration.setGateway(true);
-        val client = new DirectCasClient(configuration);
+        val client = new DirectCasClient(configuration, SERVICE_URL);
         TestsHelper.expectException(client::init, TechnicalException.class,
             "the DirectCasClient can not support gateway to avoid infinite loops");
     }
@@ -55,13 +64,13 @@ public final class DirectCasClientTests implements TestsConstants {
     public void testNoTokenRedirectionExpected() {
         val configuration = new CasConfiguration();
         configuration.setLoginUrl(LOGIN_URL);
-        val client = new DirectCasClient(configuration);
+        val client = new DirectCasClient(configuration, SERVICE_URL);
         val context = MockWebContext.create();
-        context.setFullRequestURL(CALLBACK_URL);
+        context.setFullRequestURL(REQUEST_URL);
         val action = (HttpAction) TestsHelper.expectException(()
             -> client.getCredentials(new CallContext(context, new MockSessionStore())));
         assertEquals(302, action.getCode());
-        assertEquals(addParameter(LOGIN_URL, CasConfiguration.SERVICE_PARAMETER, CALLBACK_URL),
+        assertEquals(addParameter(LOGIN_URL, CasConfiguration.SERVICE_PARAMETER, SERVICE_URL),
             ((FoundAction) action).getLocation());
     }
 
@@ -70,14 +79,14 @@ public final class DirectCasClientTests implements TestsConstants {
         val configuration = new CasConfiguration();
         configuration.setLoginUrl(LOGIN_URL);
         configuration.setDefaultTicketValidator((ticket, service) -> {
-            if (TICKET.equals(ticket) && CALLBACK_URL.equals(service)) {
+            if (TICKET.equals(ticket) && SERVICE_URL.equals(service)) {
                 return new AssertionImpl(TICKET);
             }
             throw new TechnicalException("Bad ticket or service");
         });
-        val client = new DirectCasClient(configuration);
+        val client = new DirectCasClient(configuration, SERVICE_URL);
         val context = MockWebContext.create();
-        context.setFullRequestURL(CALLBACK_URL + "?" + CasConfiguration.TICKET_PARAMETER + "=" + TICKET);
+        context.setFullRequestURL(REQUEST_URL + "?" + CasConfiguration.TICKET_PARAMETER + "=" + TICKET);
         context.addRequestParameter(CasConfiguration.TICKET_PARAMETER, TICKET);
         val ctx = new CallContext(context, new MockSessionStore());
         val credentials = client.getCredentials(ctx).get();
@@ -86,5 +95,35 @@ public final class DirectCasClientTests implements TestsConstants {
         val profile = newCredentials.getUserProfile();
         assertTrue(profile instanceof CasProfile);
         assertEquals(TICKET, profile.getId());
+    }
+
+    @Test
+    public void testOverriddenServiceUrlForRedirectAndValidation() {
+        val context = MockWebContext.create();
+        context.setFullRequestURL(REQUEST_URL);
+        val ctx = new CallContext(context, new MockSessionStore());
+        val tenantServiceUrl = "https://tenant.example.org/protected";
+        val configuration = new CasConfiguration();
+        configuration.setLoginUrl(LOGIN_URL);
+        configuration.setDefaultTicketValidator((ticket, service) -> {
+            assertEquals(tenantServiceUrl, service);
+            return new AssertionImpl(ticket);
+        });
+        val client = new DirectCasClient(configuration, SERVICE_URL) {
+            @Override
+            protected String retrieveServiceUrl(final CallContext currentContext) {
+                assertSame(ctx, currentContext);
+                return tenantServiceUrl;
+            }
+        };
+        client.setName("TenantCasClient");
+
+        val redirect = assertThrows(FoundAction.class, () -> client.getCredentials(ctx));
+        assertEquals(addParameter(LOGIN_URL, CasConfiguration.SERVICE_PARAMETER, tenantServiceUrl), redirect.getLocation());
+
+        context.addRequestParameter(CasConfiguration.TICKET_PARAMETER, TICKET);
+        val credentials = client.getCredentials(ctx).orElseThrow();
+        val validated = client.validateCredentials(ctx, credentials).orElseThrow();
+        assertEquals(TICKET, validated.getUserProfile().getId());
     }
 }

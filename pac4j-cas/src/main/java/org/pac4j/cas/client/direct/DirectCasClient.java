@@ -4,7 +4,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.val;
-import org.apache.commons.lang3.StringUtils;
 import org.pac4j.cas.authorization.DefaultCasAuthorizationGenerator;
 import org.pac4j.cas.config.CasConfiguration;
 import org.pac4j.cas.credentials.authenticator.CasAuthenticator;
@@ -26,12 +25,13 @@ import org.pac4j.core.util.ProtocolMessages;
 
 import java.util.Optional;
 
+import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
 import static org.pac4j.core.util.CommonHelper.assertTrue;
 
 /**
  * <p>This class is the direct client to authenticate users on a CAS server for a web application in a stateless way: when trying to access
- * a protected area, the user will be redirected to the CAS server for login and then back directly to this originally requested url.</p>
+ * a protected area, the user will be redirected to the CAS server for login and then back to the configured service URL.</p>
  *
  * <p>You should generally use the {@link org.pac4j.cas.client.CasClient} instead (this one is very specific and was designed for OAuth /
  * OpenID Connect implementations in the CAS server.</p>
@@ -55,6 +55,8 @@ public class DirectCasClient extends DirectClient {
 
     private CasConfiguration configuration;
 
+    private String serviceUrl;
+
     private UrlResolver urlResolver = new DefaultUrlResolver();
 
     private CallbackUrlResolver callbackUrlResolver = new NoParameterCallbackUrlResolver();
@@ -73,16 +75,33 @@ public class DirectCasClient extends DirectClient {
         this.configuration = casConfiguration;
     }
 
+    /**
+     * @param casConfiguration the CAS configuration
+     * @param serviceUrl the absolute service URL registered with CAS
+     */
+    public DirectCasClient(final CasConfiguration casConfiguration, final String serviceUrl) {
+        this(casConfiguration);
+        this.serviceUrl = serviceUrl;
+    }
+
+    /**
+     * @param ctx the current call context
+     * @return the trusted absolute service URL for this call
+     */
+    protected String retrieveServiceUrl(final CallContext ctx) {
+        return serviceUrl;
+    }
+
     /** {@inheritDoc} */
     @Override
     protected void internalInit(final boolean forceReinits) {
         assertNotNull("configuration", this.configuration);
         assertTrue(!configuration.isGateway(), "the DirectCasClient can not support gateway to avoid infinite loops");
+        assertNotBlank("serviceUrl", serviceUrl);
 
         setCredentialsExtractorIfUndefined(new ParameterExtractor(CasConfiguration.TICKET_PARAMETER, true, false));
-        // only a fake one for the initialization as we will build a new one with the current url for each request
         super.setAuthenticatorIfUndefined(new CasAuthenticator(configuration, getName(), urlResolver, callbackUrlResolver,
-            "fake", findSessionLogoutHandler()));
+            serviceUrl, findSessionLogoutHandler()));
         addAuthorizationGenerator(new DefaultCasAuthorizationGenerator());
     }
 
@@ -93,12 +112,11 @@ public class DirectCasClient extends DirectClient {
 
         val webContext = ctx.webContext();
         try {
-            var callbackUrl = callbackUrlResolver.compute(urlResolver, webContext.getFullRequestURL(), getName(), webContext);
-            val loginUrl = configuration.computeFinalLoginUrl(webContext);
-
             val credentials = getCredentialsExtractor().extract(ctx);
             if (credentials.isEmpty()) {
                 // redirect to the login page
+                val callbackUrl = callbackUrlResolver.compute(urlResolver, retrieveServiceUrl(ctx), getName(), webContext);
+                val loginUrl = configuration.computeFinalLoginUrl(webContext);
                 val redirectionUrl = CasRedirectionActionBuilder.constructRedirectUrl(loginUrl, CasConfiguration.SERVICE_PARAMETER,
                     callbackUrl, configuration.isRenew(), false, null);
                 CasProtocolMessages.sent(ProtocolMessages.BROWSER, "login URL: " + redirectionUrl);
@@ -115,15 +133,9 @@ public class DirectCasClient extends DirectClient {
     /** {@inheritDoc} */
     @Override
     protected Optional<Credentials> internalValidateCredentials(final CallContext ctx, final Credentials credentials) {
-        val webContext = ctx.webContext();
-
         try {
-            var callbackUrl = callbackUrlResolver.compute(urlResolver, webContext.getFullRequestURL(), getName(), webContext);
-            // clean url from ticket parameter
-            callbackUrl = StringUtils.substringBefore(callbackUrl, "?" + CasConfiguration.TICKET_PARAMETER + "=");
-            callbackUrl = StringUtils.substringBefore(callbackUrl, "&" + CasConfiguration.TICKET_PARAMETER + "=");
             val casAuthenticator = new CasAuthenticator(configuration, getName(), urlResolver, callbackUrlResolver,
-                callbackUrl, findSessionLogoutHandler());
+                retrieveServiceUrl(ctx), findSessionLogoutHandler());
             casAuthenticator.init();
             casAuthenticator.validate(ctx, credentials);
 
