@@ -66,13 +66,13 @@ public class SecurityConfigFactory implements ConfigFactory {
     public Config build(final Object... parameters) {
         // configuration of the authentication via the SAML2 protocol
         final var cfg = new SAML2Configuration();
-        cfg.getKeystore().setKeystorePath("classpath:samlKeystore.jks");
+        cfg.getKeystore().setPath("classpath:samlKeystore.jks");
         cfg.getKeystore().setKeystorePassword("pac4j-demo-passwd");
         cfg.getKeystore().setPrivateKeyPassword("pac4j-demo-passwd");
-        cfg.setIdentityProviderMetadataPath("https://www.casserverpac4j.dev/idp/metadata");
+        cfg.getIdentityProviderMetadata().setPath("https://www.casserverpac4j.dev/idp/metadata");
         cfg.setServiceProviderEntityId("http://localhost:8080/callback?client_name=SAML2Client");
         cfg.setSpLogoutRequestSigned(true);
-        cfg.setServiceProviderMetadataPath("file:metadata/sp-metadata.xml");
+        cfg.getServiceProviderMetadata().setPath("file:metadata/sp-metadata.xml");
         return new Config("http://localhost:8080/callback", new SAML2Client(cfg));
     }
 }

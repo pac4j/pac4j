@@ -36,7 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-import static org.pac4j.core.util.CommonHelper.isBlank;
+import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.pac4j.openid4vp.util.OpenId4VpConstants.*;
 
 /**

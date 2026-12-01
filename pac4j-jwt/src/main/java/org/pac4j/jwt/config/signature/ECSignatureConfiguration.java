@@ -14,7 +14,7 @@ import lombok.Setter;
 import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
-import org.pac4j.jwt.util.JWKHelper;
+import org.pac4j.core.util.JwkHelper;
 
 import java.security.KeyPair;
 import java.security.interfaces.ECPrivateKey;
@@ -122,7 +122,7 @@ public class ECSignatureConfiguration extends AbstractSignatureConfiguration {
      * @param json a {@link String} object
      */
     public void setKeysFromJwk(final String json) {
-        val pair = JWKHelper.buildECKeyPairFromJwk(json);
+        val pair = JwkHelper.buildECKeyPairFromJwk(json);
         this.publicKey = (ECPublicKey) pair.getPublic();
         this.privateKey = (ECPrivateKey) pair.getPrivate();
     }

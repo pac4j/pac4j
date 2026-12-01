@@ -44,7 +44,7 @@ public class KeyStoreCredentialProvider implements CredentialProvider {
             this.privateKeyAlias = keyStoreAndAlias.getRight();
 
             val passwords = new HashMap<String, String>();
-            passwords.put(this.privateKeyAlias, configuration.getPrivateKeyPassword());
+            passwords.put(this.privateKeyAlias, configuration.getKeystore().getPrivateKeyPassword());
             this.credentialResolver = new KeyStoreCredentialResolver(keyStore, passwords);
         } catch (final Exception e) {
             throw new SAMLException("Error loading keystore", e);

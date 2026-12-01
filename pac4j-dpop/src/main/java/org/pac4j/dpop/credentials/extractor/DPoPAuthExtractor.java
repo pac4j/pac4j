@@ -18,6 +18,7 @@ import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.context.WebContext;
@@ -125,7 +126,7 @@ public class DPoPAuthExtractor extends InitializableObject implements Credential
         }
         verifier = new DPoPProtectedResourceRequestVerifier(jwsAlgorithms, clockSkewSeconds, maxAgeSeconds,
             new DPoPProofReplayChecker(store));
-        nonceManager = CommonHelper.isBlank(nonceSecret) ? null : new DPoPNonceManager(nonceSecret, nonceMaxAgeSeconds);
+        nonceManager = StringUtils.isBlank(nonceSecret) ? null : new DPoPNonceManager(nonceSecret, nonceMaxAgeSeconds);
     }
 
     /** {@inheritDoc} */
@@ -174,7 +175,7 @@ public class DPoPAuthExtractor extends InitializableObject implements Credential
             // the nonce has been checked already or, when none is required, is ignored: the verifier is asked to accept it as it is.
             // The proofs are single use per key: the one the access token is bound to
             verifier.verify(method, URI.create(url), new DPoPIssuer(confirmation.getValue().toString()), proof,
-                new DPoPAccessToken(accessToken), confirmation, CommonHelper.isBlank(nonce) ? null : Set.of(new Nonce(nonce)), null);
+                new DPoPAccessToken(accessToken), confirmation, StringUtils.isBlank(nonce) ? null : Set.of(new Nonce(nonce)), null);
         } catch (final InvalidDPoPProofException | JOSEException e) {
             throw refuse(webContext, INVALID_DPOP_PROOF_ERROR, e.getMessage(), e);
         } catch (final AccessTokenValidationException e) {

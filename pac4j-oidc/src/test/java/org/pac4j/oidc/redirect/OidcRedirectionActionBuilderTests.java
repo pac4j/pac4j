@@ -25,6 +25,7 @@ import org.pac4j.oidc.config.OidcConfiguration;
 import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.metadata.OidcFederationOpMetadataResolver;
 import org.pac4j.oidc.metadata.OidcOpMetadataResolver;
+import org.pac4j.oidc.util.OidcConstants;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.test.util.TestsConstants;
@@ -112,7 +113,7 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
         val url = new URIBuilder(action.getLocation());
         assertAuthorizationEndpointUrl(url);
         assertNull(url.getFirstQueryParam("request"));
-        assertEquals(TEST_CLIENT_ID, url.getFirstQueryParam(OidcConfiguration.CLIENT_ID).getValue());
+        assertEquals(TEST_CLIENT_ID, url.getFirstQueryParam(OidcConstants.CLIENT_ID).getValue());
     }
 
     private static JwksProperties buildRpJwks(String kid) throws Exception {
@@ -158,10 +159,10 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
 
         val url = new URIBuilder(action.getLocation());
         assertAuthorizationEndpointUrl(url);
-        assertEquals(TEST_LOGIN_HINT, url.getFirstQueryParam(OidcConfiguration.LOGIN_HINT).getValue());
-        assertEquals("openid profile email", url.getFirstQueryParam(OidcConfiguration.SCOPE).getValue());
-        assertEquals("code", url.getFirstQueryParam(OidcConfiguration.RESPONSE_TYPE).getValue());
-        assertComputedCallbackUrl(url.getFirstQueryParam(OidcConfiguration.REDIRECT_URI).getValue());
+        assertEquals(TEST_LOGIN_HINT, url.getFirstQueryParam(OidcConstants.LOGIN_HINT).getValue());
+        assertEquals("openid profile email", url.getFirstQueryParam(OidcConstants.SCOPE).getValue());
+        assertEquals("code", url.getFirstQueryParam(OidcConstants.RESPONSE_TYPE).getValue());
+        assertComputedCallbackUrl(url.getFirstQueryParam(OidcConstants.REDIRECT_URI).getValue());
     }
     @Test
     public void testOidcRedirectionIncludesMaxAgeWhenDefined() throws Exception {
@@ -169,8 +170,8 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
 
         val action = getFoundAction();
         val url = new URIBuilder(action.getLocation());
-        assertEquals("3600", url.getFirstQueryParam(OidcConfiguration.MAX_AGE).getValue());
-        assertNull(url.getFirstQueryParam(OidcConfiguration.PROMPT));
+        assertEquals("3600", url.getFirstQueryParam(OidcConstants.MAX_AGE).getValue());
+        assertNull(url.getFirstQueryParam(OidcConstants.PROMPT));
     }
 
     @Test
@@ -180,8 +181,8 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
 
         val action = getFoundAction();
         val url = new URIBuilder(action.getLocation());
-        assertEquals("login", url.getFirstQueryParam(OidcConfiguration.PROMPT).getValue());
-        assertEquals("0", url.getFirstQueryParam(OidcConfiguration.MAX_AGE).getValue());
+        assertEquals("login", url.getFirstQueryParam(OidcConstants.PROMPT).getValue());
+        assertEquals("0", url.getFirstQueryParam(OidcConstants.MAX_AGE).getValue());
     }
 
     @Test
@@ -190,7 +191,7 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
 
         val action = getFoundAction();
         val url = new URIBuilder(action.getLocation());
-        assertEquals("none", url.getFirstQueryParam(OidcConfiguration.PROMPT).getValue());
+        assertEquals("none", url.getFirstQueryParam(OidcConstants.PROMPT).getValue());
     }
 
     @Test
@@ -199,7 +200,7 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
 
         val action = getFoundAction();
         val url = new URIBuilder(action.getLocation());
-        val nonce = url.getFirstQueryParam(OidcConfiguration.NONCE).getValue();
+        val nonce = url.getFirstQueryParam(OidcConstants.NONCE).getValue();
         assertNotNull(nonce);
         assertEquals(nonce, sessionStore.get(webContext, client.getNonceSessionAttributeName()).orElse(null));
     }
@@ -210,9 +211,9 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
 
         val action = getFoundAction();
         val url = new URIBuilder(action.getLocation());
-        assertNotNull(url.getFirstQueryParam(OidcConfiguration.CODE_CHALLENGE));
+        assertNotNull(url.getFirstQueryParam(OidcConstants.CODE_CHALLENGE));
         assertEquals(CodeChallengeMethod.S256.getValue(),
-            url.getFirstQueryParam(OidcConfiguration.CODE_CHALLENGE_METHOD).getValue());
+            url.getFirstQueryParam(OidcConstants.CODE_CHALLENGE_METHOD).getValue());
         assertTrue(sessionStore.get(webContext, client.getCodeVerifierSessionAttributeName()).isPresent());
     }
 
@@ -229,17 +230,17 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
         assertAuthorizationEndpointUrl(url);
         val requestParam = url.getFirstQueryParam("request");
         assertNotNull(requestParam);
-        assertEquals(TEST_CLIENT_ID, url.getFirstQueryParam(OidcConfiguration.CLIENT_ID).getValue());
-        assertEquals("openid profile email", url.getFirstQueryParam(OidcConfiguration.SCOPE).getValue());
-        assertNull(url.getFirstQueryParam(OidcConfiguration.REDIRECT_URI));
+        assertEquals(TEST_CLIENT_ID, url.getFirstQueryParam(OidcConstants.CLIENT_ID).getValue());
+        assertEquals("openid profile email", url.getFirstQueryParam(OidcConstants.SCOPE).getValue());
+        assertNull(url.getFirstQueryParam(OidcConstants.REDIRECT_URI));
 
         val signedRequest = SignedJWT.parse(requestParam.getValue());
         assertEquals(JWSAlgorithm.RS256, signedRequest.getHeader().getAlgorithm());
         assertEquals("request-object-kid", signedRequest.getHeader().getKeyID());
         assertStandardSignedRequestClaims(signedRequest);
-        assertEquals("openid profile email", signedRequest.getJWTClaimsSet().getStringClaim(OidcConfiguration.SCOPE));
-        assertComputedCallbackUrl(signedRequest.getJWTClaimsSet().getStringClaim(OidcConfiguration.REDIRECT_URI));
-        assertEquals(TEST_LOGIN_HINT, signedRequest.getJWTClaimsSet().getStringClaim(OidcConfiguration.LOGIN_HINT));
+        assertEquals("openid profile email", signedRequest.getJWTClaimsSet().getStringClaim(OidcConstants.SCOPE));
+        assertComputedCallbackUrl(signedRequest.getJWTClaimsSet().getStringClaim(OidcConstants.REDIRECT_URI));
+        assertEquals(TEST_LOGIN_HINT, signedRequest.getJWTClaimsSet().getStringClaim(OidcConstants.LOGIN_HINT));
     }
 
     @Test
@@ -255,7 +256,7 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
         assertAuthorizationEndpointUrl(url);
         val requestParam = url.getFirstQueryParam("request");
         assertNotNull(requestParam);
-        assertEquals(TEST_CLIENT_ID, url.getFirstQueryParam(OidcConfiguration.CLIENT_ID).getValue());
+        assertEquals(TEST_CLIENT_ID, url.getFirstQueryParam(OidcConstants.CLIENT_ID).getValue());
 
         val signedRequest = SignedJWT.parse(requestParam.getValue());
         assertEquals(JWSAlgorithm.RS512, signedRequest.getHeader().getAlgorithm());
@@ -318,11 +319,11 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
 
             val url = new URIBuilder(action.getLocation());
             assertAuthorizationEndpointUrl(url);
-            assertEquals(TEST_CLIENT_ID, url.getFirstQueryParam(OidcConfiguration.CLIENT_ID).getValue());
+            assertEquals(TEST_CLIENT_ID, url.getFirstQueryParam(OidcConstants.CLIENT_ID).getValue());
             assertEquals(requestUri, url.getFirstQueryParam("request_uri").getValue());
-            assertNull(url.getFirstQueryParam(OidcConfiguration.SCOPE));
-            assertNull(url.getFirstQueryParam(OidcConfiguration.RESPONSE_TYPE));
-            assertNull(url.getFirstQueryParam(OidcConfiguration.REDIRECT_URI));
+            assertNull(url.getFirstQueryParam(OidcConstants.SCOPE));
+            assertNull(url.getFirstQueryParam(OidcConstants.RESPONSE_TYPE));
+            assertNull(url.getFirstQueryParam(OidcConstants.REDIRECT_URI));
         } finally {
             webServer.stop();
         }

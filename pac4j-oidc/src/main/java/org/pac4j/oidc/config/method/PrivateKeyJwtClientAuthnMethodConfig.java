@@ -22,7 +22,7 @@ import java.security.PrivateKey;
  * @since 6.4.0
  */
 @RequiredArgsConstructor
-public class PrivateKeyJwtClientAuthnMethodConfig extends InitializableObject implements IPrivateKeyJwtClientAuthnMethodConfig {
+public class PrivateKeyJwtClientAuthnMethodConfig extends InitializableObject {
 
     @Getter
     private final JwksProperties jwks;
@@ -46,14 +46,12 @@ public class PrivateKeyJwtClientAuthnMethodConfig extends InitializableObject im
         this.jwks = configuration.getRpJwks();
     }
 
-    @Override
     public JWSAlgorithm getJwsAlgorithm() {
         init();
 
         return JwkHelper.determineAlgorithm(jwk, false);
     }
 
-    @Override
     public PrivateKey getPrivateKey() {
         init();
 
@@ -64,14 +62,12 @@ public class PrivateKeyJwtClientAuthnMethodConfig extends InitializableObject im
         }
     }
 
-    @Override
     public String getKeyID() {
         init();
 
         return jwk.getKeyID();
     }
 
-    @Override
     public JWK getJwk() {
         init();
 

@@ -11,7 +11,7 @@ import lombok.Setter;
 import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
-import org.pac4j.jwt.util.JWKHelper;
+import org.pac4j.core.util.JwkHelper;
 
 import java.security.KeyPair;
 import java.security.interfaces.RSAPrivateKey;
@@ -111,7 +111,7 @@ public class RSAEncryptionConfiguration extends AbstractEncryptionConfiguration 
      * @param json a {@link String} object
      */
     public void setKeysFromJwk(final String json) {
-        val pair = JWKHelper.buildRSAKeyPairFromJwk(json);
+        val pair = JwkHelper.buildRSAKeyPairFromJwk(json);
         this.publicKey = (RSAPublicKey) pair.getPublic();
         this.privateKey = (RSAPrivateKey) pair.getPrivate();
     }

@@ -1,5 +1,6 @@
 package org.pac4j.oidc.credentials.extractor;
 
+import com.nimbusds.jose.proc.BadJOSEException;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.oauth2.sdk.id.Issuer;
@@ -25,6 +26,7 @@ import org.pac4j.oidc.exceptions.OidcMissingStateParameterException;
 import org.pac4j.oidc.exceptions.OidcStateMismatchException;
 import org.pac4j.oidc.metadata.OidcOpMetadataResolver;
 import org.pac4j.oidc.profile.creator.TokenValidator;
+import org.pac4j.oidc.util.OidcConstants;
 import org.pac4j.test.context.MockWebContext;
 
 import java.util.Date;
@@ -89,19 +91,19 @@ public final class OidcCredentialsExtractorTests {
     }
 
     @Test
-    public void testExtractBackChannelLogoutWithoutValidation() {
-        configuration.setLogoutValidation(false);
+    public void testExtractBackChannelLogoutFailsWhenValidatorRejectsToken() throws Exception {
+        val tokenValidator = Mockito.mock(TokenValidator.class);
+        Mockito.when(tokenValidator.validateLogoutToken(Mockito.any())).thenThrow(new BadJOSEException("Invalid logout token"));
+        Mockito.when(metadataResolver.getTokenValidator()).thenReturn(tokenValidator);
         webContext.addRequestParameter("logout_token", buildPlainJwt(Map.of("sid", "back-session-id")));
 
-        val credentials = (SessionKeyCredentials) extractor.extract(context).orElseThrow();
-        assertEquals(LogoutType.BACK, credentials.getLogoutType());
-        assertEquals("back-session-id", credentials.getSessionKey());
+        assertThrows(BadRequestAction.class, () -> extractor.extract(context));
     }
 
     @Test
     public void testExtractBackChannelLogoutWithValidation() throws Exception {
         val claims = Mockito.mock(LogoutTokenClaimsSet.class);
-        Mockito.when(claims.getClaim(OidcConfiguration.NONCE)).thenReturn(null);
+        Mockito.when(claims.getClaim(OidcConstants.NONCE)).thenReturn(null);
         Mockito.when(claims.getClaim("events")).thenReturn(Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of()));
         Mockito.when(claims.getClaim("sid")).thenReturn("validated-session-id");
 
@@ -119,7 +121,7 @@ public final class OidcCredentialsExtractorTests {
     @Test
     public void testExtractBackChannelLogoutFailsWhenNonceClaimExists() throws Exception {
         val claims = Mockito.mock(LogoutTokenClaimsSet.class);
-        Mockito.when(claims.getClaim(OidcConfiguration.NONCE)).thenReturn("nonce-value");
+        Mockito.when(claims.getClaim(OidcConstants.NONCE)).thenReturn("nonce-value");
         val tokenValidator = Mockito.mock(TokenValidator.class);
         Mockito.when(tokenValidator.validateLogoutToken(Mockito.any())).thenReturn(claims);
         Mockito.when(metadataResolver.getTokenValidator()).thenReturn(tokenValidator);
@@ -132,7 +134,7 @@ public final class OidcCredentialsExtractorTests {
     @Test
     public void testExtractBackChannelLogoutFailsWhenEventsClaimIsInvalid() throws Exception {
         val claims = Mockito.mock(LogoutTokenClaimsSet.class);
-        Mockito.when(claims.getClaim(OidcConfiguration.NONCE)).thenReturn(null);
+        Mockito.when(claims.getClaim(OidcConstants.NONCE)).thenReturn(null);
         Mockito.when(claims.getClaim("events")).thenReturn(Map.of("wrong-event", Map.of()));
         val tokenValidator = Mockito.mock(TokenValidator.class);
         Mockito.when(tokenValidator.validateLogoutToken(Mockito.any())).thenReturn(claims);
@@ -146,7 +148,7 @@ public final class OidcCredentialsExtractorTests {
     @Test
     public void testExtractBackChannelLogoutFailsWhenSidClaimIsMissing() throws Exception {
         val claims = Mockito.mock(LogoutTokenClaimsSet.class);
-        Mockito.when(claims.getClaim(OidcConfiguration.NONCE)).thenReturn(null);
+        Mockito.when(claims.getClaim(OidcConstants.NONCE)).thenReturn(null);
         Mockito.when(claims.getClaim("events")).thenReturn(Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of()));
         Mockito.when(claims.getClaim("sid")).thenReturn(" ");
         val tokenValidator = Mockito.mock(TokenValidator.class);

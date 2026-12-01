@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import static org.pac4j.core.util.CommonHelper.isNotBlank;
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.pac4j.openid4vp.util.OpenId4VpConstants.*;
 
 /**

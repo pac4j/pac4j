@@ -4,16 +4,12 @@ import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import net.shibboleth.shared.component.ComponentInitializationException;
 import net.shibboleth.shared.resolver.ResolverException;
-import org.opensaml.core.xml.XMLObject;
 import org.opensaml.saml.metadata.resolver.ChainingMetadataResolver;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
-import org.pac4j.core.util.ProtocolMessages;
 import org.pac4j.saml.metadata.SAML2MetadataResolver;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -28,8 +24,6 @@ import java.util.List;
  */
 @Slf4j
 public final class SAML2Utils implements HttpConstants {
-
-    private static final Logger protocolMessageLog = LoggerFactory.getLogger(ProtocolMessages.ROOT_LOGGER + ".SAML");
 
     /**
      * Private constructor, to prevent instantiation of this utility class.
@@ -130,18 +124,5 @@ public final class SAML2Utils implements HttpConstants {
             throw new TechnicalException("Error initializing manager", e);
         }
         return metadataManager;
-    }
-
-    /**
-     * <p>logProtocolMessage.</p>
-     *
-     * @param object a {@link XMLObject} object
-     * @deprecated use {@link SAML2ProtocolMessages#sent(XMLObject)} or {@link SAML2ProtocolMessages#received(XMLObject)}
-     */
-    @Deprecated
-    public static void logProtocolMessage(final XMLObject object) {
-        if (protocolMessageLog.isDebugEnabled()) {
-            SAML2ProtocolMessages.toXml(object).ifPresent(protocolMessageLog::debug);
-        }
     }
 }

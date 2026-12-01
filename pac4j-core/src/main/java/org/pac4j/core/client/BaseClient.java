@@ -210,14 +210,6 @@ public abstract class BaseClient extends InitializableObject implements Client {
     }
 
     /**
-     * Use {@link #addAuthorizationGenerator(AuthorizationGenerator)}.
-     */
-    @Deprecated
-    public void setAuthorizationGenerator(final AuthorizationGenerator authorizationGenerator) {
-        addAuthorizationGenerator(authorizationGenerator);
-    }
-
-    /**
      * <p>addAuthorizationGenerator.</p>
      *
      * @param authorizationGenerator a {@link AuthorizationGenerator} object
@@ -225,17 +217,6 @@ public abstract class BaseClient extends InitializableObject implements Client {
     public void addAuthorizationGenerator(final AuthorizationGenerator authorizationGenerator) {
         CommonHelper.assertNotNull("authorizationGenerator", authorizationGenerator);
         this.authorizationGenerators.add(authorizationGenerator);
-    }
-
-    /**
-     * <p>addAuthorizationGenerators.</p>
-     *
-     * @param authorizationGenerators a {@link List} object
-     */
-    @Deprecated
-    public void addAuthorizationGenerators(final Collection<AuthorizationGenerator> authorizationGenerators) {
-        CommonHelper.assertNotNull("authorizationGenerators", authorizationGenerators);
-        this.authorizationGenerators.addAll(authorizationGenerators);
     }
 
     /**

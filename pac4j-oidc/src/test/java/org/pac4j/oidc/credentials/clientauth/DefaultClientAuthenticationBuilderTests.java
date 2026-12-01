@@ -7,14 +7,16 @@ import com.nimbusds.oauth2.sdk.auth.PrivateKeyJWT;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.oidc.config.OidcConfiguration;
-import org.pac4j.oidc.config.PrivateKeyJWTClientAuthnMethodConfig;
 import org.pac4j.oidc.config.method.ClientSecretJwtClientAuthnMethodConfig;
+import org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig;
 import org.pac4j.oidc.exceptions.OidcUnsupportedClientAuthMethodException;
 
 import java.net.URI;
-import java.security.KeyPairGenerator;
+import java.nio.file.Path;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -196,22 +198,17 @@ public final class DefaultClientAuthenticationBuilderTests {
     }
 
     @Test
-    public void testGetClientAuthnRenewsExpiredPrivateKeyJwtWhenEnabled() throws Exception {
+    public void testGetClientAuthnRenewsExpiredPrivateKeyJwtWhenEnabled(@TempDir Path tempDir) throws Exception {
         val configuration = new OidcConfiguration();
         configuration.setClientId("myClient");
 
-        val keyPairGenerator = KeyPairGenerator.getInstance("RSA");
-        keyPairGenerator.initialize(2048);
-        val privateKey = keyPairGenerator.generateKeyPair().getPrivate();
-
-        val privateKeyJwtConfig = new PrivateKeyJWTClientAuthnMethodConfig();
-        privateKeyJwtConfig.setPrivateKey(privateKey);
-        privateKeyJwtConfig.setJwsAlgorithm(JWSAlgorithm.RS256);
+        val jwks = new JwksProperties(tempDir.resolve("client-auth.jwks").toString());
+        val privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(jwks);
         privateKeyJwtConfig.setUseExpiration(true);
         privateKeyJwtConfig.setKeyClockSkew(0);
         // Force immediate expiration (in the past) to trigger renewal logic
         privateKeyJwtConfig.setValidity(-10);
-        configuration.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+        configuration.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 
         val metadata = OIDCProviderMetadata.parse(METADATA_PRIVATE_KEY_JWT);
 

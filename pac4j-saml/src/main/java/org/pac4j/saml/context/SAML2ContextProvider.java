@@ -148,7 +148,7 @@ public class SAML2ContextProvider implements SAMLContextProvider {
             }
             val list = entityDescriptor.getRoleDescriptors(elementName,
                     SAMLConstants.SAML20P_NS);
-            roleDescriptor = CommonHelper.isNotEmpty(list) ? list.get(0) : null;
+            roleDescriptor = CommonHelper.isEmpty(list) ? null : list.get(0);
 
             if (roleDescriptor == null) {
                 throw new SAMLException("Cannot find entity " + entityId + " or role "

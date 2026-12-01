@@ -136,7 +136,7 @@ public class Clients extends InitializableObject {
             }
             val baseClient = (BaseClient) client;
             if (!authorizationGenerators.isEmpty()) {
-                baseClient.addAuthorizationGenerators(this.authorizationGenerators);
+                baseClient.getAuthorizationGenerators().addAll(authorizationGenerators);
             }
         }
         this.oldClientsHash = this.clients.hashCode();

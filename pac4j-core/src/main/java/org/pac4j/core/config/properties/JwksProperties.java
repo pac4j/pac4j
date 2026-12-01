@@ -3,7 +3,6 @@ package org.pac4j.core.config.properties;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import org.pac4j.core.util.CommonHelper;
 import org.springframework.core.io.Resource;
 
 /**
@@ -47,41 +46,5 @@ public class JwksProperties extends ResourceProperties {
     public JwksProperties setPath(final String path) {
         super.setPath(path);
         return this;
-    }
-
-    /**
-     * <p>The JWKS resource.</p>
-     *
-     * @return the resource
-     * @deprecated use {@code getResource()}
-     */
-    @Deprecated
-    public Resource getJwksResource() {
-        return getResource();
-    }
-
-    /**
-     * <p>Set the JWKS resource.</p>
-     *
-     * @param jwksResource the resource
-     * @return the properties
-     * @deprecated use {@link #setResource(Resource)}
-     */
-    @Deprecated
-    public JwksProperties setJwksResource(final Resource jwksResource) {
-        CommonHelper.assertNotNull("jwksResource", jwksResource);
-        return setResource(jwksResource);
-    }
-
-    /**
-     * <p>Set the JWKS resource from its path.</p>
-     *
-     * @param path the path
-     * @return the properties
-     * @deprecated use {@link #setPath(String)}
-     */
-    @Deprecated
-    public JwksProperties setJwksPath(final String path) {
-        return setPath(path);
     }
 }

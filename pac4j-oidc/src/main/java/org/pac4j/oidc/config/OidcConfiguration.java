@@ -12,7 +12,6 @@ import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
 import com.nimbusds.oauth2.sdk.http.HTTPRequest;
 import com.nimbusds.oauth2.sdk.http.HTTPResponse;
 import com.nimbusds.oauth2.sdk.pkce.CodeChallengeMethod;
-import com.nimbusds.openid.connect.sdk.OIDCResponseTypeValue;
 import lombok.*;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +23,7 @@ import org.pac4j.core.util.generator.RandomValueGenerator;
 import org.pac4j.core.util.generator.ValueGenerator;
 import org.pac4j.oidc.client.OidcClient;
 import org.pac4j.oidc.config.method.ClientSecretJwtClientAuthnMethodConfig;
-import org.pac4j.oidc.config.method.IPrivateKeyJwtClientAuthnMethodConfig;
+import org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig;
 import org.pac4j.oidc.exceptions.OidcConfigurationException;
 import org.pac4j.oidc.federation.config.OidcFederationProperties;
 import org.pac4j.oidc.metadata.IOidcOpMetadataResolver;
@@ -43,6 +42,7 @@ import java.util.*;
 
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
+import static org.pac4j.oidc.util.OidcConstants.*;
 
 /**
  * OpenID Connect configuration.
@@ -65,90 +65,6 @@ public class OidcConfiguration extends BaseClientConfiguration {
      * after the HTTP settings of this configuration; none by default.
      */
     private HttpInterceptor httpInterceptor;
-
-    // deprecate: move to OidcConstants
-    /**
-     * Constant <code>login_hint="user@example.org"</code>
-     */
-    public static final String LOGIN_HINT = "login_hint";
-    /**
-     * Constant <code>SCOPE="scope"</code>
-     */
-    public static final String SCOPE = "scope";
-    /**
-     * Constant <code>CUSTOM_PARAMS="custom_params"</code>
-     */
-    public static final String CUSTOM_PARAMS = "custom_params";
-    /**
-     * Constant <code>RESPONSE_TYPE="response_type"</code>
-     */
-    public static final String RESPONSE_TYPE = "response_type";
-    /**
-     * Constant <code>RESPONSE_MODE="response_mode"</code>
-     */
-    public static final String RESPONSE_MODE = "response_mode";
-    /**
-     * Constant <code>REDIRECT_URI="redirect_uri"</code>
-     */
-    public static final String REDIRECT_URI = "redirect_uri";
-    /**
-     * Constant <code>CLIENT_ID="client_id"</code>
-     */
-    public static final String CLIENT_ID = "client_id";
-    /**
-     * Constant <code>STATE="state"</code>
-     */
-    public static final String STATE = "state";
-    /**
-     * Constant <code>MAX_AGE="max_age"</code>
-     */
-    public static final String MAX_AGE = "max_age";
-    /**
-     * Constant <code>PROMPT="prompt"</code>
-     */
-    public static final String PROMPT = "prompt";
-    /**
-     * Constant <code>NONCE="nonce"</code>
-     */
-    public static final String NONCE = "nonce";
-    /**
-     * Constant <code>CODE_CHALLENGE="code_challenge"</code>
-     */
-    public static final String CODE_CHALLENGE = "code_challenge";
-    /**
-     * Constant <code>CODE_CHALLENGE_METHOD="code_challenge_method"</code>
-     */
-    public static final String CODE_CHALLENGE_METHOD = "code_challenge_method";
-
-    /**
-     * Constant <code>AUTHORIZATION_CODE_FLOWS</code>
-     */
-    public static final List<ResponseType> AUTHORIZATION_CODE_FLOWS = List.of(new ResponseType(ResponseType.Value.CODE));
-    /**
-     * Constant <code>IMPLICIT_FLOWS</code>
-     */
-    public static final List<ResponseType> IMPLICIT_FLOWS = Collections
-        .unmodifiableList(Arrays.asList(new ResponseType(OIDCResponseTypeValue.ID_TOKEN),
-            new ResponseType(OIDCResponseTypeValue.ID_TOKEN, ResponseType.Value.TOKEN)));
-    /**
-     * Constant <code>HYBRID_CODE_FLOWS</code>
-     */
-    public static final List<ResponseType> HYBRID_CODE_FLOWS = Collections.unmodifiableList(Arrays.asList(
-        new ResponseType(ResponseType.Value.CODE, OIDCResponseTypeValue.ID_TOKEN),
-        new ResponseType(ResponseType.Value.CODE, ResponseType.Value.TOKEN),
-        new ResponseType(ResponseType.Value.CODE, OIDCResponseTypeValue.ID_TOKEN, ResponseType.Value.TOKEN)));
-
-    /* default max clock skew */
-    /**
-     * Constant <code>DEFAULT_MAX_CLOCK_SKEW=30</code>
-     */
-    public static final int DEFAULT_MAX_CLOCK_SKEW = 30;
-
-    /* default time period advance (in seconds) for considering an access token expired */
-    /**
-     * Constant <code>DEFAULT_TOKEN_EXPIRATION_ADVANCE=0</code>
-     */
-    public static final int DEFAULT_TOKEN_EXPIRATION_ADVANCE = 0;
 
     private OidcFederationProperties federation = new OidcFederationProperties();
 
@@ -176,7 +92,7 @@ public class OidcConfiguration extends BaseClientConfiguration {
     private Set<ClientAuthenticationMethod> supportedClientAuthenticationMethods;
 
     /* The private key JWT client authentication method configuration */
-    private IPrivateKeyJwtClientAuthnMethodConfig privateKeyJwtClientAuthnMethodConfig;
+    private PrivateKeyJwtClientAuthnMethodConfig privateKeyJwtClientAuthnMethodConfig;
 
     /* The client secret JWT client authentication method configuration */
     private ClientSecretJwtClientAuthnMethodConfig clientSecretJwtClientAuthnMethodConfig;
@@ -256,9 +172,6 @@ public class OidcConfiguration extends BaseClientConfiguration {
     private HostnameVerifier hostnameVerifier;
 
     protected IOidcOpMetadataResolver opMetadataResolver;
-
-    @Deprecated(forRemoval = true)
-    private boolean logoutValidation = true;
 
     private boolean pushedAuthorizationRequest;
 
@@ -410,11 +323,6 @@ public class OidcConfiguration extends BaseClientConfiguration {
         return getPkceMethod();
     }
 
-    @Deprecated
-    public void setPreferredJwsAlgorithmAsString(final String preferredJwsAlgorithm) {
-        this.idTokenSigningAlgorithm = JWSAlgorithm.parse(preferredJwsAlgorithm);
-    }
-
     public OidcConfiguration setIdTokenSigningAlgorithmAsString(final String preferredJwsAlgorithm) {
         this.idTokenSigningAlgorithm = JWSAlgorithm.parse(preferredJwsAlgorithm);
         return this;
@@ -471,16 +379,6 @@ public class OidcConfiguration extends BaseClientConfiguration {
         val response = request.send();
         OidcProtocolMessages.received(response);
         return response;
-    }
-
-    /**
-     * Use {@code getResourceRetriever()}
-     */
-    @Deprecated
-    public ResourceRetriever findResourceRetriever() {
-        init("this.findResourceRetriever");
-
-        return resourceRetriever;
     }
 
     /**
@@ -555,45 +453,13 @@ public class OidcConfiguration extends BaseClientConfiguration {
         }
     }
 
-    /**
-     * Use {@link #setPrivateKeyJwtClientAuthnMethodConfig(IPrivateKeyJwtClientAuthnMethodConfig)} instead.
-     */
-    @Deprecated
-    public void setPrivateKeyJWTClientAuthnMethodConfig(final IPrivateKeyJwtClientAuthnMethodConfig clientAuthConfig) {
-        this.privateKeyJwtClientAuthnMethodConfig = clientAuthConfig;
-    }
-
-    /**
-     * Use {@link #getPrivateKeyJwtClientAuthnMethodConfig()} instead.
-     */
-    @Deprecated
-    public IPrivateKeyJwtClientAuthnMethodConfig getPrivateKeyJWTClientAuthnMethodConfig() {
-        return this.privateKeyJwtClientAuthnMethodConfig;
-    }
-
-    public IPrivateKeyJwtClientAuthnMethodConfig getPrivateKeyJwtClientAuthnMethodConfig() {
+    public PrivateKeyJwtClientAuthnMethodConfig getPrivateKeyJwtClientAuthnMethodConfig() {
         return privateKeyJwtClientAuthnMethodConfig;
     }
 
-    public OidcConfiguration setPrivateKeyJwtClientAuthnMethodConfig(final IPrivateKeyJwtClientAuthnMethodConfig methodConfig) {
+    public OidcConfiguration setPrivateKeyJwtClientAuthnMethodConfig(final PrivateKeyJwtClientAuthnMethodConfig methodConfig) {
         this.privateKeyJwtClientAuthnMethodConfig = methodConfig;
         return this;
-    }
-
-    /**
-     * Use {@link #getIdTokenSigningAlgorithm()} instead.
-     */
-    @Deprecated
-    public JWSAlgorithm getPreferredJwsAlgorithm() {
-        return idTokenSigningAlgorithm;
-    }
-
-    /**
-     * Use {@link #setIdTokenSigningAlgorithm(JWSAlgorithm)} instead.
-     */
-    @Deprecated
-    public void setPreferredJwsAlgorithm(final JWSAlgorithm preferredJwsAlgorithm) {
-        this.idTokenSigningAlgorithm = preferredJwsAlgorithm;
     }
 
     public JWSAlgorithm getIdTokenSigningAlgorithm() {

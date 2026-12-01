@@ -15,9 +15,9 @@ import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 
+import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 import static org.pac4j.core.util.CommonHelper.assertTrue;
-import static org.pac4j.core.util.CommonHelper.isBlank;
 
 /**
  * Identifies the profile by the issuer and a top-level claim of a single verified SD-JWT VC, such as {@code sub}.

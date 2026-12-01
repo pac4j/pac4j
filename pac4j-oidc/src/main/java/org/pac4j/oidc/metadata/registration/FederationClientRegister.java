@@ -43,9 +43,9 @@ import org.pac4j.oidc.util.OidcConstants;
 public class FederationClientRegister {
 
     private static final List<List<ResponseType>> PREFERRED_RESPONSE_TYPES = List.of(
-        OidcConfiguration.AUTHORIZATION_CODE_FLOWS,
-        OidcConfiguration.HYBRID_CODE_FLOWS,
-        OidcConfiguration.IMPLICIT_FLOWS
+        OidcConstants.AUTHORIZATION_CODE_FLOWS,
+        OidcConstants.HYBRID_CODE_FLOWS,
+        OidcConstants.IMPLICIT_FLOWS
     );
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 

@@ -7,9 +7,9 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.exception.TechnicalException;
+import org.pac4j.core.util.JwkHelper;
 import org.pac4j.test.util.TestsHelper;
 import org.pac4j.jwt.config.AbstractKeyEncryptionConfigurationTests;
-import org.pac4j.jwt.util.JWKHelper;
 
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
@@ -63,7 +63,7 @@ public final class RSASignatureConfigurationTests extends AbstractKeyEncryptionC
     @Test
     public void buildFromJwk() {
         val json = new RSAKey.Builder((RSAPublicKey) buildKeyPair().getPublic()).build().toJSONString();
-        JWKHelper.buildRSAKeyPairFromJwk(json);
+        JwkHelper.buildRSAKeyPairFromJwk(json);
     }
 
     @Test

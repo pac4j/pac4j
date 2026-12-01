@@ -21,16 +21,17 @@ To address any Java environment, pac4j configurations must be defined via Java c
 
 The `pac4j-config` and `pac4j-springboot` modules which allow a properties configuration (no discovery available, documentation must be read) have been deprecated in v6.4.0.
 
-The `pac4j-springboot` module is removed in version 6.5.0 and the `pac4j-config` module will be removed in version 7.0.0.
+Version 6.5.0 removed `pac4j-springboot`, and version 7.0.0 removed `pac4j-config`.
 
 Client and configuration classes offer:
-- easy constructors:
+- constructors (this SAML example uses the resource properties introduced in v6.6):
 
 ```java
-final var cfg = new SAML2Configuration(new ClassPathResource("samlKeystore.jks"),
-    "pac4j-demo-passwd",
-    "pac4j-demo-passwd",
-    new ClassPathResource("metadata-okta.xml"));
+final var cfg = new SAML2Configuration(
+    new KeystoreProperties("classpath:samlKeystore.jks")
+        .setKeystorePassword("pac4j-demo-passwd")
+        .setPrivateKeyPassword("pac4j-demo-passwd"),
+    new ResourceProperties("classpath:metadata-okta.xml"));
 ```
 
 - chainable setters:
@@ -96,47 +97,21 @@ For example (private key):
 
 To authenticate on the _token_ endpoint, we generally use the `client_secret_basic` or the `client_secret_post` and no key is required.
 
-Yet, there is the `private_key_jwt` client authentication method which requires a private key via the deprecated `PrivateKeyJWTClientAuthnMethodConfig`.
+The `private_key_jwt` method uses a private key. Before v6.4, applications passed that key directly to the client authentication configuration.
 
 As JWKS become mandatory for the federation support and the Request Object signing, JWKS have become first-class citizens in pac4j.
 
-A JWKS can be defined in configuration via `JwksProperties`:
+The `org.pac4j.core.util.JwkHelper` class provides three methods for working with a JWKS:
 
-```java
-public class JwksProperties {
-
-    private Resource jwksResource;
-
-    private String kid;
-
-    public JwksProperties setJwksResource(final Resource jwksResource) {
-        CommonHelper.assertNotNull("jwksResource", jwksResource);
-        this.jwksResource = jwksResource;
-        return this;
-    }
-
-    public JwksProperties setJwksPath(final String path) {
-        this.jwksResource = SpringResourceHelper.buildResourceFromPath(path);
-        return this;
-    }
-
-    public boolean isDefined() {
-        return jwksResource != null;
-    }
-}
-```
-
-is properly handled thanks to the new `org.pac4j.core.util.JwkHelper`:
-
-- `loadJwkFromOrCreateJwks`: load or create a JWKS from a `JwkProperties`
+- `loadJwkFromOrCreateJwks`: load or create a JWKS from a `JwksProperties`
 - `saveJwkPrivate`: save the private information of the key
 - `saveJwkPublic`: save the public information of the key.
 
-and is a default configuration of the `OidcConfiguration` as the `rpJwks` property:
+`OidcConfiguration.getRpJwks()` returns the JWKS settings for the relying party. From v6.6 onward, set the path and key ID as follows:
 
 ```java
 final var rpJwks = config.getRpJwks();
-rpJwks.setJwksPath("file:./metadata/rpjwks.jwks");
+rpJwks.setPath("file:./metadata/rpjwks.jwks");
 rpJwks.setKid("mykey");
 ```
 
@@ -145,7 +120,7 @@ It can be re-used for the `private_key_jwt` client authentication method via the
 ```java
 config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
 final var privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(rpJwks);
-config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 ```
 
 
@@ -183,7 +158,7 @@ If the configured file resource does not exist, pac4j can generate it automatica
 To expose the RP entity configuration, you use an `EntityConfigurationGenerator` (default provided if not overridden), typically via a `/.well-known/openid-federation` endpoint.
 
 The federation properties provide metadata options like entity ID, token validity, application type, response/grant types, scopes, contacts, and trust anchors.
-In federation mode, you should not configure a `discoveryURI` property; instead, set the `targetOp` and one or more trust anchors (`issuer` + `jwksResource`).
+In federation mode, you should not configure a `discoveryURI` property; instead, set the `targetOp` and one or more trust anchors (each with an issuer and its public JWKS).
 Metadata resolution is blocking on first access, then refreshed asynchronously when trust chains expire.
 
 For client registration, if `clientId` is blank, pac4j supports both federation registration styles and checks OP capabilities.
@@ -207,7 +182,7 @@ To help pac4j users anticipate the evolutions of the project, breaking changes a
 Example:
 
 ```
-WARN  o.p.c.u.Announcement - ⚠ In version 7.0.0, the `pac4j-config` module will be removed
+WARN  o.p.c.u.Announcement - ⚠ Be careful when using the 'excludeBranch' or 'excludeRegex' methods. They use regular expressions and their definitions may be error prone. You could exclude more URLs than expected.
 ```
 
 In v6.5, this concept is generalized to replace existing warnings here and there.
@@ -219,7 +194,7 @@ To be available for all frameworks, pac4j provides a specific initialization mec
 
 It has been improved to avoid reentrant calls (bugs and performance issues).
 
-In a similar idea, the `SpringResourceLoader` avoids checking too often if a resource has changed (`minimumDelayBetweenChangeDetectionInMilliseconds` property).
+`SpringResourceLoader` also limits how often it checks a resource for changes.
 
 
 ## 9) Deprecation of JavaEE

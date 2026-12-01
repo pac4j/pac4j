@@ -179,8 +179,8 @@ public class DefaultAuthorizationChecker implements AuthorizationChecker {
     protected boolean isAuthorized(final WebContext context, final SessionStore sessionStore,
                                    final List<UserProfile> profiles, final Collection<Authorizer> authorizers) {
         // authorizations check comes after authentication and profile must not be null nor empty
-        assertTrue(isNotEmpty(profiles), "profiles must not be null or empty");
-        if (isNotEmpty(authorizers)) {
+        assertTrue(!isEmpty(profiles), "profiles must not be null or empty");
+        if (!isEmpty(authorizers)) {
             // check authorizations using authorizers: all must be satisfied
             for (var authorizer : authorizers) {
                 val isAuthorized = authorizer.isAuthorized(context, sessionStore, profiles);

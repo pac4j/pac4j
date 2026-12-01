@@ -45,18 +45,6 @@ public class KeycloakRolesAuthorizationGenerator implements AuthorizationGenerat
     /**
      * <p>Constructor for KeycloakRolesAuthorizationGenerator.</p>
      *
-     * @param clientId a {@link String} object
-     * @deprecated use {@link #KeycloakRolesAuthorizationGenerator(OidcConfiguration)} instead: without the
-     * configuration, the access token cannot be validated and no role is generated
-     */
-    @Deprecated
-    public KeycloakRolesAuthorizationGenerator(final String clientId) {
-        this.clientId = clientId;
-    }
-
-    /**
-     * <p>Constructor for KeycloakRolesAuthorizationGenerator.</p>
-     *
      * @param configuration a {@link OidcConfiguration} object
      */
     public KeycloakRolesAuthorizationGenerator(final OidcConfiguration configuration) {

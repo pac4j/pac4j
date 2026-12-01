@@ -11,7 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.oidc.config.OidcConfiguration;
-import org.pac4j.oidc.config.method.IPrivateKeyJwtClientAuthnMethodConfig;
+import org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig;
 import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.exceptions.OidcUnsupportedClientAuthMethodException;
 
@@ -25,7 +25,7 @@ import java.util.Date;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
-import static org.pac4j.core.util.CommonHelper.isNotEmpty;
+import static org.pac4j.core.util.CommonHelper.isEmpty;
 
 /**
  * The default client authentication builder.
@@ -69,7 +69,7 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
         // Gets result of super method
         ClientAuthentication auth = clientAuthenticationRef.get();
 
-        var privateKeyJwtConfig = configuration.getPrivateKeyJWTClientAuthnMethodConfig();
+        var privateKeyJwtConfig = configuration.getPrivateKeyJwtClientAuthnMethodConfig();
         if (privateKeyJwtConfig != null
             && privateKeyJwtConfig.isUseExpiration()
             && auth instanceof PrivateKeyJWT pvk
@@ -99,13 +99,13 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
      */
     protected ClientAuthentication computeClientAuthentication() {
         val _clientID = new ClientID(configuration.getClientId());
-        if (configuration.getSecret() != null || configuration.getPrivateKeyJWTClientAuthnMethodConfig() != null) {
+        if (configuration.getSecret() != null || configuration.getPrivateKeyJwtClientAuthnMethodConfig() != null) {
             // check authentication methods
             val serverSupportedAuthMethods = this.metadata.getTokenEndpointAuthMethods();
             val preferredMethod = getPreferredAuthenticationMethod(configuration);
 
             final ClientAuthenticationMethod chosenMethod;
-            if (isNotEmpty(serverSupportedAuthMethods)) {
+            if (!isEmpty(serverSupportedAuthMethods)) {
                 if (preferredMethod != null) {
                     if (serverSupportedAuthMethods.contains(preferredMethod)) {
                         chosenMethod = preferredMethod;
@@ -144,7 +144,7 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
                     throw new OidcException("Cannot instantiate client secret JWT client authentication method", e);
                 }
             } else if (ClientAuthenticationMethod.PRIVATE_KEY_JWT.equals(chosenMethod)) {
-                val privateKeyJwtConfig = configuration.getPrivateKeyJWTClientAuthnMethodConfig();
+                val privateKeyJwtConfig = configuration.getPrivateKeyJwtClientAuthnMethodConfig();
                 assertNotNull("privateKeyJwtConfig", privateKeyJwtConfig);
                 val jwsAlgo = privateKeyJwtConfig.getJwsAlgorithm();
                 assertNotNull("privateKeyJwtConfig.getJwsAlgorithm()", jwsAlgo);
@@ -196,7 +196,7 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
      * @param privateKey the key to test
      * @return true if expired
      */
-    private boolean isJWTExpired(PrivateKeyJWT privateKey, IPrivateKeyJwtClientAuthnMethodConfig privateKeyJwtConfig) {
+    private boolean isJWTExpired(PrivateKeyJWT privateKey, PrivateKeyJwtClientAuthnMethodConfig privateKeyJwtConfig) {
         try {
             // Gets expiration time in claims
             // (claims can't be null they are built in constructor or it generates an IllegalArgumentException)

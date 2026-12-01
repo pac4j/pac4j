@@ -22,10 +22,10 @@ import org.pac4j.core.exception.http.RedirectionAction;
 import org.pac4j.core.redirect.RedirectionActionBuilder;
 import org.pac4j.core.util.*;
 import org.pac4j.oidc.client.OidcClient;
-import org.pac4j.oidc.config.OidcConfiguration;
 import org.pac4j.oidc.config.OidcConfigurationContext;
 import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.metadata.OidcFederationOpMetadataResolver;
+import org.pac4j.oidc.util.OidcConstants;
 import org.pac4j.oidc.util.OidcHelper;
 
 import java.io.IOException;
@@ -33,8 +33,6 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static org.pac4j.core.util.CommonHelper.assertTrue;
-import static org.pac4j.oidc.config.OidcConfiguration.CLIENT_ID;
-import static org.pac4j.oidc.config.OidcConfiguration.REDIRECT_URI;
 
 /**
  * Redirect to the OpenID Connect provider.
@@ -105,20 +103,20 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
         val params = buildParams(webContext);
 
         val computedCallbackUrl = client.computeFinalCallbackUrl(webContext);
-        params.requestObject().put(REDIRECT_URI, computedCallbackUrl);
+        params.requestObject().put(OidcConstants.REDIRECT_URI, computedCallbackUrl);
 
         addStateAndNonceParameters(ctx, params);
 
         var maxAge = configContext.getMaxAge();
         if (maxAge != null) {
-            params.requestObject().put(OidcConfiguration.MAX_AGE, maxAge.toString());
+            params.requestObject().put(OidcConstants.MAX_AGE, maxAge.toString());
         }
         if (configContext.isForceAuthn()) {
-            params.requestObject().put(OidcConfiguration.PROMPT, "login");
-            params.requestObject().put(OidcConfiguration.MAX_AGE, "0");
+            params.requestObject().put(OidcConstants.PROMPT, "login");
+            params.requestObject().put(OidcConstants.MAX_AGE, "0");
         }
         if (configContext.isPassive()) {
-            params.requestObject().put(OidcConfiguration.PROMPT, "none");
+            params.requestObject().put(OidcConstants.PROMPT, "none");
         }
 
         val newParams = new HashMap<String, String>();
@@ -167,19 +165,19 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
 
         val authParams = new Params(new HashMap<>(), new HashMap<>());
         val scope = configContext.getScope().replace(",", " ");
-        authParams.requestObject().put(OidcConfiguration.SCOPE, scope);
-        authParams.url().put(OidcConfiguration.SCOPE, scope);
+        authParams.requestObject().put(OidcConstants.SCOPE, scope);
+        authParams.url().put(OidcConstants.SCOPE, scope);
         val responseType = configContext.getResponseType();
-        authParams.requestObject().put(OidcConfiguration.RESPONSE_TYPE, responseType);
-        authParams.url().put(OidcConfiguration.RESPONSE_TYPE, responseType);
-        authParams.requestObject().put(OidcConfiguration.RESPONSE_MODE, configContext.getResponseMode());
+        authParams.requestObject().put(OidcConstants.RESPONSE_TYPE, responseType);
+        authParams.url().put(OidcConstants.RESPONSE_TYPE, responseType);
+        authParams.requestObject().put(OidcConstants.RESPONSE_MODE, configContext.getResponseMode());
         authParams.requestObject().putAll(configContext.getCustomParams());
         val clientId = configContext.getConfiguration().getClientId();
-        authParams.requestObject().put(CLIENT_ID, clientId);
-        authParams.url().put(CLIENT_ID, clientId);
+        authParams.requestObject().put(OidcConstants.CLIENT_ID, clientId);
+        authParams.url().put(OidcConstants.CLIENT_ID, clientId);
         val loginHint = configContext.getLoginHint();
         if (loginHint != null && !loginHint.isEmpty()) {
-            authParams.requestObject().put(OidcConfiguration.LOGIN_HINT, loginHint);
+            authParams.requestObject().put(OidcConstants.LOGIN_HINT, loginHint);
         }
 
         return authParams;
@@ -193,7 +191,7 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
         // Init state for CSRF mitigation
         if (config.isWithState()) {
             val state = new State(config.getStateGenerator().generateValue(ctx));
-            params.requestObject().put(OidcConfiguration.STATE, state.getValue());
+            params.requestObject().put(OidcConstants.STATE, state.getValue());
             sessionStore.set(webContext, client.getStateSessionAttributeName(), state);
         } else {
             ANNOUNCE_WITH_STATE_DISABLED.announce();
@@ -202,7 +200,7 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
         // Init nonce for replay attack mitigation
         if (config.isUseNonce()) {
             val nonce = new Nonce();
-            params.requestObject().put(OidcConfiguration.NONCE, nonce.getValue());
+            params.requestObject().put(OidcConstants.NONCE, nonce.getValue());
             sessionStore.set(webContext, client.getNonceSessionAttributeName(), nonce.getValue());
         }
 
@@ -210,8 +208,8 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
         if (pkceMethod != null) {
             val verifier = new CodeVerifier(config.getCodeVerifierGenerator().generateValue(ctx));
             sessionStore.set(webContext, client.getCodeVerifierSessionAttributeName(), verifier);
-            params.requestObject().put(OidcConfiguration.CODE_CHALLENGE, CodeChallenge.compute(pkceMethod, verifier).getValue());
-            params.requestObject().put(OidcConfiguration.CODE_CHALLENGE_METHOD, pkceMethod.getValue());
+            params.requestObject().put(OidcConstants.CODE_CHALLENGE, CodeChallenge.compute(pkceMethod, verifier).getValue());
+            params.requestObject().put(OidcConstants.CODE_CHALLENGE_METHOD, pkceMethod.getValue());
         }
     }
 
@@ -249,7 +247,7 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
                     val requestUri = successResponse.getRequestURI();
 
                     newParams = new HashMap<>();
-                    newParams.put(CLIENT_ID, params.get(CLIENT_ID));
+                    newParams.put(OidcConstants.CLIENT_ID, params.get(OidcConstants.CLIENT_ID));
                     newParams.put("request_uri", requestUri.toString());
 
                 } else {

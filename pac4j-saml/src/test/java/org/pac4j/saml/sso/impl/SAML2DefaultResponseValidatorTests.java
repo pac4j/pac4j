@@ -18,6 +18,8 @@ import org.opensaml.saml.saml2.metadata.SPSSODescriptor;
 import org.opensaml.security.SecurityException;
 import org.opensaml.xmlsec.signature.Signature;
 import org.opensaml.xmlsec.signature.support.SignatureTrustEngine;
+import org.pac4j.core.config.properties.KeystoreProperties;
+import org.pac4j.core.config.properties.ResourceProperties;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.core.logout.handler.DefaultSessionLogoutHandler;
@@ -31,7 +33,6 @@ import org.pac4j.saml.store.SAMLMessageStore;
 import org.pac4j.saml.util.Configuration;
 import org.pac4j.saml.util.ExcludingParametersURIComparator;
 import org.pac4j.test.context.MockWebContext;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
 
 import java.io.File;
@@ -72,16 +73,14 @@ public class SAML2DefaultResponseValidatorTests {
     }
 
     protected static SAML2Configuration getSaml2Configuration(final boolean wantsAssertionsSigned, final boolean wantsResponsesSigned) {
-        val cfg =
-            new SAML2Configuration(new FileSystemResource("target/samlKeystore.jks"),
-                "pac4j-demo-passwd",
-                "pac4j-demo-passwd",
-                new ClassPathResource("testshib-providers.xml"));
+        val cfg = new SAML2Configuration(
+            new KeystoreProperties("target/samlKeystore.jks").setKeystorePassword("pac4j-demo-passwd")
+                .setPrivateKeyPassword("pac4j-demo-passwd").setForceKeystoreGeneration(true),
+            new ResourceProperties("classpath:testshib-providers.xml"));
 
         cfg.setMaximumAuthenticationLifetime(3600);
         cfg.setServiceProviderEntityId("urn:mace:saml:pac4j.org");
         cfg.setForceServiceProviderMetadataGeneration(true);
-        cfg.setForceKeystoreGeneration(true);
         cfg.setWantsAssertionsSigned(wantsAssertionsSigned);
         cfg.setWantsResponsesSigned(wantsResponsesSigned);
         cfg.getServiceProviderMetadata().setResource(new FileSystemResource(new File("target", "sp-metadata.xml").getAbsolutePath()));

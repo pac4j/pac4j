@@ -4,8 +4,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import org.pac4j.core.keystore.generation.KeystoreGenerator;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 
 import java.time.Period;
@@ -71,55 +69,5 @@ public class KeystoreProperties extends ResourceProperties {
     public KeystoreProperties setPath(final String path) {
         super.setPath(path);
         return this;
-    }
-
-    /**
-     * <p>The keystore resource.</p>
-     *
-     * @return the resource
-     * @deprecated use {@code getResource()}
-     */
-    @Deprecated
-    public Resource getKeystoreResource() {
-        return getResource();
-    }
-
-    /**
-     * <p>Set the keystore resource.</p>
-     *
-     * @param resource the resource
-     * @return the properties
-     * @deprecated use {@link #setResource(Resource)}
-     */
-    @Deprecated
-    public KeystoreProperties setKeystoreResource(final Resource resource) {
-        return setResource(resource);
-    }
-
-    /**
-     * <p>Set the keystore resource from its path.</p>
-     *
-     * @param path the path
-     * @return the properties
-     * @deprecated use {@link #setPath(String)}
-     */
-    @Deprecated
-    public KeystoreProperties setKeystorePath(final String path) {
-        return setPath(path);
-    }
-
-    @Deprecated
-    public void setKeystoreResourceFilepath(final String path) {
-        setResource(new FileSystemResource(path));
-    }
-
-    @Deprecated
-    public void setKeystoreResourceClasspath(final String path) {
-        setResource(new ClassPathResource(path));
-    }
-
-    @Deprecated
-    public void setKeystoreResourceUrl(final String url) {
-        setPath(url);
     }
 }

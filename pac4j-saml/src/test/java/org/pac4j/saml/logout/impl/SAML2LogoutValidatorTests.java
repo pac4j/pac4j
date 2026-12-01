@@ -64,13 +64,13 @@ public class SAML2LogoutValidatorTests {
 
     private static SAML2Configuration getSaml2Configuration() {
         val config = new SAML2Configuration();
-        config.setForceKeystoreGeneration(true);
+        config.getKeystore().setForceKeystoreGeneration(true);
         config.getIdentityProviderMetadata().setResource(new ClassPathResource("idp-metadata.xml"));
         config.getServiceProviderMetadata().setResource(new FileSystemResource("target/out.xml"));
         config.setForceServiceProviderMetadataGeneration(true);
-        config.setKeystorePath("target/keystore.jks");
-        config.setKeystorePassword("pac4j");
-        config.setPrivateKeyPassword("pac4j");
+        config.getKeystore().setPath("target/keystore.jks")
+            .setKeystorePassword("pac4j")
+            .setPrivateKeyPassword("pac4j");
         config.init();
         return config;
     }

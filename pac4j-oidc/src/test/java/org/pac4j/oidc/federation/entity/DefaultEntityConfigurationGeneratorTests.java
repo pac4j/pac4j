@@ -17,7 +17,6 @@ import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.keystore.generation.FileSystemKeystoreGenerator;
 import org.pac4j.oidc.client.OidcClient;
 import org.pac4j.oidc.config.OidcConfiguration;
-import org.pac4j.oidc.config.method.IPrivateKeyJwtClientAuthnMethodConfig;
 import org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig;
 import org.pac4j.oidc.federation.config.OidcFederationProperties;
 import org.pac4j.oidc.federation.config.OidcTrustAnchorProperties;
@@ -195,7 +194,7 @@ public final class DefaultEntityConfigurationGeneratorTests {
         federation.setContactEmails(List.of("ops@example.org", "security@example.org"));
         val tokenEndpointAuthSigningAlg = JWSAlgorithm.PS256;
         val requestObjectSigningAlg = JWSAlgorithm.ES256;
-        val privateKeyJwtConfig = mock(IPrivateKeyJwtClientAuthnMethodConfig.class);
+        val privateKeyJwtConfig = mock(PrivateKeyJwtClientAuthnMethodConfig.class);
         val privateKeyJwtJwk = new RSAKeyGenerator(2048)
             .keyUse(KeyUse.SIGNATURE)
             .algorithm(tokenEndpointAuthSigningAlg)
@@ -250,7 +249,7 @@ public final class DefaultEntityConfigurationGeneratorTests {
         val jwksFile = tmp.resolve("request-object-null.jwks");
         federation.getJwks().setResource(new FileSystemResource(jwksFile.toFile()));
 
-        val privateKeyJwtConfig = mock(IPrivateKeyJwtClientAuthnMethodConfig.class);
+        val privateKeyJwtConfig = mock(PrivateKeyJwtClientAuthnMethodConfig.class);
         val clientAuthJwk = new RSAKeyGenerator(2048)
             .keyUse(KeyUse.SIGNATURE)
             .keyID("client-auth-kid")
@@ -300,7 +299,7 @@ public final class DefaultEntityConfigurationGeneratorTests {
             .generate();
         Files.writeString(rpJwksFile, new JWKSet(requestObjectJwk).toString(false));
 
-        val privateKeyJwtConfig = mock(IPrivateKeyJwtClientAuthnMethodConfig.class);
+        val privateKeyJwtConfig = mock(PrivateKeyJwtClientAuthnMethodConfig.class);
         val clientAuthJwk = new RSAKeyGenerator(2048)
             .keyUse(KeyUse.SIGNATURE)
             .keyID("client-auth-kid")

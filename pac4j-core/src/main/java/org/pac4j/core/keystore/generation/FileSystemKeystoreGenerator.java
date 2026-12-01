@@ -35,6 +35,14 @@ public class FileSystemKeystoreGenerator extends BaseKeystoreGenerator {
         super(keystore);
     }
 
+    /**
+     * @param keystore the keystore settings
+     * @param defaultAlias the alias to use when generating a key without a configured alias
+     */
+    public FileSystemKeystoreGenerator(final KeystoreProperties keystore, final String defaultAlias) {
+        super(keystore, defaultAlias);
+    }
+
     private void writeEncodedCertificateToFile(final File file, final byte[] certificate) {
         if (file.exists()) {
             val res = file.delete();

@@ -22,10 +22,10 @@ public class SAML2FileSystemMetadataGeneratorTests {
         mgr.configure();
 
         val configuration = new SAML2Configuration();
-        configuration.setForceKeystoreGeneration(true);
-        configuration.setKeystorePath("target/keystore.jks");
-        configuration.setKeystorePassword("pac4j");
-        configuration.setPrivateKeyPassword("pac4j");
+        configuration.getKeystore().setForceKeystoreGeneration(true)
+            .setPath("target/keystore.jks")
+            .setKeystorePassword("pac4j")
+            .setPrivateKeyPassword("pac4j");
         configuration.setSignMetadata(true);
         configuration.getServiceProviderMetadata().setResource(new FileSystemResource("target/out.xml"));
         configuration.getIdentityProviderMetadata().setResource(new ClassPathResource("idp-metadata.xml"));

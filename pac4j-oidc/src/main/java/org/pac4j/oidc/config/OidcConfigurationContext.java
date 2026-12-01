@@ -5,6 +5,7 @@ import org.pac4j.core.redirect.RedirectionActionBuilder;
 
 import java.util.Map;
 import java.util.Optional;
+import org.pac4j.oidc.util.OidcConstants;
 
 /**
  * This is {@link OidcConfigurationContext}.
@@ -35,7 +36,7 @@ public class OidcConfigurationContext {
      * @return a {@link Integer} object
      */
     public Integer getMaxAge() {
-        return (Integer) context.getRequestAttribute(OidcConfiguration.MAX_AGE)
+        return (Integer) context.getRequestAttribute(OidcConstants.MAX_AGE)
             .orElse(configuration.getMaxAge());
     }
 
@@ -65,7 +66,7 @@ public class OidcConfigurationContext {
      * @return a {@link String} object
      */
     public String getScope() {
-        return (String) context.getRequestAttribute(OidcConfiguration.SCOPE)
+        return (String) context.getRequestAttribute(OidcConstants.SCOPE)
             .or(() -> Optional.ofNullable(configuration.getScope()))
             .orElse("openid profile email");
     }
@@ -76,7 +77,7 @@ public class OidcConfigurationContext {
      * @return a {@link String} object
      */
     public String getResponseType() {
-        return (String) context.getRequestAttribute(OidcConfiguration.RESPONSE_TYPE)
+        return (String) context.getRequestAttribute(OidcConstants.RESPONSE_TYPE)
             .orElse(configuration.getResponseType());
     }
 
@@ -86,7 +87,7 @@ public class OidcConfigurationContext {
      * @return a {@link String} object
      */
     public String getResponseMode() {
-        return (String) context.getRequestAttribute(OidcConfiguration.RESPONSE_MODE)
+        return (String) context.getRequestAttribute(OidcConstants.RESPONSE_MODE)
             .orElse(configuration.getResponseMode());
     }
 
@@ -96,7 +97,7 @@ public class OidcConfigurationContext {
      * @return a {@link String} object
      */
     public String getLoginHint() {
-        return (String) context.getRequestAttribute(OidcConfiguration.LOGIN_HINT)
+        return (String) context.getRequestAttribute(OidcConstants.LOGIN_HINT)
             .orElse(configuration.getLoginHint());
     }
 
@@ -106,7 +107,7 @@ public class OidcConfigurationContext {
      * @return a {@link Map} object
      */
     public Map<String, String> getCustomParams() {
-        return (Map<String, String>) context.getRequestAttribute(OidcConfiguration.CUSTOM_PARAMS)
+        return (Map<String, String>) context.getRequestAttribute(OidcConstants.CUSTOM_PARAMS)
             .orElse(configuration.getCustomParams());
     }
 

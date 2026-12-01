@@ -8,8 +8,8 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.exception.TechnicalException;
+import org.pac4j.core.util.JwkHelper;
 import org.pac4j.test.util.TestsHelper;
-import org.pac4j.jwt.util.JWKHelper;
 import org.pac4j.test.util.TestsConstants;
 
 import java.io.UnsupportedEncodingException;
@@ -50,7 +50,7 @@ public final class SecretSignatureConfigurationTests implements TestsConstants {
     @Test
     public void buildFromJwk() throws UnsupportedEncodingException {
         val json = new OctetSequenceKey.Builder(MAC_SECRET.getBytes("UTF-8")).build().toJSONString();
-        JWKHelper.buildSecretFromJwk(json);
+        JwkHelper.buildSecretFromJwk(json);
     }
 
     @Test

@@ -15,6 +15,7 @@ import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.exception.TechnicalException;
@@ -96,7 +97,7 @@ public class DPoPHttpInterceptor implements HttpInterceptor {
      */
     protected boolean retrieveNonce(final String url, final String nonce, final String wwwAuthenticate, final String body,
                                     final CallContext context) {
-        if (CommonHelper.isBlank(nonce)) {
+        if (StringUtils.isBlank(nonce)) {
             return false;
         }
         assertSession(context);

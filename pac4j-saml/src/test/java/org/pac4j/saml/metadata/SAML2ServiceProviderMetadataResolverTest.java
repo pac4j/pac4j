@@ -36,11 +36,11 @@ public class SAML2ServiceProviderMetadataResolverTest {
 
         val config = new SAML2Configuration();
         config.setHttpClient(httpClient.build());
-        config.setKeystorePath(keystorePath);
-        config.setKeystorePassword("pac4j");
-        config.setPrivateKeyPassword("pac4j");
+        config.getKeystore().setPath(keystorePath)
+            .setKeystorePassword("pac4j")
+            .setPrivateKeyPassword("pac4j");
         config.setSignMetadata(true);
-        config.setForceKeystoreGeneration(true);
+        config.getKeystore().setForceKeystoreGeneration(true);
         config.setForceServiceProviderMetadataGeneration(forceServiceProviderMetadataGeneration);
         config.setServiceProviderEntityId("urn:mace:saml:pac4j.org");
         config.getServiceProviderMetadata().setResource(serviceProviderMetadataResource);

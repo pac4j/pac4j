@@ -27,12 +27,4 @@ public interface SAML2ResponseValidator {
      * @param clockSkewSeconds the clock skew in seconds
      */
     void setClockSkewSeconds(long clockSkewSeconds);
-
-    /**
-     * @deprecated use {@link #setClockSkewSeconds(long)}
-     */
-    @Deprecated
-    default void setAcceptedSkew(final long acceptedSkew) {
-        setClockSkewSeconds(acceptedSkew);
-    }
 }

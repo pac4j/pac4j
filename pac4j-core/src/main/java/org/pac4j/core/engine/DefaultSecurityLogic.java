@@ -6,6 +6,7 @@ import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.authorization.checker.AuthorizationChecker;
 import org.pac4j.core.authorization.checker.DefaultAuthorizationChecker;
 import org.pac4j.core.client.Client;
@@ -145,7 +146,7 @@ public class DefaultSecurityLogic extends AbstractExceptionAwareLogic implements
                 }
 
                 // we have profile(s) -> check authorizations; otherwise, redirect to identity provider or 401
-                if (isNotEmpty(profiles)) {
+                if (!isEmpty(profiles)) {
                     LOGGER.debug("authorizers: {}", authorizers);
                     val authorizationClients = addProfileIndirectClients(configClients, currentClients, profiles);
                     if (authorizationChecker.isAuthorized(webContext, sessionStore, profiles,
@@ -207,7 +208,7 @@ public class DefaultSecurityLogic extends AbstractExceptionAwareLogic implements
         val clients = new ArrayList<>(currentClients);
         for (val profile : profiles) {
             val clientName = profile.getClientName();
-            if (isNotBlank(clientName)) {
+            if (StringUtils.isNotBlank(clientName)) {
                 configClients.findClient(clientName)
                     .filter(client -> client instanceof IndirectClient && !clients.contains(client))
                     .ifPresent(clients::add);
@@ -238,7 +239,7 @@ public class DefaultSecurityLogic extends AbstractExceptionAwareLogic implements
      * @return whether we must start a login process
      */
     protected boolean startAuthentication(final CallContext ctx, final List<Client> currentClients) {
-        return isNotEmpty(currentClients) && currentClients.get(0) instanceof IndirectClient;
+        return !isEmpty(currentClients) && currentClients.get(0) instanceof IndirectClient;
     }
 
     /**

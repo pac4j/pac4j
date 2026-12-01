@@ -21,7 +21,6 @@ import org.pac4j.core.credentials.extractor.CredentialsExtractor;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.exception.http.BadRequestAction;
 import org.pac4j.core.logout.LogoutType;
-import org.pac4j.core.util.Announcement;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.core.util.ProtocolMessages;
@@ -30,6 +29,7 @@ import org.pac4j.oidc.config.OidcConfiguration;
 import org.pac4j.oidc.credentials.OidcCredentials;
 import org.pac4j.oidc.exceptions.*;
 import org.pac4j.oidc.redirect.OidcRedirectionActionBuilder;
+import org.pac4j.oidc.util.OidcConstants;
 import org.pac4j.oidc.util.OidcProtocolMessages;
 
 import java.net.URI;
@@ -44,8 +44,6 @@ import java.util.*;
  */
 @Slf4j
 public class OidcCredentialsExtractor implements CredentialsExtractor {
-    private static final Announcement ANNOUNCE_LOGOUT_VALIDATION_DISABLED = new Announcement(
-        "Be careful when disabling 'logoutValidation': logout token/content checks are bypassed.");
 
     protected OidcConfiguration configuration;
 
@@ -80,28 +78,22 @@ public class OidcCredentialsExtractor implements CredentialsExtractor {
                     LOGGER.error("Encrypted JWTs are not accepted for logout requests");
                     throw new BadRequestAction();
                 }
-                String sessionId;
-                if (configuration.isLogoutValidation()) {
-                    val claims = configuration.getOpMetadataResolver().getTokenValidator().validateLogoutToken(jwt);
-                    if (claims.getClaim(OidcConfiguration.NONCE) != null) {
-                        LOGGER.error("The nonce claim should not exist for logout requests");
-                        throw new BadRequestAction();
-                    }
-                    val events = claims.getClaim("events");
-                    if (!(events instanceof Map mapEvents)
-                        || !mapEvents.containsKey("http://schemas.openid.net/event/backchannel-logout")) {
-                        LOGGER.error("The events claim should contain the 'http://schemas.openid.net/event/backchannel-logout'"
-                            + " member name for logout requests");
-                        throw new BadRequestAction();
-                    }
-                    sessionId = (String) claims.getClaim(Pac4jConstants.OIDC_CLAIM_SESSIONID);
-                    if (StringUtils.isBlank(sessionId)) {
-                        LOGGER.error("The sid claim is mandatory for logout requests");
-                        throw new BadRequestAction();
-                    }
-                } else {
-                    ANNOUNCE_LOGOUT_VALIDATION_DISABLED.announce();
-                    sessionId = (String) jwt.getJWTClaimsSet().getClaim(Pac4jConstants.OIDC_CLAIM_SESSIONID);
+                val claims = configuration.getOpMetadataResolver().getTokenValidator().validateLogoutToken(jwt);
+                if (claims.getClaim(OidcConstants.NONCE) != null) {
+                    LOGGER.error("The nonce claim should not exist for logout requests");
+                    throw new BadRequestAction();
+                }
+                val events = claims.getClaim("events");
+                if (!(events instanceof Map mapEvents)
+                    || !mapEvents.containsKey("http://schemas.openid.net/event/backchannel-logout")) {
+                    LOGGER.error("The events claim should contain the 'http://schemas.openid.net/event/backchannel-logout'"
+                        + " member name for logout requests");
+                    throw new BadRequestAction();
+                }
+                val sessionId = (String) claims.getClaim(Pac4jConstants.OIDC_CLAIM_SESSIONID);
+                if (StringUtils.isBlank(sessionId)) {
+                    LOGGER.error("The sid claim is mandatory for logout requests");
+                    throw new BadRequestAction();
                 }
                 LOGGER.debug("Handling back-channel logout for sessionId: {}", sessionId);
                 return Optional.of(new SessionKeyCredentials(LogoutType.BACK, sessionId));

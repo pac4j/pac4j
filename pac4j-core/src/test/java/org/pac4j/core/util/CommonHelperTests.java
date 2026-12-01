@@ -29,26 +29,6 @@ public final class CommonHelperTests {
     private static final String ENCODED_VALUE = "va%2Bl%2Bue";
 
     @Test
-    public void testIsNotBlankNull() {
-        assertFalse(CommonHelper.isNotBlank(null));
-    }
-
-    @Test
-    public void testIsNotBlankEmply() {
-        assertFalse(CommonHelper.isNotBlank(Pac4jConstants.EMPTY_STRING));
-    }
-
-    @Test
-    public void testIsNotBlankBlank() {
-        assertFalse(CommonHelper.isNotBlank("     "));
-    }
-
-    @Test
-    public void testIsNotBlankNotBlank() {
-        assertTrue(CommonHelper.isNotBlank(NAME));
-    }
-
-    @Test
     public void testAssertNotBlankBlank() {
         try {
             CommonHelper.assertNotBlank(NAME, Pac4jConstants.EMPTY_STRING);
@@ -106,22 +86,9 @@ public final class CommonHelperTests {
     }
 
     @Test
-    public void testAreEqualsOk() {
-        assertTrue(CommonHelper.areEquals(null, null));
-        assertTrue(CommonHelper.areEquals(VALUE, VALUE));
-    }
-
-    @Test
     public void testAreEqualsIgnoreCaseAndTrimOk() {
         assertTrue(CommonHelper.areEqualsIgnoreCaseAndTrim(null, null));
         assertTrue(CommonHelper.areEqualsIgnoreCaseAndTrim(" " + VALUE.toUpperCase(), VALUE + "                "));
-    }
-
-    @Test
-    public void testAreEqualsFails() {
-        assertFalse(CommonHelper.areEquals(VALUE, null));
-        assertFalse(CommonHelper.areEquals(null, VALUE));
-        assertFalse(CommonHelper.areEquals(NAME, VALUE));
     }
 
     @Test
@@ -191,32 +158,10 @@ public final class CommonHelperTests {
     }
 
     @Test
-    public void testSubstringAfter() {
-        assertEquals("after", CommonHelper.substringAfter("before###after", "###"));
-    }
-
-    @Test
-    public void testSubstringBefore() {
-        assertEquals("before", CommonHelper.substringBefore("before###after", "###"));
-    }
-
-    @Test
-    public void testSubstringBetween() {
-        assertEquals("bet", CommonHelper.substringBetween("123startbet##456", "start", "##"));
-    }
-
-    @Test
     public void testIsEmpty() {
         assertTrue(CommonHelper.isEmpty(null));
         assertTrue(CommonHelper.isEmpty(new ArrayList<>()));
         assertFalse(CommonHelper.isEmpty(Arrays.asList(new String[] {VALUE})));
-    }
-
-    @Test
-    public void testIsNotEmpty() {
-        assertFalse(CommonHelper.isNotEmpty(null));
-        assertFalse(CommonHelper.isNotEmpty(new ArrayList<>()));
-        assertTrue(CommonHelper.isNotEmpty(Arrays.asList(new String[] {VALUE})));
     }
 
     @Test

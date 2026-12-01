@@ -29,10 +29,10 @@ public class SAML2ConfigurationTests {
     @Test
     public void verifySigningCertExported() {
         val configuration = new SAML2Configuration();
-        configuration.setForceKeystoreGeneration(true);
-        configuration.setKeystorePath("target/keystore.jks");
-        configuration.setKeystorePassword("pac4j");
-        configuration.setPrivateKeyPassword("pac4j");
+        configuration.getKeystore().setForceKeystoreGeneration(true)
+            .setPath("target/keystore.jks")
+            .setKeystorePassword("pac4j")
+            .setPrivateKeyPassword("pac4j");
         configuration.getServiceProviderMetadata().setResource(new FileSystemResource("target/out.xml"));
         configuration.getIdentityProviderMetadata().setResource(new ClassPathResource("idp-metadata.xml"));
         configuration.init();
@@ -49,11 +49,11 @@ public class SAML2ConfigurationTests {
         val certNamePart = "id-09 _*#AD";
         val certNameResult = "id-09_AD";
         val configuration = new SAML2Configuration();
-        configuration.setForceKeystoreGeneration(true);
-        configuration.setKeystorePath("target/keystore.jks");
-        configuration.setCertificateNameToAppend(certNamePart);
-        configuration.setKeystorePassword("pac4j");
-        configuration.setPrivateKeyPassword("pac4j");
+        configuration.getKeystore().setForceKeystoreGeneration(true)
+            .setPath("target/keystore.jks")
+            .setCertificateNameToAppend(certNamePart)
+            .setKeystorePassword("pac4j")
+            .setPrivateKeyPassword("pac4j");
         configuration.getServiceProviderMetadata().setResource(new FileSystemResource("target/out.xml"));
         configuration.getIdentityProviderMetadata().setResource(new ClassPathResource("idp-metadata.xml"));
         configuration.init();
@@ -68,8 +68,10 @@ public class SAML2ConfigurationTests {
     @Test
     public void verifyIdentityProviderMetadataUrlWithBadSslCert() throws Exception {
         val metadataUrl = "https://expired.badssl.com/";
-        val configuration = new SAML2Configuration("target/keystore.jks", "pac4j", "pac4j", metadataUrl);
-        configuration.setForceKeystoreGeneration(true);
+        val configuration = new SAML2Configuration(
+            new KeystoreProperties("target/keystore.jks").setKeystorePassword("pac4j")
+                .setPrivateKeyPassword("pac4j").setForceKeystoreGeneration(true),
+            new ResourceProperties(metadataUrl));
         configuration.getServiceProviderMetadata().setResource(new FileSystemResource("target/out.xml"));
         configuration.init();
         var metadataResolver = configuration.getIdentityProviderMetadataResolver().resolve();
@@ -83,9 +85,9 @@ public class SAML2ConfigurationTests {
     @Test
     public void shouldBeAbleToUseAnIdpMetadataResourceWithTheDefaultMetadataResolver() {
         var configuration = new SAML2Configuration();
-        configuration.setKeystorePath("target/keystore.jks");
-        configuration.setKeystorePassword("pac4j");
-        configuration.setPrivateKeyPassword("pac4j");
+        configuration.getKeystore().setPath("target/keystore.jks")
+            .setKeystorePassword("pac4j")
+            .setPrivateKeyPassword("pac4j");
         configuration.getServiceProviderMetadata().setResource(new FileSystemResource("target/out.xml"));
 
         configuration.getIdentityProviderMetadata().setResource(new ClassPathResource("idp-metadata.xml"));
@@ -124,9 +126,9 @@ public class SAML2ConfigurationTests {
 
     private static SAML2Configuration newValidConfiguration() {
         var configuration = new SAML2Configuration();
-        configuration.setKeystorePath("target/keystore.jks");
-        configuration.setKeystorePassword("pac4j");
-        configuration.setPrivateKeyPassword("pac4j");
+        configuration.getKeystore().setPath("target/keystore.jks")
+            .setKeystorePassword("pac4j")
+            .setPrivateKeyPassword("pac4j");
         configuration.getServiceProviderMetadata().setResource(new FileSystemResource("target/out.xml"));
         configuration.getIdentityProviderMetadata().setResource(new ClassPathResource("idp-metadata.xml"));
         return configuration;
@@ -137,6 +139,7 @@ public class SAML2ConfigurationTests {
         val keystore = new KeystoreProperties("target/keystore.jks");
         val configuration = new SAML2Configuration(keystore, new ResourceProperties("https://idp.example.org/metadata"));
         assertSame(keystore, configuration.getKeystore());
+        assertEquals("pac4j-saml", configuration.getProviderName());
         assertEquals("saml-signing-cert", keystore.getCertificatePrefix());
         assertEquals(Period.ofYears(20), keystore.getCertificateExpirationPeriod());
         assertInstanceOf(SAML2UrlResource.class, configuration.getIdentityProviderMetadata().getResource());
@@ -148,24 +151,6 @@ public class SAML2ConfigurationTests {
         new SAML2Configuration(keystore, new ResourceProperties("classpath:idp-metadata.xml"));
         assertEquals("my-cert", keystore.getCertificatePrefix());
         assertEquals(Period.ofYears(1), keystore.getCertificateExpirationPeriod());
-    }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    public void verifyDeprecatedConstructor() {
-        val keystoreResource = new FileSystemResource("target/keystore.jks");
-        val idpMetadataResource = new ClassPathResource("idp-metadata.xml");
-        val configuration = new SAML2Configuration(keystoreResource, "alias", "PKCS12", "pac4j", "pac4j-pk", idpMetadataResource);
-        val keystore = configuration.getKeystore();
-        assertSame(keystoreResource, keystore.getResource());
-        assertEquals("alias", keystore.getKeyStoreAlias());
-        assertEquals("PKCS12", keystore.getKeyStoreType());
-        assertEquals("pac4j", keystore.getKeystorePassword());
-        assertEquals("pac4j-pk", keystore.getPrivateKeyPassword());
-        assertEquals("saml-signing-cert", keystore.getCertificatePrefix());
-        assertEquals(Period.ofYears(20), keystore.getCertificateExpirationPeriod());
-        assertSame(idpMetadataResource, configuration.getIdentityProviderMetadata().getResource());
-        assertEquals("pac4j-saml", configuration.getProviderName());
     }
 
     private static SSLContext disabledSslContext() throws Exception {

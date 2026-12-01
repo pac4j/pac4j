@@ -18,10 +18,5 @@ public interface IOidcOpMetadataResolver {
 
     ClientAuthentication getClientAuthenticationTokenEndpoint();
 
-    @Deprecated
-    default ClientAuthentication getClientAuthentication() {
-        return getClientAuthenticationTokenEndpoint();
-    }
-
     ClientAuthentication getClientAuthenticationPAREndpoint();
 }

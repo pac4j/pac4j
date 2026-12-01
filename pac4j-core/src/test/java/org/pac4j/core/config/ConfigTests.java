@@ -13,7 +13,6 @@ import org.pac4j.core.matching.matcher.Matcher;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.test.util.TestsConstants;
 
-import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,13 +31,6 @@ public final class ConfigTests implements TestsConstants {
         assertThrows(TechnicalException.class, () -> {
             val config = new Config();
             config.setAuthorizers(null);
-        });
-    }
-
-    @Test
-    public void testNullAuthorizersConstructor() {
-        assertThrows(TechnicalException.class, () -> {
-            new Config((Map<String, Authorizer >) null);
         });
     }
 

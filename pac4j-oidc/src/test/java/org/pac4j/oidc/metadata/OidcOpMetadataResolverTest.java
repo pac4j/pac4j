@@ -1,16 +1,16 @@
 package org.pac4j.oidc.metadata;
 
-import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthentication;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.oidc.config.OidcConfiguration;
-import org.pac4j.oidc.config.PrivateKeyJWTClientAuthnMethodConfig;
+import org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig;
 
 import java.net.URISyntaxException;
-import java.security.KeyPairGenerator;
-import java.security.SecureRandom;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
@@ -56,30 +56,18 @@ public class OidcOpMetadataResolverTest extends OidcOpMetadataResolverTestBase {
     }
 
     @Test
-    public void testExpiredPrivateJWKShouldRecreateNewkey() throws Exception {
+    public void testExpiredPrivateKeyJwtIsRenewed(@TempDir Path tempDir) throws Exception {
 
         OidcConfiguration configuration = getOidcConfiguration(Set.of(ClientAuthenticationMethod.PRIVATE_KEY_JWT), "test");
 
-        //Creates a keypair generator to create a keypair
-        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
-        SecureRandom secureRandom = new SecureRandom();
-        keyPairGenerator.initialize(2048, secureRandom);
-
-        // Generate the keypair
-        var keyPair = keyPairGenerator.generateKeyPair();
-
-        // Gets the private key
-        var privateKey = keyPair.getPrivate();
-
-        PrivateKeyJWTClientAuthnMethodConfig privateKeyJWTClientAuthnMethodConfig =
-            new PrivateKeyJWTClientAuthnMethodConfig(JWSAlgorithm.RS256, privateKey);
-
+        var jwks = new JwksProperties(tempDir.resolve("client-auth.jwks").toString());
+        var privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(jwks);
         // Sets validity to 2 seconds
-        privateKeyJWTClientAuthnMethodConfig.setValidity(2L);
+        privateKeyJwtConfig.setValidity(2L);
 
         // Disable clock skew for faster test
-        privateKeyJWTClientAuthnMethodConfig.setKeyClockSkew(0);
-        configuration.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJWTClientAuthnMethodConfig);
+        privateKeyJwtConfig.setKeyClockSkew(0);
+        configuration.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 
         OidcOpMetadataResolver metadataResolver = getStaticMetadataResolverWithTokenEndPoint(configuration,
             List.of(ClientAuthenticationMethod.PRIVATE_KEY_JWT));

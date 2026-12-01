@@ -7,10 +7,10 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import lombok.val;
 import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
+import org.pac4j.core.util.JwkHelper;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.jwt.config.signature.RSASignatureConfiguration;
 import org.pac4j.jwt.credentials.authenticator.JwtAuthenticator;
-import org.pac4j.jwt.util.JWKHelper;
 
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -50,7 +50,7 @@ public class GenerateValidateJwtMain {
     }
 
     private static void validate() throws Exception {
-        var pair = JWKHelper.buildRSAKeyPairFromJwk(JWK);
+        var pair = JwkHelper.buildRSAKeyPairFromJwk(JWK);
         var config = new RSASignatureConfiguration();
         var pub = (RSAPublicKey) pair.getPublic();
         config.setPublicKey(pub);

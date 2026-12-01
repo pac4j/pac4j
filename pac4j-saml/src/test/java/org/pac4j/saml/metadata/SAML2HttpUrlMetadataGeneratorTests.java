@@ -33,10 +33,10 @@ public class SAML2HttpUrlMetadataGeneratorTests {
         mgr.configure();
 
         val configuration = new SAML2Configuration();
-        configuration.setForceKeystoreGeneration(true);
-        configuration.setKeystorePath("target/keystore.jks");
-        configuration.setKeystorePassword("pac4j");
-        configuration.setPrivateKeyPassword("pac4j");
+        configuration.getKeystore().setForceKeystoreGeneration(true)
+            .setPath("target/keystore.jks")
+            .setKeystorePassword("pac4j")
+            .setPrivateKeyPassword("pac4j");
         configuration.setSignMetadata(true);
         configuration.setServiceProviderEntityId("urn:mace:saml:pac4j.org");
         configuration.getServiceProviderMetadata().setResource(new UrlResource("http://localhost:8088/saml"));

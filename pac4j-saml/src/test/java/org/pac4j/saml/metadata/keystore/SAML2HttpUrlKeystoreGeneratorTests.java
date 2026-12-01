@@ -49,11 +49,11 @@ public class SAML2HttpUrlKeystoreGeneratorTests {
             wireMockServer.start();
 
             val configuration = new SAML2Configuration();
-            configuration.setCertificateSignatureAlg("SHA256withRSA");
-            configuration.setForceKeystoreGeneration(true);
-            configuration.setKeystoreResourceUrl("http://localhost:8085/keystore");
-            configuration.setKeystorePassword("pac4j");
-            configuration.setPrivateKeyPassword("pac4j");
+            configuration.getKeystore().setCertificateSignatureAlg("SHA256withRSA")
+                .setForceKeystoreGeneration(true)
+                .setPath("http://localhost:8085/keystore")
+                .setKeystorePassword("pac4j")
+                .setPrivateKeyPassword("pac4j");
             configuration.getServiceProviderMetadata().setResource(new FileSystemResource("target/out.xml"));
             configuration.getIdentityProviderMetadata().setResource(new ClassPathResource("idp-metadata.xml"));
             configuration.init();

@@ -353,11 +353,11 @@ For the pac4j client, we adjust the `Pac4jConfig` Java configuration:
 
 ```java
 final var rpJwks = config.getRpJwks();
-rpJwks.setJwksPath("file:./metadata/rpjwks.jwks");
+rpJwks.setPath("file:./metadata/rpjwks.jwks");
 rpJwks.setKid("defaultjwks0526");
 config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
 final var privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(rpJwks);
-config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 
 config.setRequestObjectSigningAlgorithm(JWSAlgorithm.RS256);
 
@@ -366,10 +366,10 @@ val federation = config.getFederation();
 federation.setTargetOp("http://127.0.0.1:8080/c2id");
 val trust = new OidcTrustAnchorProperties();
 trust.setIssuer("http://localhost:8082/cas/oidc");
-trust.setJwksPath("classpath:trustanchor.jwks");
+trust.getJwks().setPath("classpath:trustanchor.jwks");
 federation.getTrustAnchors().add(trust);
 
-federation.getJwks().setJwksPath("file:./metadata/oidcfede.jwks");
+federation.getJwks().setPath("file:./metadata/oidcfede.jwks");
 federation.getJwks().setKid("mykeyoidcfede26");
 federation.setContactName("New RP test");
 federation.setContactEmails(List.of("jerome@casinthecloud.com"));

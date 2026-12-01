@@ -37,11 +37,11 @@ It is based on the great [Ldaptive](http://www.ldaptive.org/) library and built 
 ```java
 // ldaptive:
 FormatDnResolver dnResolver = new FormatDnResolver();
-dnResolver.setFormat(LdapServer.CN + "=%s," + LdapServer.BASE_PEOPLE_DN);
+dnResolver.setFormat("cn=%s,ou=people,dc=example,dc=com");
 ConnectionConfig connectionConfig = new ConnectionConfig();
 connectionConfig.setConnectTimeout(500);
 connectionConfig.setResponseTimeout(1000);
-connectionConfig.setLdapUrl("ldap://localhost:" + LdapServer.PORT);
+connectionConfig.setLdapUrl("ldap://localhost:389");
 DefaultConnectionFactory connectionFactory = new DefaultConnectionFactory();
 connectionFactory.setConnectionConfig(connectionConfig);
 PoolConfig poolConfig = new PoolConfig();

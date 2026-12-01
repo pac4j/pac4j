@@ -25,6 +25,7 @@ import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.time.ZoneOffset;
 import java.time.chrono.ChronoLocalDateTime;
 import java.util.Date;
@@ -41,13 +42,20 @@ public abstract class BaseKeystoreGenerator implements KeystoreGenerator {
 
     protected final KeystoreProperties keystore;
 
+    private final String defaultAlias;
+
     /**
      * <p>Constructor for BaseKeystoreGenerator.</p>
      *
      * @param keystore a {@link KeystoreProperties} object
      */
     public BaseKeystoreGenerator(final KeystoreProperties keystore) {
+        this(keystore, null);
+    }
+
+    protected BaseKeystoreGenerator(final KeystoreProperties keystore, final String defaultAlias) {
         this.keystore = keystore;
+        this.defaultAlias = defaultAlias != null ? defaultAlias : getClass().getSimpleName();
     }
 
     /** {@inheritDoc} */
@@ -60,42 +68,53 @@ public abstract class BaseKeystoreGenerator implements KeystoreGenerator {
     @Override
     public void generate() {
         try {
-            if (StringUtils.isBlank(keystore.getKeyStoreAlias())) {
-                keystore.setKeyStoreAlias(getClass().getSimpleName());
-                logger.info("Defaulting keystore alias {}", keystore.getKeyStoreAlias());
-            }
-
-            if (StringUtils.isBlank(keystore.getKeyStoreType())) {
-                keystore.setKeyStoreType(KeyStore.getDefaultType());
-                logger.info("Defaulting keystore type {}", keystore.getKeyStoreType());
-            }
-
-            validate();
-
-            val ks = KeyStore.getInstance(keystore.getKeyStoreType());
-            val password = keystore.getKeystorePassword().toCharArray();
-            ks.load(null, password);
-
-            val kpg = KeyPairGenerator.getInstance("RSA");
-            kpg.initialize(keystore.getPrivateKeySize());
-            val kp = kpg.genKeyPair();
-
-            val sigAlg = keystore.getCertificateSignatureAlg();
-            val sigAlgID = new DefaultSignatureAlgorithmIdentifierFinder().find(sigAlg);
-            val dn = InetAddress.getLocalHost().getHostName();
-            val certificate = createSelfSignedCert(new X500Name("CN=" + dn), sigAlg, sigAlgID, kp);
-
-            val keyPassword = keystore.getPrivateKeyPassword().toCharArray();
-            val signingKey = kp.getPrivate();
-            ks.setKeyEntry(keystore.getKeyStoreAlias(), signingKey, keyPassword, new Certificate[]{certificate});
-
-            store(ks, certificate, signingKey);
-            logger.info("Created keystore {} with key alias {}",
-                keystore.getResource(),
-                ks.aliases().nextElement());
+            generate(keystore);
         } catch (final Exception e) {
             throw new TechnicalException("Could not create keystore", e);
         }
+    }
+
+    /**
+     * Generate and store a key pair using the supplied keystore settings.
+     *
+     * @param properties the settings to use for this generation
+     * @throws Exception if the key pair cannot be generated or stored
+     */
+    protected void generate(final KeystoreProperties properties) throws Exception {
+        if (StringUtils.isBlank(properties.getKeyStoreAlias())) {
+            properties.setKeyStoreAlias(defaultAlias);
+            logger.info("Defaulting keystore alias {}", properties.getKeyStoreAlias());
+        }
+
+        if (StringUtils.isBlank(properties.getKeyStoreType())) {
+            properties.setKeyStoreType(KeyStore.getDefaultType());
+            logger.info("Defaulting keystore type {}", properties.getKeyStoreType());
+        }
+
+        validate(properties);
+
+        val ks = KeyStore.getInstance(properties.getKeyStoreType());
+        val password = properties.getKeystorePassword().toCharArray();
+        ks.load(null, password);
+
+        val kpg = KeyPairGenerator.getInstance("RSA");
+        kpg.initialize(properties.getPrivateKeySize());
+        val kp = kpg.genKeyPair();
+
+        val sigAlg = properties.getCertificateSignatureAlg();
+        val sigAlgID = new DefaultSignatureAlgorithmIdentifierFinder().find(sigAlg);
+        val dn = InetAddress.getLocalHost().getHostName();
+        val certificate = createSelfSignedCert(new X500Name("CN=" + dn), sigAlg, sigAlgID, kp,
+            properties.getCertificateExpirationPeriod());
+
+        val keyPassword = properties.getPrivateKeyPassword().toCharArray();
+        val signingKey = kp.getPrivate();
+        ks.setKeyEntry(properties.getKeyStoreAlias(), signingKey, keyPassword, new Certificate[]{certificate});
+
+        store(ks, certificate, signingKey);
+        logger.info("Created keystore {} with key alias {}",
+            properties.getResource(),
+            ks.aliases().nextElement());
     }
 
     /**
@@ -120,12 +139,13 @@ public abstract class BaseKeystoreGenerator implements KeystoreGenerator {
      * @param sigName  name of the signature algorithm to use.
      * @param sigAlgID algorithm ID associated with the signature algorithm name.
      * @param keyPair  the key pair to associate with the certificate.
+     * @param expirationPeriod certificate validity period.
      * @return an X509Certificate containing the public key in keyPair.
      * @throws Exception
      */
     private X509Certificate createSelfSignedCert(final X500Name dn, final String sigName,
                                                  final AlgorithmIdentifier sigAlgID,
-                                                 final KeyPair keyPair) throws Exception {
+                                                 final KeyPair keyPair, final Period expirationPeriod) throws Exception {
         val certGen = new V3TBSCertificateGenerator();
 
         certGen.setSerialNumber(new ASN1Integer(BigInteger.valueOf(1)));
@@ -135,7 +155,7 @@ public abstract class BaseKeystoreGenerator implements KeystoreGenerator {
         val startDate = LocalDateTime.now(Clock.systemUTC()).minusSeconds(1);
         certGen.setStartDate(time(startDate));
 
-        val endDate = startDate.plus(keystore.getCertificateExpirationPeriod());
+        val endDate = startDate.plus(expirationPeriod);
         certGen.setEndDate(time(endDate));
 
         certGen.setSignature(sigAlgID);
@@ -164,7 +184,7 @@ public abstract class BaseKeystoreGenerator implements KeystoreGenerator {
         return cert;
     }
 
-    private void validate() {
+    private static void validate(final KeystoreProperties keystore) {
         CommonHelper.assertNotBlank("keystoreAlias", keystore.getKeyStoreAlias());
         CommonHelper.assertNotBlank("keystoreType", keystore.getKeyStoreType());
         CommonHelper.assertNotBlank("privateKeyPassword", keystore.getPrivateKeyPassword());
