@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://central.sonatype.com/artifact/org.pac4j/pac4j-core"><img src="https://img.shields.io/maven-central/v/org.pac4j/pac4j-core?label=Maven%20Central" alt="Maven Central" /></a>
   <a href="https://github.com/pac4j/pac4j/actions/workflows/ci.yml"><img src="https://github.com/pac4j/pac4j/actions/workflows/ci.yml/badge.svg" alt="Build status" /></a>
-  <img src="https://img.shields.io/badge/Java-17%2B-blue" alt="Java 17+" />
+  <img src="https://img.shields.io/badge/Java-21%2B-blue" alt="Java 21+" />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/pac4j/pac4j" alt="Apache 2 license" /></a>
   <a href="https://github.com/pac4j/pac4j"><img src="https://img.shields.io/github/stars/pac4j/pac4j?style=social" alt="GitHub stars" /></a>
 </p>
@@ -115,6 +115,7 @@ pac4j also powers the authentication delegation of [Apereo CAS](https://apereo.g
 
 | JDK | pac4j | Usage of Lombok |
 |-----|-------|-----------------|
+| 21  | v7.x  | Yes             |
 | 17  | v6.x  | Yes             |
 | 11  | v5.x  | No              |
 | 8   | v4.x  | No              |

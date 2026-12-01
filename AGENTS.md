@@ -4,7 +4,7 @@ This file provides guidance when working with code in this repository.
 
 ## Build, validation, and test commands
 
-This repository is a Maven multi-module project (`pom.xml` at the root) targeting Java 17.
+This repository is a Maven multi-module project (`pom.xml` at the root) targeting Java 21.
 
 - Build all modules:
   - `mvn clean install`

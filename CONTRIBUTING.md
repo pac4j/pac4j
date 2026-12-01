@@ -17,7 +17,7 @@ For a substantial or complex change (a new feature, a new module, a change of be
 
 ## 3) Build and test
 
-The project requires Java 17 and Maven. Before submitting, run:
+The project requires Java 21 and Maven. Before submitting, run:
 
 ```shell
 mvn clean verify
