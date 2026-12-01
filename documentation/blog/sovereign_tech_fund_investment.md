@@ -1,17 +1,17 @@
 ---
 layout: blog
-title: Sovereign Tech Agency investment for pac4j v7
+title: The Sovereign Tech Fund invests in pac4j v7
 author: Jérôme LELEU
 date: December 2, 2026
 draft: true
 tags: [fund, openid, oidc, release]
-seo_title: "Sovereign Tech Agency investment for pac4j v7, OpenID Federation and OpenID4VP | pac4j"
-description: "Sovereign Tech Agency invested in pac4j: pac4j v7 on JDK 21, a more complete OpenID Federation and OpenID4VP support, and the OpenID certifications."
+seo_title: "Sovereign Tech Fund investment in pac4j v7, OpenID Federation and OpenID4VP | pac4j"
+description: "The Sovereign Tech Fund commissioned work on pac4j v7 for JDK 21, expanded OpenID Federation and OpenID4VP support, and OpenID certification."
 ---
 
-I am really happy to announce that, a few days ago, the <a href="https://www.sovereign.tech" target="_blank">Sovereign Tech Agency</a> invested in pac4j. 🍾 🎉 After <a href="/blog/nlnet_eudiwallet.html">NLnet</a> in August, this is the second time pac4j is sponsored by a European organisation.
+I’m happy to share that the Sovereign Tech Fund, a program of the <a href="https://www.sovereign.tech" target="_blank">Sovereign Tech Agency</a>, has invested in pac4j. 🍾 🎉 This follows <a href="/blog/nlnet_eudiwallet.html">NLnet’s support for pac4j’s EUDI Wallet work</a> in August.
 
-Beyond the money, and therefore the time it gives me to work on the project, I take it as a real recognition of the usefulness of the library and of the work accomplished over the past 15 years.
+This investment gives me time to work on pac4j. It also means a lot to me personally to see the library and 15 years of work on it recognised in this way.
 
 
 ## Where pac4j stands
@@ -26,7 +26,7 @@ This investment makes it possible to consolidate all this work, while opening a 
 
 ## What is planned
 
-Four tasks received investment.
+The Sovereign Tech Fund commissioned work in four areas.
 
 ### 1) New version 7 of pac4j
 
