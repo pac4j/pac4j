@@ -62,7 +62,7 @@ We need the following dependencies:
 <dependency>
     <groupId>org.pac4j</groupId>
     <artifactId>pac4j-oidc</artifactId>
-    <version>6.4.0</version>
+    <version>6.6.0</version>
 </dependency>
 ```
 
@@ -138,11 +138,11 @@ public class SecurityConfig extends Pac4jSecurityConfig {
         final var config = new OidcConfiguration();
 
         final var rpJwks = config.getRpJwks();
-        rpJwks.setJwksPath("file:./metadata/rpjwks.jwks");
+        rpJwks.setPath("file:./metadata/rpjwks.jwks");
         rpJwks.setKid("defaultjwks0426");
         config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
         final var privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(rpJwks);
-        config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+        config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 
         config.setRequestObjectSigningAlgorithm(JWSAlgorithm.RS256);
 
@@ -151,10 +151,10 @@ public class SecurityConfig extends Pac4jSecurityConfig {
         federation.setTargetOp("http://127.0.0.1:8080/c2id");
         final var trust = new OidcTrustAnchorProperties();
         trust.setIssuer("http://localhost:8081/trustanchor");
-        trust.setJwksPath("classpath:trustanchor.jwks");
+        trust.getJwks().setPath("classpath:trustanchor.jwks");
         federation.getTrustAnchors().add(trust);
 
-        federation.getJwks().setJwksPath("file:./metadata/oidcfede.jwks");
+        federation.getJwks().setPath("file:./metadata/oidcfede.jwks");
         federation.getJwks().setKid("mykeyoidcfede26");
         federation.setContactName("C2ID Test RP (Localhost)");
         federation.setContactEmails(List.of("jerome@casinthecloud.com"));
@@ -181,11 +181,11 @@ The source code:
 
 ```java
 final var rpJwks = config.getRpJwks();
-rpJwks.setJwksPath("file:./metadata/rpjwks.jwks");
+rpJwks.setPath("file:./metadata/rpjwks.jwks");
 rpJwks.setKid("defaultjwks0426");
 config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
 final var privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(rpJwks);
-config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 ```
 
 defines the JWKS used for the `private_key_jwt` client authentication. This will create a key named `defaultjwks0426` and save it as a JWKS in the `metadata/rpjwks.jwks` file.
@@ -203,7 +203,7 @@ In federation, you must define your trust anchor(s) (the root authority). So we 
 ```
 final var trust = new OidcTrustAnchorProperties();
 trust.setIssuer("http://localhost:8081/trustanchor");
-trust.setJwksPath("classpath:trustanchor.jwks");
+trust.getJwks().setPath("classpath:trustanchor.jwks");
 federation.getTrustAnchors().add(trust);
 ```
 

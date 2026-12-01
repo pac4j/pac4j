@@ -109,7 +109,7 @@ SAML identity provider metadata and OpenID Connect discovery documents are loade
 
 These checks happen when the loader is called, rather than on a background timer. A first-load failure still propagates: this does not guarantee that an application eagerly initializing its clients will start while the identity provider is unavailable.
 
-The delay between two checks is no longer configurable: the `minimumDelayBetweenChangeDetectionInMilliseconds` property is deprecated and ignored, with a warning in the logs.
+Version 6.6 logged a warning when an application tried to configure this interval. Version 7 removed the setting.
 
 
 ## 3) `ResourceProperties` and the rise of the `*Properties`
@@ -139,7 +139,7 @@ final var cfg = new SAML2Configuration(
 
 The identity provider and service provider metadata are available through `getIdentityProviderMetadata()` and `getServiceProviderMetadata()`; the JWKS of an OpenID federation trust anchor are available through `getJwks()`.
 
-Many constructors and setters are therefore deprecated: `setKeystorePath`, `setJwksPath`, `setIdentityProviderMetadataPath`, `setServiceProviderMetadataResource`, the `SAML2Configuration` constructors based on a `Resource` or a path... They still work in v6 and will be removed in v7.
+Many constructors and setters are therefore deprecated: `setKeystorePath`, `setJwksPath`, `setIdentityProviderMetadataPath`, `setServiceProviderMetadataResource`, the `SAML2Configuration` constructors based on a `Resource` or a path... They still work in v6. Version 7 removed them.
 
 
 ## 4) JWK everywhere

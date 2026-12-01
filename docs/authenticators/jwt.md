@@ -118,7 +118,7 @@ generator.setExpirationTime(new Date());
 
 ## 4) JWK
 
-If your configuration is available as a JSON JWK, you can use the methods of the [`JWKHelper`](https://github.com/pac4j/pac4j/tree/master/pac4j-jwt/src/main/java/org/pac4j/jwt/util/JWKHelper.java) to:
+If your configuration is available as a JSON JWK, you can use [`JwkHelper`](https://github.com/pac4j/pac4j/blob/master/pac4j-core/src/main/java/org/pac4j/core/util/JwkHelper.java) from `pac4j-core` to:
 
 - retrieve the secret from the JSON using the `buildSecretFromJwk` method
 - build the RSA key from the JSON using the `buildRSAKeyPairFromJwk` method

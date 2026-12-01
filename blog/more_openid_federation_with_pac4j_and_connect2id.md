@@ -12,7 +12,7 @@ I strongly recommend that you read the first article about the [OpenID Federatio
 
 This new article dives deeper into the OpenID Federation support in pac4j and Connect2id.
 
-You should download and use the latest versions of both software (at least version 6.5.1 for pac4j).
+You should download and use the latest versions of both software (at least version 6.6.0 for the JWKS configuration shown below).
 
 
 ## 1) Let's log in (again)
@@ -187,11 +187,11 @@ public Config config() {
     config.setClientId("xkqolxvshcjv6");
 
     final var rpJwks = config.getRpJwks();
-    rpJwks.setJwksPath("file:./metadata/rpjwks.jwks");
+    rpJwks.setPath("file:./metadata/rpjwks.jwks");
     rpJwks.setKid("defaultjwks0426");
     config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
     final var privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(rpJwks);
-    config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+    config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 
     config.setRequestObjectSigningAlgorithm(JWSAlgorithm.RS256);
 
@@ -200,10 +200,10 @@ public Config config() {
     federation.setTargetOp("http://127.0.0.1:8080/c2id");
     final var trust = new OidcTrustAnchorProperties();
     trust.setIssuer("http://localhost:8081/trustanchor");
-    trust.setJwksPath("classpath:trustanchor.jwks");
+    trust.getJwks().setPath("classpath:trustanchor.jwks");
     federation.getTrustAnchors().add(trust);
 
-    federation.getJwks().setJwksPath("file:./metadata/oidcfede.jwks");
+    federation.getJwks().setPath("file:./metadata/oidcfede.jwks");
     federation.getJwks().setKid("mykeyoidcfede26");
     federation.setContactName("New RP test");
     federation.setContactEmails(List.of("jerome@casinthecloud.com"));
@@ -237,7 +237,7 @@ Let's go further and replace this configuration in pac4j:
 ```java
 config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
 final var privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(rpJwks);
-config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 ```
 
 by:

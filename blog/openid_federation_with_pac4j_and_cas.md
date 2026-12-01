@@ -195,7 +195,7 @@ We need the following dependencies:
 <dependency>
     <groupId>org.pac4j</groupId>
     <artifactId>pac4j-oidc</artifactId>
-    <version>6.5.6</version>
+    <version>6.6.0</version>
 </dependency>
 ```
 
@@ -244,11 +244,11 @@ public class SecurityConfig extends Pac4jSecurityConfig {
         config.setAllowUnsignedIdTokens(true);
 
         final var rpJwks = config.getRpJwks();
-        rpJwks.setJwksPath("file:./metadata/rpjwks.jwks");
+        rpJwks.setPath("file:./metadata/rpjwks.jwks");
         rpJwks.setKid("defaultjwks26");
         config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
         final var privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(rpJwks);
-        config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+        config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 
         config.setRequestObjectSigningAlgorithm(JWSAlgorithm.RS256);
 
@@ -257,10 +257,10 @@ public class SecurityConfig extends Pac4jSecurityConfig {
         federation.setTargetOp("http://localhost:8080/cas/oidc");
         final var trust = new OidcTrustAnchorProperties();
         trust.setIssuer("http://localhost:8082/cas/oidc");
-        trust.setJwksPath("classpath:trustanchor.jwks");
+        trust.getJwks().setPath("classpath:trustanchor.jwks");
         federation.getTrustAnchors().add(trust);
 
-        federation.getJwks().setJwksPath("file:./metadata/oidcfede.jwks");
+        federation.getJwks().setPath("file:./metadata/oidcfede.jwks");
         federation.getJwks().setKid("mykeyoidcfede26");
         federation.setContactName("RP with CAS");
         federation.setContactEmails(List.of("jerome@casinthecloud.com"));
@@ -283,11 +283,11 @@ We define a global JWKS for the RP that is also used for the `private_key_jwt` a
 
 ```java
     final var rpJwks = config.getRpJwks();
-    rpJwks.setJwksPath("file:./metadata/rpjwks.jwks");
+    rpJwks.setPath("file:./metadata/rpjwks.jwks");
     rpJwks.setKid("defaultjwks26");
     config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
     final var privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(rpJwks);
-    config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+    config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 ```
 
 For federation, we use:
@@ -300,7 +300,7 @@ For federation, we use:
     federation.setTargetOp("http://localhost:8080/cas/oidc");
     final var trust = new OidcTrustAnchorProperties();
     trust.setIssuer("http://localhost:8082/cas/oidc");
-    trust.setJwksPath("classpath:trustanchor.jwks");
+    trust.getJwks().setPath("classpath:trustanchor.jwks");
     federation.getTrustAnchors().add(trust);
 ```
 
@@ -327,7 +327,7 @@ For the trust anchor, it's the other CAS node (on port 8082) for which we retrie
 We also have a specific JWKS configuration dedicated to federation (displayed on the `.well-known/openid-federation` endpoint):
 
 ```java
-    federation.getJwks().setJwksPath("file:./metadata/oidcfede.jwks");
+    federation.getJwks().setPath("file:./metadata/oidcfede.jwks");
     federation.getJwks().setKid("mykeyoidcfede26");
     federation.setContactName("RP with CAS");
     federation.setContactEmails(List.of("jerome@casinthecloud.com"));

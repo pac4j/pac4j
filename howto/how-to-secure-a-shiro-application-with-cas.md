@@ -246,7 +246,7 @@ Add these declarations to the `[main]` section, before `[urls]`:
 
 ```ini
 roleGenerator = org.example.security.RoleAuthorizationGenerator
-casClient.authorizationGenerator = $roleGenerator
+casClient.authorizationGenerators = $roleGenerator
 ```
 
 Replace `adminGroup` with the exact group value released by your CAS server. Group membership must be controlled by administrators as a substring check could grant access to a different group with a similar name.

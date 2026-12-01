@@ -41,58 +41,32 @@ oidcConfiguration.setClientSecretJwtClientAuthnMethodConfig(clientSecretJwtConfi
 
 ### c) `private_key_jwt`
 
-For `private_key_jwt`, the client signs a JWT with its private key. Older configurations use `PrivateKeyJWTClientAuthnMethodConfig`:
-
-**Example:**
-```java
-oidcConfiguration.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
-
-val jwksProperties = new JwksProperties();
-jwksProperties.setPath("classpath:/static/op/keystore.jwks");
-jwksProperties.setKid("cas-qGcosGMN");
-val signingKey = JwkHelper.loadJwkFromOrCreateJwks(jwksProperties);
-
-val privateKeyJwtConfig = new PrivateKeyJWTClientAuthnMethodConfig(JWSAlgorithm.RS256, ((RSAKey) signingKey).toKeyPair().getPrivate(), "12345");
-oidcConfiguration.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
-```
-
-Since v6.4.0, this component is deprecated in favor of `PrivateKeyJwtClientAuthnMethodConfig` (notice `Jwt` instead of `JWT`) which is mandatory for federation.
-
-The newer component loads its signing key from a JWKS, which can be created on the fly:
+For `private_key_jwt`, configure `org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig` with a JWKS containing the client's private signing key. The key must have `"use": "sig"`. Use `setKid` to select it by its identifier. The signing algorithm comes from the JWK's `alg` or is inferred from the key.
 
 ```java
+val jwks = new JwksProperties("classpath:/static/op/keystore.jwks");
+jwks.setKid("cas-qGcosGMN");
+val privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(jwks);
 config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
-val privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(new JwksProperties());
-privateKeyJwtConfig.getJwks().setPath("file:./metadata/clientauthprivatekeyjwt.jwks");
-privateKeyJwtConfig.getJwks().setKid("myprivatekeyjwt");
-config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
 ```
 
-You can also reuse the relying party (RP) JWKS if that is where you keep the application's signing key:
+You can also use the relying party's JWKS. If the configured file does not exist, pac4j generates a signing key and writes the JWKS to that file.
 
 ```java
-val rpJwks = config.getRpJwks();
-rpJwks.setPath("file:./metadata/rpjwks.jwks");
-rpJwks.setKid("defaultjwks0326");
+config.getRpJwks().setPath("file:./metadata/rpjwks.jwks").setKid("defaultjwks0326");
 config.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
-val privateKeyJwtConfig = new PrivateKeyJwtClientAuthnMethodConfig(rpJwks);
-config.setPrivateKeyJWTClientAuthnMethodConfig(privateKeyJwtConfig);
+config.setPrivateKeyJwtClientAuthnMethodConfig(new PrivateKeyJwtClientAuthnMethodConfig(config));
 ```
 
-Since v6.3.2, pac4j recreates the client authentication JWT when it expires. Set its lifetime and how close to expiration it can be reused:
-```java
-    /** Default JWT token expiration time in seconds */
-    privateKeyJwtConfig.setValidity(60);
-    /** Clock skew used to not reuse a token to close to expire */
-    privateKeyJwtConfig.setKeyClockSkew(10);
-```
-
-To disable this expiration mechanism:
+By default, the client authentication JWT is valid for 60 seconds and is renewed when it is within 10 seconds of expiration. To adjust these intervals:
 
 ```java
-    privateKeyJwtConfig.setUseExpiration(false);
+privateKeyJwtConfig.setValidity(120);
+privateKeyJwtConfig.setKeyClockSkew(5);
 ```
 
+To disable expiration-based renewal, call `privateKeyJwtConfig.setUseExpiration(false)`.
 
 If your configuration supports several client authentication methods, supply them with `setSupportedClientAuthenticationMethods`.
 
@@ -120,8 +94,6 @@ You can choose the algorithm (matched against the OP metadata) to verify the ID 
 ```java
 config.setIdTokenSigningAlgorithm(JWSAlgorithm.RS256);
 ```
-
-This replaces the deprecated `setPreferredJwsAlgorithm` method.
 
 You can also choose the algorithm (matched against the OP metadata) to sign the request objects:
 
@@ -183,11 +155,7 @@ You can disable the call to the user info endpoint using:
 config.setCallUserInfoEndpoint(false);
 ```
 
-Logout requests are validated by default. The following setting disables that validation:
-
-```java
-config.setLogoutValidation(false);
-```
+The client validates each back-channel logout token before using its session ID.
 
 To use Pushed Authorization Requests (PAR):
 

@@ -131,12 +131,12 @@ public class SecurityConfig extends Pac4jSecurityConfig {
     public Config config() {
         // configuration of the authentication via the SAML2 protocol
         final var cfg = new SAML2Configuration();
-        cfg.getKeystore().setKeystorePath("classpath:samlKeystore.jks");
+        cfg.getKeystore().setPath("classpath:samlKeystore.jks");
         cfg.getKeystore().setKeystorePassword("pac4j-demo-passwd");
         cfg.getKeystore().setPrivateKeyPassword("pac4j-demo-passwd");
-        cfg.setIdentityProviderMetadataPath("https://www.casserverpac4j.dev/idp/metadata");
+        cfg.getIdentityProviderMetadata().setPath("https://www.casserverpac4j.dev/idp/metadata");
         cfg.setServiceProviderEntityId(baseUri + "/callback?client_name=SAML2Client");
-        cfg.setServiceProviderMetadataPath("file:metadata/sp-metadata-8080.xml");
+        cfg.getServiceProviderMetadata().setPath("file:metadata/sp-metadata-8080.xml");
         return new Config(baseUri + "/callback", new SAML2Client(cfg));
     }
 
@@ -150,9 +150,9 @@ public class SecurityConfig extends Pac4jSecurityConfig {
 
 The first settings point to the keystore from step 3 and use the two passwords we gave to `keytool`. The `classpath:` prefix loads it from the application resources; `file:` and `https:` are also supported.
 
-Then we tell pac4j about the IdP with `setIdentityProviderMetadataPath`. Its metadata contains the single sign-on URL, signing certificate and logout endpoint. There is no need to copy these values into separate settings.
+Then we tell pac4j about the IdP with `getIdentityProviderMetadata().setPath`. Its metadata contains the single sign-on URL, signing certificate and logout endpoint. There is no need to copy these values into separate settings.
 
-Our application also needs an identity of its own. `setServiceProviderEntityId` gives it a unique name in the SAML world. Any URI works; the callback URL is a convenient choice. `setServiceProviderMetadataPath` tells pac4j where to write our SP metadata. We'll give that file to the IdP in the next step.
+Our application also needs an identity of its own. `setServiceProviderEntityId` gives it a unique name in the SAML world. Any URI works; the callback URL is a convenient choice. `getServiceProviderMetadata().setPath` tells pac4j where to write our SP metadata. We'll give that file to the IdP in the next step.
 
 Finally, `Pac4jSecurityConfig` registers `/callback` and `/logout`, and `addSecurity(registry, "SAML2Client")` protects `/protected/**`. In SAML terms, the callback is our **Assertion Consumer Service** (ACS).
 
@@ -181,7 +181,7 @@ When the `SAML2Client` initializes, pac4j generates the SP metadata into `metada
 
 You can also get the same XML programmatically with `client.getServiceProviderMetadataResolver().getMetadata()`, for instance to serve it from an endpoint.
 
-If the IdP metadata is not reachable over HTTP from your application, download it once and load it from the classpath with `cfg.setIdentityProviderMetadataPath("classpath:idp-metadata.xml")`.
+If the IdP metadata is not reachable over HTTP from your application, download it once and load it from the classpath with `cfg.getIdentityProviderMetadata().setPath("classpath:idp-metadata.xml")`.
 
 
 ## 6) Access the authenticated user

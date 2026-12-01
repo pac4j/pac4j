@@ -146,13 +146,13 @@ public class SecurityModule extends AbstractModule {
     protected SAML2Client provideSaml2Client() {
         // configuration of the authentication via the SAML2 protocol
         final var cfg = new SAML2Configuration();
-        cfg.getKeystore().setKeystorePath("resource:samlKeystore.jks");
+        cfg.getKeystore().setPath("resource:samlKeystore.jks");
         cfg.getKeystore().setKeystorePassword("pac4j-demo-passwd");
         cfg.getKeystore().setPrivateKeyPassword("pac4j-demo-passwd");
-        cfg.setIdentityProviderMetadataPath("https://www.casserverpac4j.dev/idp/metadata");
+        cfg.getIdentityProviderMetadata().setPath("https://www.casserverpac4j.dev/idp/metadata");
         cfg.setServiceProviderEntityId(baseUrl + "/callback?client_name=SAML2Client");
         cfg.setSpLogoutRequestSigned(true);
-        cfg.setServiceProviderMetadataPath("file:target/sp-metadata.xml");
+        cfg.getServiceProviderMetadata().setPath("file:target/sp-metadata.xml");
         return new SAML2Client(cfg);
     }
 

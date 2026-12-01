@@ -164,7 +164,7 @@ public class Pac4jConfig {
         final var oidcClient = new OidcClient(oidcConfiguration);
 
         // the roles of the pac4j profile become the Spring Security authorities
-        oidcClient.setAuthorizationGenerator((ctx, profile) -> {
+        oidcClient.addAuthorizationGenerator((ctx, profile) -> {
             profile.addRole("ROLE_USER");
             if (profile.getAttribute("groups") instanceof Collection<?> groups
                     && groups.contains("administrators")) {

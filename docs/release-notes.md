@@ -9,7 +9,27 @@ description: "Review pac4j release notes for supported Java lines, including aut
 
 **v7.0.0**:
 - Updated to JDK21
-- Removed the `pac4j-config` module
+- Moved the public constants from `OidcConfiguration` to `org.pac4j.oidc.util.OidcConstants`. Update references and static imports to use the interface.
+- Remove deprecated components:
+  - The `pac4j-config` module. Define your configuration programmatically.
+  - The deprecated `CommonHelper` string and collection methods. Use Apache Commons Lang `StringUtils` for `isBlank`, `isNotBlank`, `substringBefore`, `substringAfter` and `substringBetween`. Replace `ifBlank` with `StringUtils.defaultIfBlank`, `areEquals` with `Objects.equals`, `areNotEquals` with `!Objects.equals(...)` and `isNotEmpty` with `!CommonHelper.isEmpty(...)`.
+  - `BaseClient.setAuthorizationGenerator(...)` and `BaseClient.addAuthorizationGenerators(...)`. Use `addAuthorizationGenerator(...)` to append each generator.
+  - The `Config` constructors that accepted a map of authorizers. Call `setAuthorizers(map)` after construction.
+  - `DefaultConfigFactory`. To reuse an existing configuration, use `ConfigFactory factory = parameters -> config;`.
+  - The getter and setter for `SpringResourceLoader.minimumDelayBetweenChangeDetectionInMilliseconds`. Remove this setting from your configuration. The minimum interval between checks is 2 seconds before the first successful load and 60 seconds thereafter.
+  - The resource and path accessors specific to `JwksProperties` and `KeystoreProperties`. Use `getResource()`, `setResource(...)` or `setPath(...)`. For a classpath resource, pass `"classpath:" + path` to `setPath`.
+  - The class `org.pac4j.oidc.config.PrivateKeyJWTClientAuthnMethodConfig` and the interface `IPrivateKeyJwtClientAuthnMethodConfig`. Use `org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig` with a `JwksProperties` containing the location of the private signing key and its optional key ID.
+  - The `OidcConfiguration.logoutValidation` setting. Back-channel logout tokens are always validated.
+  - The `OidcConfiguration` accessors for `preferredJwsAlgorithm` (including `setPreferredJwsAlgorithmAsString`) and `privateKeyJWTClientAuthnMethodConfig`. Use the corresponding `idTokenSigningAlgorithm` and `privateKeyJwtClientAuthnMethodConfig` accessors.
+  - `OidcConfiguration.findResourceRetriever()`. Use `getResourceRetriever()` after the configuration has been initialized.
+  - `KeycloakRolesAuthorizationGenerator(String)`. Pass the client's `OidcConfiguration` so the generator can validate the access token before extracting roles.
+  - `IOidcOpMetadataResolver.getClientAuthentication()`. Use `getClientAuthenticationTokenEndpoint()`.
+  - The `OidcTrustAnchorProperties` constructors taking a JWKS path or Spring resource, and the `getJwksResource()`, `setJwksResource(...)` and `setJwksPath(...)` methods. Use `OidcTrustAnchorProperties(String, JwksProperties)` or configure the JWKS through `getJwks()`.
+  - The deprecated `SAML2Configuration` constructors and accessors for the keystore, metadata and clock skew. Use `SAML2Configuration(KeystoreProperties, ResourceProperties)`, `getKeystore()`, `getIdentityProviderMetadata()`, `getServiceProviderMetadata()` and `clockSkewSeconds`.
+  - `SAML2ResponseValidator.setAcceptedSkew(long)`. Use `setClockSkewSeconds(long)`.
+  - `SAML2KeystoreGenerator`, `BaseSAML2KeystoreGenerator` and `SAML2FileSystemKeystoreGenerator`. Use `KeystoreGenerator`, `BaseKeystoreGenerator` and `FileSystemKeystoreGenerator` from `org.pac4j.core.keystore.generation`, respectively.
+  - `SAML2Utils.logProtocolMessage(XMLObject)`. Use `SAML2ProtocolMessages.sent(message)` for outgoing messages and `SAML2ProtocolMessages.received(message)` for incoming messages.
+  - `org.pac4j.jwt.util.JWKHelper`. Use `org.pac4j.core.util.JwkHelper` with the same method names.
 - `JwtAuthenticator` now requires encrypted JWTs by default when an encryption configuration is defined. Call `setEncryptionRequired(false)` to restore the previous behavior.
 
 
@@ -141,7 +161,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - `KeystoreGenerator` and its implementation `FileSystemKeystoreGenerator` are now in the core (copy/pasted from the SAML components)
 - OIDC support:
   - `get/setPreferredJwsAlgorithm` is deprecated in favor of `get/setIdTokenSigningAlgorithm`
-  - it supports the `client_secret_jwt` authentication method via the `PrivateKeyJwtClientAuthnMethodConfig` (`PrivateKeyJWTClientAuthnMethodConfig` is deprecated)
+  - it supports the `private_key_jwt` authentication method via the `PrivateKeyJwtClientAuthnMethodConfig` (`PrivateKeyJWTClientAuthnMethodConfig` is deprecated)
   - it supports the request object signing (on the authorization URL) via the `config.setRequestObjectSigningAlgorithm`
   - it supports the PAR mechanism on the authorization URL
 - Support for the OpenID Connect Federation protocol v1.0
