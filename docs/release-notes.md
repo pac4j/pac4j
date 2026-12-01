@@ -8,6 +8,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 ### JDK21:
 
 **v7.0.0**:
+- Updated to JDK21
 - Removed the `pac4j-config` module
 
 

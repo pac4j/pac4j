@@ -10,20 +10,30 @@ description: "Browse current and archived pac4j documentation by release to find
     .version-group { max-width: 70%; margin: 0 auto; }
     .version-group .ver-minor { display: inline-block; font-size: 1.45rem; margin: .15rem 0.8em .15rem 0; }
     .version-group .ver-major { display: block; font-size: 1.9rem; margin: .4rem 0 0; }
-    .version-group .ver-minor:first-child,
-    .version-group .ver-minor:first-child a { color: #e6b800; font-weight: 700; }
+    .version-group .ver-minor:first-child, .version-group .ver-major:first-child,
+    .version-group .ver-minor:first-child a, .version-group .ver-major:first-child a { color: #e6b800; font-weight: 700; }
     hr { margin-top: 1.6rem; margin-bottom: 1.6rem; }
+    .caption { margin-bottom: 1.6rem; }
     .jdk-label { margin-top: 1.4rem; margin-bottom: .7rem; }
+    .jdk-label:first-child { margin-top: 0; }
 </style>
 
 <p class="caption">MAJOR: ⚠️ JDK / public API breaking changes + 🧹 CLEANUP of deprecated classes &mdash; MINOR: small runtime breaking changes, no public API breaking changes, classes are deprecated</p>
 
-<div class="text-center" style="padding-top: 8px">
+<div class="text-center">
+
+<div class="jdk-label">JDK 21</div>
+
+<div class="version-group">
+<h2 class="ver-major" id="v7.0"><a href="/docs/index.html">v7.0</a> <small>(MAJOR)</small></h2>
+</div>
+
+<hr/>
 
 <div class="jdk-label">JDK 17</div>
 
 <div class="version-group">
-<h3 class="ver-minor" id="v6.7"><a href="/docs/index.html">v6.7</a> <small>(MINOR)</small></h3>
+<h3 class="ver-minor" id="v6.7"><a href="https://www.pac4j.org/6.7.x/docs/index.html">v6.7</a> <small>(MINOR)</small></h3>
 <h3 class="ver-minor" id="v6.6"><a href="https://www.pac4j.org/6.6.x/docs/index.html">v6.6</a> <small>(MINOR)</small></h3>
 <h3 class="ver-minor" id="v6.5"><a href="https://www.pac4j.org/6.5.x/docs/index.html">v6.5</a> <small>(MINOR)</small></h3>
 <h3 class="ver-minor" id="v6.4"><a href="https://www.pac4j.org/6.4.x/docs/index.html">v6.4</a> <small>(MINOR)</small></h3>
