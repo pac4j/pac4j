@@ -575,20 +575,18 @@ public final class JwtTests implements TestsConstants {
     }
 
     @Test
-    public void testGenerateAuthenticateNotEncryptedEncryptionMandatory() {
+    public void testSignedJwtRejectedByDefaultWhenEncryptionConfigured() {
         val generator = new JwtGenerator(new SecretSignatureConfiguration(MAC_SECRET));
         val profile = createProfile();
         val token = generator.generate(profile);
 
         val authenticator = new JwtAuthenticator(new SecretSignatureConfiguration(MAC_SECRET),
             new SecretEncryptionConfiguration(MAC_SECRET));
-        authenticator.setEncryptionRequired(true);
-
         assertThrows(CredentialsException.class, () -> assertToken(profile, token, authenticator));
     }
 
     @Test
-    public void testGenerateAuthenticateNotEncryptedEncryptionOptional() {
+    public void testSignedJwtAcceptedWhenEncryptionExplicitlyOptional() {
         val generator = new JwtGenerator(new SecretSignatureConfiguration(MAC_SECRET));
         val profile = createProfile();
         val token = generator.generate(profile);

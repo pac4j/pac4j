@@ -49,17 +49,23 @@ To verify a signed JWT, the defined signature configurations will be tried succe
 
 ### b) Encryption
 
+<div class="warning">
+    <i class="fa fa-exclamation-triangle fa-2x" aria-hidden="true"></i>
+    <ul>
+        <li><strong>Breaking change introduced in pac4j v7.</strong> When you configure encryption, <code>JwtAuthenticator</code> now rejects unencrypted JWTs, even if they are signed (<code>encryptionRequired = true</code>).</li>
+        <li>To keep accepting both encrypted and unencrypted JWTs, call <code>jwtAuthenticator.setEncryptionRequired(false)</code>. RSA/EC encryption still requires a signature because anyone with the recipient’s public key can encrypt a JWT.</li>
+        <li>Signature-only configurations continue to accept signed, unencrypted JWTs.</li>
+    </ul>
+</div>
+
 Encryption (JWE) keeps JWT claims confidential, while a signature (JWS) verifies their authenticity. To use both, sign the JWT before encrypting it.
 
 To accept encrypted JWTs, register one or more [`EncryptionConfiguration`](https://github.com/pac4j/pac4j/blob/master/pac4j-jwt/src/main/java/org/pac4j/jwt/config/encryption/EncryptionConfiguration.java) instances with `addEncryptionConfiguration`. Three types are available: a shared secret (`SecretEncryptionConfiguration`), RSA (`RSAEncryptionConfiguration`) or elliptic curves (`ECEncryptionConfiguration`).
-
-<div class="warning"><i class="fa fa-exclamation-triangle fa-2x" aria-hidden="true"></i> <strong>Always combine RSA/EC encryption with a signature.</strong> Anyone with the recipient's public key can create an encrypted JWT, so encryption alone does not authenticate its issuer. Configurations using only RSA/EC encryption without a signature are rejected. Adding a shared-secret encryption configuration does not remove this risk for RSA/EC tokens.</div>
 
 Other encryption configurations without a signature remain allowed, but trigger a warning about this unusual setup.
 
 Encryption and signature requirements are independent:
 
-- Encryption is optional by default (`encryptionRequired = false`). Set `encryptionRequired` to `true` and configure encryption to reject unencrypted tokens.
 - When a signature configuration is defined, every JWT must have a valid signature, including the payload of an encrypted JWT.
 - Shared-secret encryption can be used without a signature, but anyone holding the secret can create tokens. Without a signature configuration, plain JWTs are also accepted if encryption is optional.
 
@@ -77,7 +83,6 @@ encryptionConfiguration.setPrivateKey(rsaPrivateKey);
 encryptionConfiguration.setAlgorithm(JWEAlgorithm.RSA_OAEP_256);
 encryptionConfiguration.setMethod(EncryptionMethod.A128GCM);
 jwtAuthenticator.addEncryptionConfiguration(encryptionConfiguration);
-jwtAuthenticator.setEncryptionRequired(true);
 
 UserProfile profile = jwtAuthenticator.validateToken(token);
 ```

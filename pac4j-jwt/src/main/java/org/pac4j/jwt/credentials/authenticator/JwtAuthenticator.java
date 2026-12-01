@@ -63,12 +63,10 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
     private List<SignatureConfiguration> signatureConfigurations = new ArrayList<>();
 
     /**
-     * Whether encryption is mandatory when encryption configurations are present.
-     * Deprecated: to set to true in v7 or even remove?
-     * <p>
-     * Default is {@code false} for backward compatibility.
+     * Whether to require encrypted JWTs when at least one encryption configuration is defined.
+     * Defaults to {@code true}. Set to {@code false} to also accept unencrypted JWTs.
      */
-    private boolean encryptionRequired = false;
+    private boolean encryptionRequired = true;
 
     private String realmName = Pac4jConstants.DEFAULT_REALM_NAME;
 
