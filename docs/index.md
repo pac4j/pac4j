@@ -9,7 +9,7 @@ description: "Explore the pac4j reference for authentication clients, authorizat
 
 ## 2) Authentication mechanisms:
 
-### &#9656; [Clients](clients.html): [OpenID Connect](clients/openid-connect.html) - [SAML](clients/saml.html) - [CAS](clients/cas.html) - [OAuth](clients/oauth.html) - [HTTP](clients/http.html) - [Kerberos (SPNEGO)](clients/kerberos.html) - [OpenID4VP (EUDI wallet, eIDAS 2.0)](clients/openid4vp.html)
+### &#9656; [Clients](clients.html): [OpenID Connect](clients/openid-connect.html) - [SAML](clients/saml.html) - [CAS](clients/cas.html) - [OAuth](clients/oauth.html) - [HTTP](clients/http.html) - [Kerberos (SPNEGO)](clients/kerberos.html)
 
 ### &#9656; [Authenticators](authenticators.html): [LDAP](authenticators/ldap.html) - [SQL](authenticators/sql.html) - [JWT](authenticators/jwt.html) - [MongoDB](authenticators/mongodb.html) - [IP address](authenticators/ip.html) - [REST API](authenticators/rest.html)
 
