@@ -199,7 +199,7 @@ It has been improved to avoid reentrant calls (bugs and performance issues).
 
 ## 9) Deprecation of JavaEE
 
-The `pac4j-javaee` module is deprecated and should likely be removed in version 7.0.0.
+The `pac4j-javaee` module remains available in v7 and will be removed in v8.0.0.
 
 
 ## 10) Learn more
