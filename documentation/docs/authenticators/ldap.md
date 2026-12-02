@@ -67,14 +67,11 @@ Authenticator ldaptiveAuthenticator = new Authenticator();
 ldaptiveAuthenticator.setDnResolver(dnResolver);
 ldaptiveAuthenticator.setAuthenticationHandler(handler);
 // pac4j:
-LdapProfileService ldapProfileService  = new LdapProfileService(connectionFactory, ldaptiveAuthenticator);
+LdapProfileService ldapProfileService = new LdapProfileService(connectionFactory, ldaptiveAuthenticator, "ou=people,dc=example,dc=com");
 ```
 
 The base users DN can be changed via the `setUsersDn` method. As well as the `id`, `username` and `password` LDAP attribute names using the `setIdAttribute`, `setUsernameAttribute` and `setPasswordAttribute` methods.
 
-The attributes of the user profile can be managed in the LDAP in two ways:
+The service reads and writes the whole profile in the `serializedprofile` LDAP attribute. Support for the legacy mode ended in v7. If your application stored profile attributes in individual LDAP attributes, populate `serializedprofile` for every existing user before upgrading. Preserve the profile IDs and keep the existing login and password fields separate.
 
-- either each attribute is explicitly mapped in a specific LDAP attribute and all these attributes are defined as a list of names separated by commas via the `setAttributes` method (it's the legacy mode existing since version 1.9)
-- or the whole user profile is serialized and saved in the `serializedprofile` LDAP attribute.
-
-Since v6.5, `JsonSerializer` is the default for `serializedprofile`. If you still have profiles stored with Java serialization, migrate them to JSON before upgrading to v7.
+Since v6.5, `JsonSerializer` is the default for `serializedprofile`. If you still have profiles stored with Java serialization, migrate them to JSON before upgrading because pac4j v7 removes `JavaSerializer`, the component that reads the old format.

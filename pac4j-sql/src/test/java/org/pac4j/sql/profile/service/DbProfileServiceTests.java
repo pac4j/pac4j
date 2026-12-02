@@ -7,7 +7,6 @@ import org.pac4j.core.exception.AccountNotFoundException;
 import org.pac4j.core.exception.BadCredentialsException;
 import org.pac4j.core.exception.MultipleAccountsFoundException;
 import org.pac4j.core.exception.TechnicalException;
-import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.profile.service.AbstractProfileService;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.sql.profile.DbProfile;
@@ -41,68 +40,47 @@ public final class DbProfileServiceTests implements TestsConstants {
 
     @Test
     public void testNullPasswordEncoder() {
-        val dbProfileService = new DbProfileService(ds, FIRSTNAME);
+        val dbProfileService = new DbProfileService(ds);
         TestsHelper.expectException(() -> dbProfileService.validate(null, null), TechnicalException.class,
             "passwordEncoder cannot be null");
     }
 
     @Test
     public void testNullDataSource() {
-        val dbProfileService = new DbProfileService(null, FIRSTNAME);
+        val dbProfileService = new DbProfileService(null);
         dbProfileService.setPasswordEncoder(DbServer.PASSWORD_ENCODER);
         TestsHelper.expectException(() -> dbProfileService.validate(null, null),
             TechnicalException.class, "dataSource cannot be null");
     }
 
-    private UsernamePasswordCredentials login(final String username, final String password, final String attribute) {
-        val dbProfileService = new DbProfileService(ds, attribute);
-        dbProfileService.setPasswordEncoder(DbServer.PASSWORD_ENCODER);
+    private void login(final String username, final String password) {
+        val dbProfileService = new DbProfileService(ds, DbServer.PASSWORD_ENCODER);
 
         val credentials = new UsernamePasswordCredentials(username, password);
         dbProfileService.validate(null, credentials);
-
-        return credentials;
     }
 
     @Test
-    public void testGoodUsernameAttribute() {
-        val credentials =  login(GOOD_USERNAME, PASSWORD, FIRSTNAME);
-
-        val profile = credentials.getUserProfile();
-        assertNotNull(profile);
-        assertTrue(profile instanceof DbProfile);
-        UserProfile dbProfile = (DbProfile) profile;
-        assertEquals(GOOD_USERNAME, dbProfile.getId());
-        assertEquals(FIRSTNAME_VALUE, dbProfile.getAttribute(FIRSTNAME));
-    }
-
-    @Test
-    public void testGoodUsernameNoAttribute() {
-        val credentials =  login(GOOD_USERNAME, PASSWORD, Pac4jConstants.EMPTY_STRING);
-
-        val profile = credentials.getUserProfile();
-        assertNotNull(profile);
-        assertTrue(profile instanceof DbProfile);
-        UserProfile dbProfile = (DbProfile) profile;
-        assertEquals(GOOD_USERNAME, dbProfile.getId());
-        assertNull(dbProfile.getAttribute(FIRSTNAME));
+    public void testLegacyEntryWithoutSerializedProfile() {
+        TestsHelper.expectException(() -> login(GOOD_USERNAME, PASSWORD), TechnicalException.class,
+            "Missing serializedprofile. Migrate legacy profiles before upgrading to v7.");
     }
 
     @Test
     public void testMultipleUsername() {
-        TestsHelper.expectException(() -> login(MULTIPLE_USERNAME, PASSWORD, Pac4jConstants.EMPTY_STRING),
+        TestsHelper.expectException(() -> login(MULTIPLE_USERNAME, PASSWORD),
             MultipleAccountsFoundException.class, "Too many accounts found for: misagh");
     }
 
     @Test
     public void testBadUsername() {
-        TestsHelper.expectException(() -> login(BAD_USERNAME, PASSWORD, Pac4jConstants.EMPTY_STRING), AccountNotFoundException.class,
+        TestsHelper.expectException(() -> login(BAD_USERNAME, PASSWORD), AccountNotFoundException.class,
             "No account found for: michael");
     }
 
     @Test
     public void testBadPassword() {
-        TestsHelper.expectException(() -> login(GOOD_USERNAME, PASSWORD + "bad", Pac4jConstants.EMPTY_STRING),
+        TestsHelper.expectException(() -> login(GOOD_USERNAME, PASSWORD + "bad"),
             BadCredentialsException.class, "Bad credentials for: jle");
     }
 

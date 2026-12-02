@@ -42,11 +42,8 @@ MongoProfileService mongoProfileService = new MongoProfileService(mongoClient);
 The users are managed in a `users` database in a `users` collection, but both can be changed via the `setUsersDatabase(String)` and `setUsersCollection(String)` methods.
 As well as the `id`, `username` and `password` attribute names using the `setIdAttribute`, `setUsernameAttribute` and `setPasswordAttribute` methods.
 
-The attributes of the user profile can be managed in the MongoDB collection in two ways:
-
-- either each attribute is explicitly saved in a specific attribute and all these attributes are defined as a list of names separated by commas via the `setAttributes` method (it's the legacy mode existing since version 1.9)
-- or the whole user profile is serialized and saved in the `serializedprofile` attribute.
+The service reads and writes the whole profile in the `serializedprofile` field. Support for the legacy mode ended in v7. If your application stored profile attributes in individual document fields, populate `serializedprofile` for every existing user before upgrading. Preserve the profile IDs and keep the existing login and password fields separate.
 
 This `MongoProfileService` supports the use of a specific [`PasswordEncoder`](../authenticators.html#2-passwordencoder) to encode the passwords in the MongoDB database.
 
-Since v6.5, `JsonSerializer` is the default for `serializedprofile`. If you still have profiles stored with Java serialization, migrate them to JSON before upgrading to v7.
+Since v6.5, `JsonSerializer` is the default for `serializedprofile`. If you still have profiles stored with Java serialization, migrate them to JSON before upgrading because pac4j v7 removes `JavaSerializer`, the component that reads the old format.

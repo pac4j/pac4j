@@ -16,7 +16,6 @@ import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.ProfileHelper;
 import org.pac4j.core.profile.definition.ProfileDefinitionAware;
-import org.pac4j.core.util.Announcement;
 import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.core.util.serializer.Serializer;
 import org.slf4j.Logger;
@@ -24,7 +23,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.*;
 
-import static org.pac4j.core.profile.AttributeLocation.PROFILE_ATTRIBUTE;
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
 import static org.pac4j.core.util.Pac4jConstants.PASSWORD;
@@ -39,9 +37,6 @@ import static org.pac4j.core.util.Pac4jConstants.USERNAME;
 @SuppressWarnings("PMD.TooManyStaticImports")
 public abstract class AbstractProfileService<U extends CommonProfile> extends ProfileDefinitionAware
         implements ProfileService<U>, Authenticator {
-
-    private static final Announcement ANNOUNCEMENT =
-        new Announcement("7.0.0", "the 'legcay mode' of the `(Ldap|Db|Mongo)ProfileService` will be removed", false);
 
     /** Constant <code>ID="id"</code> */
     public static final String ID = "id";
@@ -72,15 +67,6 @@ public abstract class AbstractProfileService<U extends CommonProfile> extends Pr
     @Getter
     private Serializer serializer = new JsonSerializer();
 
-    // removed in v7
-    @Deprecated
-    @Setter
-    @Getter
-    private String attributes;
-
-    @Deprecated
-    protected String[] attributeNames;
-
     /** {@inheritDoc} */
     @Override
     protected void internalInit(final boolean forceReinit) {
@@ -89,20 +75,6 @@ public abstract class AbstractProfileService<U extends CommonProfile> extends Pr
         assertNotBlank("passwordAttribute", this.passwordAttribute);
         assertNotBlank("idAttribute", this.idAttribute);
         assertNotNull("serializer", serializer);
-
-        if (StringUtils.isNotBlank(attributes)) {
-            attributeNames = attributes.split(",");
-            for (val attributeName : attributeNames) {
-                if (getIdAttribute().equalsIgnoreCase(attributeName) || LINKEDID.equalsIgnoreCase(attributeName) ||
-                        getUsernameAttribute().equalsIgnoreCase(attributeName) || getPasswordAttribute().equalsIgnoreCase(attributeName) ||
-                        SERIALIZED_PROFILE.equalsIgnoreCase(attributeName)) {
-                    throw new TechnicalException("The 'getIdAttribute()', linkedid, 'getUsernameAttribute()', 'getPasswordAttribute()' " +
-                        "and serializedprofile attributes are not allowed");
-                }
-            }
-        } else {
-            attributeNames = new String[0];
-        }
     }
 
     /** {@inheritDoc} */
@@ -175,15 +147,7 @@ public abstract class AbstractProfileService<U extends CommonProfile> extends Pr
             }
             storageAttributes.put(getPasswordAttribute(), encodedPassword);
         }
-        // legacy mode: save the defined attributes
-        if (isLegacyMode()) {
-            for (val attributeName : attributeNames) {
-                storageAttributes.put(attributeName, profile.getAttribute(attributeName));
-            }
-        } else {
-            // new behaviour (>= v2.0): save the serialized profile
-            storageAttributes.put(SERIALIZED_PROFILE, serializer.serializeToString(profile));
-        }
+        storageAttributes.put(SERIALIZED_PROFILE, serializer.serializeToString(profile));
         return storageAttributes;
     }
 
@@ -239,14 +203,7 @@ public abstract class AbstractProfileService<U extends CommonProfile> extends Pr
         List<String> names = new ArrayList<>();
         names.add(getIdAttribute());
         names.add(LINKEDID);
-        // legacy mode: 'getIdAttribute()' + linkedid + username + attributes
-        if (isLegacyMode()) {
-            names.add(getUsernameAttribute());
-            names.addAll(Arrays.asList(attributeNames));
-        } else {
-            // new beahviour (>= v2.0): 'getIdAttribute()' + linkedid + serializedprofile
-            names.add(SERIALIZED_PROFILE);
-        }
+        names.add(SERIALIZED_PROFILE);
         return names;
     }
 
@@ -264,43 +221,22 @@ public abstract class AbstractProfileService<U extends CommonProfile> extends Pr
         val storageAttributes = listStorageAttributes.get(0);
 
         val linkedId = (String) storageAttributes.get(LINKEDID);
-        // legacy mode: only read the defined attributes
-        if (isLegacyMode()) {
-            val profile = (U) getProfileDefinition().newProfile();
-            for (val attributeName : attributeNames) {
-                getProfileDefinition().convertAndAdd(profile, PROFILE_ATTRIBUTE, attributeName, storageAttributes.get(attributeName));
-            }
-            val retrievedUsername = storageAttributes.get(getUsernameAttribute());
-            if (retrievedUsername != null) {
-                profile.setId(ProfileHelper.sanitizeIdentifier(retrievedUsername));
-            } else {
-                profile.setId(username);
-            }
-            if (StringUtils.isNotBlank(linkedId)) {
-                profile.setLinkedId(linkedId);
-            }
-            return profile;
-        } else {
-            // new behaviour (>= v2.0): read the serialized profile
-            val serializedProfile = (String) storageAttributes.get(SERIALIZED_PROFILE);
-            if (serializedProfile == null) {
-                throw new TechnicalException("No serialized profile found. You should certainly define the explicit attribute names you " +
-                    "want to retrieve");
-            }
-            val profile = (U) serializer.deserializeFromString(serializedProfile);
-            if (profile == null) {
-                throw new TechnicalException("No deserialized profile available. You should certainly define the explicit attribute " +
-                    "names you want to retrieve");
-            }
-            val id = storageAttributes.get(getIdAttribute());
-            if (StringUtils.isBlank(profile.getId()) && id != null) {
-                profile.setId(ProfileHelper.sanitizeIdentifier(id));
-            }
-            if (StringUtils.isBlank(profile.getLinkedId()) && StringUtils.isNotBlank(linkedId)) {
-                profile.setLinkedId(linkedId);
-            }
-            return profile;
+        val serializedProfile = (String) storageAttributes.get(SERIALIZED_PROFILE);
+        if (serializedProfile == null) {
+            throw new TechnicalException("Missing serializedprofile. Migrate legacy profiles before upgrading to v7.");
         }
+        val profile = (U) serializer.deserializeFromString(serializedProfile);
+        if (profile == null) {
+            throw new TechnicalException("Could not deserialize serializedprofile.");
+        }
+        val id = storageAttributes.get(getIdAttribute());
+        if (StringUtils.isBlank(profile.getId()) && id != null) {
+            profile.setId(ProfileHelper.sanitizeIdentifier(id));
+        }
+        if (StringUtils.isBlank(profile.getLinkedId()) && StringUtils.isNotBlank(linkedId)) {
+            profile.setLinkedId(linkedId);
+        }
+        return profile;
     }
 
     /**
@@ -352,18 +288,5 @@ public abstract class AbstractProfileService<U extends CommonProfile> extends Pr
         }
 
         return Optional.of(cred);
-    }
-
-    /**
-     * <p>isLegacyMode.</p>
-     *
-     * @return a boolean
-     */
-    protected boolean isLegacyMode() {
-        if (attributes != null) {
-            ANNOUNCEMENT.announce();
-            return true;
-        }
-        return false;
     }
 }

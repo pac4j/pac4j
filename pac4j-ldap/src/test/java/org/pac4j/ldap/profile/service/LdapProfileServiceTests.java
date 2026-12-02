@@ -9,7 +9,6 @@ import org.ldaptive.auth.Authenticator;
 import org.pac4j.core.credentials.UsernamePasswordCredentials;
 import org.pac4j.core.exception.BadCredentialsException;
 import org.pac4j.core.exception.TechnicalException;
-import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.profile.service.AbstractProfileService;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.ldap.profile.LdapProfile;
@@ -17,7 +16,6 @@ import org.pac4j.test.util.TestsConstants;
 import org.pac4j.test.util.TestsHelper;
 
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -85,57 +83,11 @@ public final class LdapProfileServiceTests implements TestsConstants {
     }
 
     @Test
-    public void authentSuccessNoAttribute() {
-        val ldapProfileService =
-            new LdapProfileService(connectionFactory, authenticator, Pac4jConstants.EMPTY_STRING, LdapServer.BASE_PEOPLE_DN);
-        ldapProfileService.setUsernameAttribute(LdapServer.CN);
+    public void testLegacyEntryWithoutSerializedProfile() {
+        val service = new LdapProfileService(connectionFactory, authenticator, LdapServer.BASE_PEOPLE_DN);
         val credentials = new UsernamePasswordCredentials(GOOD_USERNAME, PASSWORD);
-        ldapProfileService.validate(null, credentials);
-
-        val profile = credentials.getUserProfile();
-        assertNotNull(profile);
-        assertTrue(profile instanceof LdapProfile);
-        UserProfile ldapProfile = (LdapProfile) profile;
-        assertEquals(GOOD_USERNAME, ldapProfile.getId());
-        assertEquals(0, ldapProfile.getAttributes().size());
-    }
-
-    @Test
-    public void authentSuccessSingleAttribute() {
-        val ldapProfileService =
-            new LdapProfileService(connectionFactory, authenticator, LdapServer.SN, LdapServer.BASE_PEOPLE_DN);
-        ldapProfileService.setUsernameAttribute(LdapServer.CN);
-        val credentials = new UsernamePasswordCredentials(GOOD_USERNAME, PASSWORD);
-        ldapProfileService.validate(null, credentials);
-
-        val profile = credentials.getUserProfile();
-        assertNotNull(profile);
-        assertTrue(profile instanceof LdapProfile);
-        UserProfile ldapProfile = (LdapProfile) profile;
-        assertEquals(GOOD_USERNAME, ldapProfile.getId());
-        assertEquals(1, ldapProfile.getAttributes().size());
-        assertEquals(FIRSTNAME_VALUE, ldapProfile.getAttribute(LdapServer.SN));
-    }
-
-    @Test
-    public void authentSuccessMultiAttribute() {
-        val ldapProfileService = new LdapProfileService(connectionFactory, authenticator, LdapServer.SN + ","
-            + LdapServer.ROLE, LdapServer.BASE_PEOPLE_DN);
-        ldapProfileService.setUsernameAttribute(LdapServer.CN);
-        val credentials = new UsernamePasswordCredentials(GOOD_USERNAME2, PASSWORD);
-        ldapProfileService.validate(null, credentials);
-
-        val profile = credentials.getUserProfile();
-        assertNotNull(profile);
-        assertTrue(profile instanceof LdapProfile);
-        val ldapProfile = (LdapProfile) profile;
-        assertEquals(GOOD_USERNAME2, ldapProfile.getId());
-        assertEquals(1, ldapProfile.getAttributes().size());
-        assertNull(ldapProfile.getAttribute(LdapServer.SN));
-        val attributes = (Collection<String>) ldapProfile.getAttribute(LdapServer.ROLE);
-        assertEquals(2, attributes.size());
-        assertTrue(attributes.contains(LdapServer.ROLE1));
-        assertTrue(attributes.contains(LdapServer.ROLE2));
+        TestsHelper.expectException(() -> service.validate(null, credentials), TechnicalException.class,
+            "Missing serializedprofile. Migrate legacy profiles before upgrading to v7.");
     }
 
     @Test

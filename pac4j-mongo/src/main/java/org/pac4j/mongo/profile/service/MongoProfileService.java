@@ -55,30 +55,6 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
      * <p>Constructor for MongoProfileService.</p>
      *
      * @param mongoClient a {@link MongoClient} object
-     * @param attributes a {@link String} object
-     */
-    public MongoProfileService(final MongoClient mongoClient, final String attributes) {
-        this.mongoClient = mongoClient;
-        setAttributes(attributes);
-    }
-
-    /**
-     * <p>Constructor for MongoProfileService.</p>
-     *
-     * @param mongoClient a {@link MongoClient} object
-     * @param attributes a {@link String} object
-     * @param passwordEncoder a {@link PasswordEncoder} object
-     */
-    public MongoProfileService(final MongoClient mongoClient, final String attributes, final PasswordEncoder passwordEncoder) {
-        this.mongoClient = mongoClient;
-        setAttributes(attributes);
-        setPasswordEncoder(passwordEncoder);
-    }
-
-    /**
-     * <p>Constructor for MongoProfileService.</p>
-     *
-     * @param mongoClient a {@link MongoClient} object
      * @param passwordEncoder a {@link PasswordEncoder} object
      */
     public MongoProfileService(final MongoClient mongoClient, final PasswordEncoder passwordEncoder) {

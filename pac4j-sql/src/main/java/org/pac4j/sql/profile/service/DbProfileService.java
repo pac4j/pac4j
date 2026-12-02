@@ -56,30 +56,6 @@ public class DbProfileService extends AbstractProfileService<DbProfile> {
      * <p>Constructor for DbProfileService.</p>
      *
      * @param dataSource a DataSource object
-     * @param attributes a {@link String} object
-     */
-    public DbProfileService(final DataSource dataSource, final String attributes) {
-        this.dataSource = dataSource;
-        setAttributes(attributes);
-    }
-
-    /**
-     * <p>Constructor for DbProfileService.</p>
-     *
-     * @param dataSource a DataSource object
-     * @param attributes a {@link String} object
-     * @param passwordEncoder a {@link PasswordEncoder} object
-     */
-    public DbProfileService(final DataSource dataSource, final String attributes, final PasswordEncoder passwordEncoder) {
-        this.dataSource = dataSource;
-        setAttributes(attributes);
-        setPasswordEncoder(passwordEncoder);
-    }
-
-    /**
-     * <p>Constructor for DbProfileService.</p>
-     *
-     * @param dataSource a DataSource object
      * @param passwordEncoder a {@link PasswordEncoder} object
      */
     public DbProfileService(final DataSource dataSource, final PasswordEncoder passwordEncoder) {

@@ -64,17 +64,6 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
     /**
      * <p>Constructor for LdapProfileService.</p>
      *
-     * @param ldapAuthenticator a {@link Authenticator} object
-     * @param attributes a {@link String} object
-     */
-    public LdapProfileService(final Authenticator ldapAuthenticator, final String attributes) {
-        this.ldapAuthenticator = ldapAuthenticator;
-        setAttributes(attributes);
-    }
-
-    /**
-     * <p>Constructor for LdapProfileService.</p>
-     *
      * @param connectionFactory a {@link ConnectionFactory} object
      * @param ldapAuthenticator a {@link Authenticator} object
      * @param usersDn a {@link String} object
@@ -82,22 +71,6 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
     public LdapProfileService(final ConnectionFactory connectionFactory, final Authenticator ldapAuthenticator, final String usersDn) {
         this.connectionFactory = connectionFactory;
         this.ldapAuthenticator = ldapAuthenticator;
-        this.usersDn = usersDn;
-    }
-
-    /**
-     * <p>Constructor for LdapProfileService.</p>
-     *
-     * @param connectionFactory a {@link ConnectionFactory} object
-     * @param ldapAuthenticator a {@link Authenticator} object
-     * @param attributes a {@link String} object
-     * @param usersDn a {@link String} object
-     */
-    public LdapProfileService(final ConnectionFactory connectionFactory, final Authenticator ldapAuthenticator, final String attributes,
-        final String usersDn) {
-        this.connectionFactory = connectionFactory;
-        this.ldapAuthenticator = ldapAuthenticator;
-        setAttributes(attributes);
         this.usersDn = usersDn;
     }
 

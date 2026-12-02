@@ -18,9 +18,7 @@ import org.pac4j.core.exception.AccountNotFoundException;
 import org.pac4j.core.exception.BadCredentialsException;
 import org.pac4j.core.exception.MultipleAccountsFoundException;
 import org.pac4j.core.exception.TechnicalException;
-import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.profile.service.AbstractProfileService;
-import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.mongo.profile.MongoProfile;
 import org.pac4j.test.mongo.MongoServer;
 import org.pac4j.test.util.TestsConstants;
@@ -92,41 +90,41 @@ public final class MongoProfileServiceTests implements TestsConstants {
 
     @Test
     public void testNullPasswordEncoder() {
-        val authenticator = new MongoProfileService(getClient(), FIRSTNAME);
+        val authenticator = new MongoProfileService(getClient());
         authenticator.setPasswordEncoder(null);
         TestsHelper.expectException(authenticator::init, TechnicalException.class, "passwordEncoder cannot be null");
     }
 
     @Test
     public void testNullMongoClient() {
-        val authenticator = new MongoProfileService(null, FIRSTNAME, PASSWORD_ENCODER);
+        val authenticator = new MongoProfileService(null, PASSWORD_ENCODER);
         TestsHelper.expectException(authenticator::init, TechnicalException.class, "mongoClient cannot be null");
     }
 
     @Test
     public void testNullDatabase() {
-        val authenticator = new MongoProfileService(getClient(), FIRSTNAME, PASSWORD_ENCODER);
+        val authenticator = new MongoProfileService(getClient(), PASSWORD_ENCODER);
         authenticator.setUsersDatabase(null);
         TestsHelper.expectException(authenticator::init, TechnicalException.class, "usersDatabase cannot be blank");
     }
 
     @Test
     public void testNullCollection() {
-        val authenticator = new MongoProfileService(getClient(), FIRSTNAME, PASSWORD_ENCODER);
+        val authenticator = new MongoProfileService(getClient(), PASSWORD_ENCODER);
         authenticator.setUsersCollection(null);
         TestsHelper.expectException(authenticator::init, TechnicalException.class, "usersCollection cannot be blank");
     }
 
     @Test
     public void testNullUsername() {
-        val authenticator = new MongoProfileService(getClient(), FIRSTNAME, PASSWORD_ENCODER);
+        val authenticator = new MongoProfileService(getClient(), PASSWORD_ENCODER);
         authenticator.setUsernameAttribute(null);
         TestsHelper.expectException(authenticator::init, TechnicalException.class, "usernameAttribute cannot be blank");
     }
 
     @Test
     public void testNullPassword() {
-        val authenticator = new MongoProfileService(getClient(), FIRSTNAME, PASSWORD_ENCODER);
+        val authenticator = new MongoProfileService(getClient(), PASSWORD_ENCODER);
         authenticator.setPasswordAttribute(null);
         val credentials = new UsernamePasswordCredentials(GOOD_USERNAME, PASSWORD);
         TestsHelper.expectException(() -> authenticator.validate(null, credentials), TechnicalException.class,
@@ -137,55 +135,34 @@ public final class MongoProfileServiceTests implements TestsConstants {
         return MongoClients.create(String.format("mongodb://localhost:%d", PORT));
     }
 
-    private UsernamePasswordCredentials login(final String username, final String password, final String attribute) {
-        val authenticator = new MongoProfileService(getClient(), attribute);
-        authenticator.setPasswordEncoder(PASSWORD_ENCODER);
+    private void login(final String username, final String password) {
+        val authenticator = new MongoProfileService(getClient(), PASSWORD_ENCODER);
         val credentials = new UsernamePasswordCredentials(username, password);
         authenticator.validate(null, credentials);
-
-        return credentials;
     }
 
     @Test
-    public void testGoodUsernameAttribute() {
-        val credentials = login(GOOD_USERNAME, PASSWORD, FIRSTNAME);
-
-        val profile = credentials.getUserProfile();
-        assertNotNull(profile);
-        assertTrue(profile instanceof MongoProfile);
-        UserProfile dbProfile = (MongoProfile) profile;
-        assertEquals(GOOD_USERNAME, dbProfile.getId());
-        assertEquals(FIRSTNAME_VALUE, dbProfile.getAttribute(FIRSTNAME));
-    }
-
-    @Test
-    public void testGoodUsernameNoAttribute() {
-        val credentials = login(GOOD_USERNAME, PASSWORD, Pac4jConstants.EMPTY_STRING);
-
-        val profile = credentials.getUserProfile();
-        assertNotNull(profile);
-        assertTrue(profile instanceof MongoProfile);
-        UserProfile dbProfile = (MongoProfile) profile;
-        assertEquals(GOOD_USERNAME, dbProfile.getId());
-        assertNull(dbProfile.getAttribute(FIRSTNAME));
+    public void testLegacyEntryWithoutSerializedProfile() {
+        TestsHelper.expectException(() -> login(GOOD_USERNAME, PASSWORD), TechnicalException.class,
+            "Missing serializedprofile. Migrate legacy profiles before upgrading to v7.");
     }
 
     @Test
     public void testMultipleUsername() {
-        TestsHelper.expectException(() -> login(MULTIPLE_USERNAME, PASSWORD, Pac4jConstants.EMPTY_STRING),
+        TestsHelper.expectException(() -> login(MULTIPLE_USERNAME, PASSWORD),
             MultipleAccountsFoundException.class, "Too many accounts found for: misagh");
     }
 
     @Test
     public void testBadUsername() {
-        TestsHelper.expectException(() -> login(BAD_USERNAME, PASSWORD, Pac4jConstants.EMPTY_STRING), AccountNotFoundException.class,
+        TestsHelper.expectException(() -> login(BAD_USERNAME, PASSWORD), AccountNotFoundException.class,
             "No account found for: michael");
     }
 
     @Test
     public void testBadPassword() {
-        TestsHelper.expectException(() -> login(GOOD_USERNAME, PASSWORD + "bad",
-                Pac4jConstants.EMPTY_STRING), BadCredentialsException.class, "Bad credentials for: jle");
+        TestsHelper.expectException(() -> login(GOOD_USERNAME, PASSWORD + "bad"),
+            BadCredentialsException.class, "Bad credentials for: jle");
     }
 
     @Test
