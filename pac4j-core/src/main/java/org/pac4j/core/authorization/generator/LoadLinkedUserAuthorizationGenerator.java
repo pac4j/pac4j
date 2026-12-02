@@ -8,6 +8,7 @@ import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.profile.service.ProfileService;
+import org.pac4j.core.util.Announcement;
 import org.pac4j.core.util.CommonHelper;
 
 import java.util.Optional;
@@ -22,6 +23,10 @@ import java.util.Optional;
 @Getter
 @ToString
 public class LoadLinkedUserAuthorizationGenerator implements AuthorizationGenerator {
+
+    private static final Announcement ANNOUNCEMENT = new Announcement(
+        "LoadLinkedUserAuthorizationGenerator uses the profile ID alone by default. "
+        + "If providers can issue overlapping IDs, isolate their linked account stores or override retrieveProfileId.");
 
     private ProfileService profileService;
 
@@ -46,7 +51,7 @@ public class LoadLinkedUserAuthorizationGenerator implements AuthorizationGenera
     public Optional<UserProfile> generate(final CallContext ctx, final UserProfile profile) {
         CommonHelper.assertNotNull("profileService", profileService);
 
-        val linkedProfile = profileService.findByLinkedId(profile.getId());
+        val linkedProfile = profileService.findByLinkedId(retrieveProfileId(profile));
 
         if (linkedProfile != null) {
             return Optional.ofNullable(linkedProfile);
@@ -58,5 +63,17 @@ public class LoadLinkedUserAuthorizationGenerator implements AuthorizationGenera
                 return Optional.ofNullable(profile);
             }
         }
+    }
+
+    /**
+     * Return the identifier matched against the linked ID stored on the local account.
+     *
+     * @param profile the authenticated profile
+     * @return the identifier used to look up the linked account
+     * @since 6.7.1
+     */
+    protected String retrieveProfileId(final UserProfile profile) {
+        ANNOUNCEMENT.announce();
+        return profile.getId();
     }
 }

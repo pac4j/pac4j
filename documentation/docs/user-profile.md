@@ -113,5 +113,17 @@ In fact, most clients never return a `CommonProfile`, but specific profiles like
 
 ## 10) Linked identifier
 
-Each user profile may have a linked identifier, it's the identifier of another user profile. This way, both user profiles are linked and it allows you to authenticate via an account for a user
-and load the linked user defined in the first user, especially by using the [`LoadLinkedUserAuthorizationGenerator`](https://github.com/pac4j/pac4j/blob/master/pac4j-core/src/main/java/org/pac4j/core/authorization/generator/LoadLinkedUserAuthorizationGenerator.java).
+The [`LoadLinkedUserAuthorizationGenerator`](https://github.com/pac4j/pac4j/blob/master/pac4j-core/src/main/java/org/pac4j/core/authorization/generator/LoadLinkedUserAuthorizationGenerator.java)
+looks up the local account whose `linkedId` matches the authenticated profile's `getId()` by default. It replaces the authenticated profile with that local account, including its roles.
+
+<div class="warning">
+<i class="fa fa-exclamation-triangle fa-2x" aria-hidden="true"></i>
+When using multiple identity providers, the default lookup requires profile IDs to be unique across all providers that share a linked account store.
+If two providers issue the same ID to different users, both users can receive the same local account and its roles.
+</div>
+
+Register the generator on the client that owns the links, or configure a separate linked account store for each provider.
+Registering the generator via `Clients.addAuthorizationGenerator(...)` applies it to every client in that group.
+
+Since v6.7.1, you can also override the `retrieveProfileId(UserProfile profile)` method to return a key that identifies both the provider and the user.
+Store that same key as the local account's `linkedId` and migrate any existing links before switching to the new lookup.
