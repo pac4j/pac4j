@@ -172,7 +172,7 @@ See this [guide](/docs/clients/openid-connect-federation.html) for more details.
 
 The "legacy mode" (= attributes are explicitly listed) is deprecated and will be removed in v7.0.0.
 
-The default serializer for `(Ldap|Db|Mongo)ProfileService` is the JSON one and the `JavaSerializer` is deprecated.
+In v6.5, `JsonSerializer` became the default for `(Ldap|Db|Mongo)ProfileService`, and the Java serialization option was deprecated.
 
 
 ## 7) Announcements
