@@ -3,8 +3,7 @@ layout: blog
 title: The Sovereign Tech Fund invests in pac4j v7
 author: Jérôme LELEU
 date: December 2, 2026
-draft: true
-tags: [fund, openid, oidc, release]
+tags: [fund, openid, oidc, rel]
 seo_title: "Sovereign Tech Fund investment in pac4j v7, OpenID Federation and OpenID4VP | pac4j"
 description: "The Sovereign Tech Fund commissioned work on pac4j v7 for JDK 21, expanded OpenID Federation and OpenID4VP support, and OpenID certification."
 ---
