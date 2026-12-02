@@ -7,7 +7,6 @@ import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.util.ProtocolMessages;
-import org.pac4j.core.util.serializer.JavaSerializer;
 import org.pac4j.openid4vp.config.ResponseMode;
 import org.pac4j.openid4vp.verifier.VerifiedCredential;
 
@@ -24,8 +23,8 @@ import java.util.Map;
  * (fetching the request object and posting the response) carry no session at all. It lives here instead,
  * the session only keeping the transaction identifier.</p>
  *
- * <p>Everything held here is a {@link String} on purpose, so that the transaction can be stored in a
- * distributed store without any custom serializer. The ephemeral encryption key is kept in its JWK form.</p>
+ * <p>The request parameters and the DCQL query are stored as JSON strings. The ephemeral encryption key
+ * is kept in its JWK form.</p>
  *
  * <p>The expiration date is held here rather than in the store, because it is also the one sent to the
  * wallet in the request object: there is only one lifetime, and this is it. The store reads it when the
@@ -43,8 +42,6 @@ public class VpTransaction implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 5811913231571905129L;
-
-    private static final JavaSerializer SERIALIZER = new JavaSerializer();
 
     /** The status of a transaction before it exists, for the logs. */
     public static final String NONE = "-";
@@ -148,14 +145,16 @@ public class VpTransaction implements Serializable {
     }
 
     /**
-     * <p>A copy of this transaction, to read an answer into without touching the stored transaction: an
-     * in-memory store hands out the very instance it holds, and an answer refused at reception must leave no
-     * trace in it.</p>
+     * Copy the pending request so a wallet response can be read and validated independently of the stored
+     * transaction. The response fields start empty.
      *
-     * @return the copy
+     * @return the request ready to receive a wallet response
      */
-    public VpTransaction copy() {
-        return (VpTransaction) SERIALIZER.deserializeFromBytes(SERIALIZER.serializeToBytes(this));
+    public VpTransaction copyForWalletResponse() {
+        return new VpTransaction().setId(id).setNonce(nonce).setState(state).setBrowserCallbackUrl(browserCallbackUrl)
+            .setRequestParameters(requestParameters).setDcqlQuery(dcqlQuery).setResponseMode(responseMode)
+            .setCreatedAt(createdAt).setExpiresAt(expiresAt).setStatus(status)
+            .setWalletNonce(walletNonce).setWalletMetadata(walletMetadata).setEncryptionKey(encryptionKey);
     }
 
     /**

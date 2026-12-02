@@ -100,7 +100,7 @@ When using the `ProfileService` for RDBMS, LDAP, MongoDB or CouchDB, there is a 
 Indeed, we use the Java serialization which is a very bad idea because of the changes that can happen to the profile classes like the fact that the `UserProfile` has moved from an abstract class in v3.x to an interface in v4.x.
 So the idea is to use JSON instead of Java serialization.
 
-The new `Serializer` (`encode` + `decode` methods) used by the profile services is the `ProfileServiceSerializer` which relies on the `JsonSerializer` and the `JavaSerializer` and is able to read JSON or Java serialized data and write JSON data.
+In versions 3.9.0 and 4.2.0, the profile services used `ProfileServiceSerializer` to read both JSON and Java-serialized data and write JSON.
 
 Before upgrading to a new major *pac4j* version, it might be necessary to re-encode all data in the `serializedprofile` attribute with the `ProfileServiceSerializer`.
 

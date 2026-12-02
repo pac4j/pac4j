@@ -10,7 +10,9 @@ description: "Review pac4j release notes for supported Java lines, including aut
 **v7.0.0**:
 - Updated to JDK21
 - Moved the public constants from `OidcConfiguration` to `org.pac4j.oidc.util.OidcConstants`. Update references and static imports to use the interface.
+- Replaced `VpTransaction.copy()` with `copyForWalletResponse()`, which copies the pending request and starts with empty response fields.
 - Remove deprecated components:
+  - `JavaSerializer`. Use `JsonSerializer` for JSON data. Migrate existing Java-serialized data before switching formats.
   - The `pac4j-config` module. Define your configuration programmatically.
   - The deprecated `CommonHelper` string and collection methods. Use Apache Commons Lang `StringUtils` for `isBlank`, `isNotBlank`, `substringBefore`, `substringAfter` and `substringBetween`. Replace `ifBlank` with `StringUtils.defaultIfBlank`, `areEquals` with `Objects.equals`, `areNotEquals` with `!Objects.equals(...)` and `isNotEmpty` with `!CommonHelper.isEmpty(...)`.
   - `BaseClient.setAuthorizationGenerator(...)` and `BaseClient.addAuthorizationGenerators(...)`. Use `addAuthorizationGenerator(...)` to append each generator.

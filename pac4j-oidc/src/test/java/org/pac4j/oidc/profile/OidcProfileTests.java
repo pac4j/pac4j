@@ -7,10 +7,10 @@ import com.nimbusds.oauth2.sdk.token.AccessToken;
 import com.nimbusds.oauth2.sdk.token.BearerAccessToken;
 import com.nimbusds.oauth2.sdk.token.RefreshToken;
 import lombok.val;
+import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pac4j.test.util.TestsConstants;
-import org.pac4j.core.util.serializer.JavaSerializer;
 import org.pac4j.jwt.config.signature.SecretSignatureConfiguration;
 import org.pac4j.jwt.config.signature.SignatureConfiguration;
 import org.pac4j.jwt.credentials.authenticator.JwtAuthenticator;
@@ -31,8 +31,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * @since  1.8.0
  */
 public final class OidcProfileTests implements TestsConstants {
-
-    private static final JavaSerializer JAVA_SERIALIZER = new JavaSerializer();
 
     public static final String ID_TOKEN = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL2p3dC1pZHAuZXhhbX"
             + "BsZS5jb20iLCJzdWIiOiJtYWlsdG86cGVyc29uQGV4YW1wbGUuY29tIiwibmJmIjoxNDQwMTEyMDE1LCJleHAiOjE0NDAxMTU2"
@@ -66,8 +64,7 @@ public final class OidcProfileTests implements TestsConstants {
         profile.setIdTokenString(ID_TOKEN);
         profile.setRefreshToken(new RefreshToken(REFRESH_TOKEN));
 
-        var result = JAVA_SERIALIZER.serializeToBytes(profile);
-        profile = (OidcProfile) JAVA_SERIALIZER.deserializeFromBytes(result);
+        profile = SerializationUtils.roundtrip(profile);
 
         assertNotNull(profile.getAccessToken(), "accessToken");
         assertNotNull(profile.getAccessToken().getValue(), "value");
@@ -85,8 +82,7 @@ public final class OidcProfileTests implements TestsConstants {
         var profile = new OidcProfile();
         profile.setIdTokenString(ID_TOKEN);
         profile.setRefreshToken(new RefreshToken(REFRESH_TOKEN));
-        var result = JAVA_SERIALIZER.serializeToBytes(profile);
-        profile = (OidcProfile) JAVA_SERIALIZER.deserializeFromBytes(result);
+        profile = SerializationUtils.roundtrip(profile);
         assertNull(profile.getAccessToken());
         assertEquals(profile.getIdTokenString(), ID_TOKEN);
         assertEquals(profile.getRefreshToken().getValue(), REFRESH_TOKEN);
@@ -100,8 +96,7 @@ public final class OidcProfileTests implements TestsConstants {
         var profile = new OidcProfile();
         profile.setAccessToken(populatedAccessToken);
         profile.setRefreshToken(new RefreshToken(REFRESH_TOKEN));
-        var result = JAVA_SERIALIZER.serializeToBytes(profile);
-        profile = (OidcProfile) JAVA_SERIALIZER.deserializeFromBytes(result);
+        profile = SerializationUtils.roundtrip(profile);
         assertNotNull(profile.getAccessToken(), "accessToken");
         assertNotNull(profile.getAccessToken().getValue(), "value");
         assertEquals(profile.getAccessToken().getLifetime(), populatedAccessToken.getLifetime());
@@ -118,8 +113,7 @@ public final class OidcProfileTests implements TestsConstants {
         var profile = new OidcProfile();
         profile.setAccessToken(populatedAccessToken);
         profile.setIdTokenString(ID_TOKEN);
-        var result = JAVA_SERIALIZER.serializeToBytes(profile);
-        profile = (OidcProfile) JAVA_SERIALIZER.deserializeFromBytes(result);
+        profile = SerializationUtils.roundtrip(profile);
         assertNotNull(profile.getAccessToken(), "accessToken");
         assertNotNull(profile.getAccessToken().getValue(), "value");
         assertEquals(profile.getAccessToken().getLifetime(), populatedAccessToken.getLifetime());
@@ -138,8 +132,7 @@ public final class OidcProfileTests implements TestsConstants {
         profile.setAccessToken(populatedAccessToken);
         profile.removeLoginData();
 
-        var result = JAVA_SERIALIZER.serializeToBytes(profile);
-        profile = (OidcProfile) JAVA_SERIALIZER.deserializeFromBytes(result);
+        profile = SerializationUtils.roundtrip(profile);
         assertNull(profile.getAccessToken());
         assertNull(profile.getIdTokenString());
         assertNull(profile.getRefreshToken());

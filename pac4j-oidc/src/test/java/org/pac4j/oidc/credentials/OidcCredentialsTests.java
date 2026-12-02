@@ -9,9 +9,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.val;
+import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.Test;
 import org.pac4j.test.util.TestsConstants;
-import org.pac4j.core.util.serializer.JavaSerializer;
 import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.oidc.profile.OidcProfile;
 
@@ -31,8 +31,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 public final class OidcCredentialsTests implements TestsConstants {
 
-    private static final JavaSerializer serializer = new JavaSerializer();
-
     private static final String ID_TOKEN = """
         eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL2p3dC1pZHAuZXhhbX
         BsZS5jb20iLCJzdWIiOiJtYWlsdG86cGVyc29uQGV4YW1wbGUuY29tIiwibmJmIjoxNDQwMTEyMDE1LCJleHAiOjE0NDAxMTU2
@@ -45,8 +43,7 @@ public final class OidcCredentialsTests implements TestsConstants {
         credentials.setAccessToken(new BearerAccessToken(VALUE, 0L, Scope.parse("oidc email")).toJSONObject());
         credentials.setRefreshToken(new RefreshToken(VALUE).toJSONObject());
         credentials.setIdToken(ID_TOKEN);
-        var result = serializer.serializeToBytes(credentials);
-        val credentials2 = (OidcCredentials) serializer.deserializeFromBytes(result);
+        val credentials2 = SerializationUtils.roundtrip(credentials);
         assertEquals(credentials.getAccessToken(), credentials2.getAccessToken());
         assertEquals(credentials.getRefreshToken(), credentials2.getRefreshToken());
         assertEquals(credentials.toIdToken().getParsedString(), credentials2.toIdToken().getParsedString());

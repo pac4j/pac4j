@@ -181,7 +181,7 @@ public class OpenId4VpCredentialsExtractor implements CredentialsExtractor {
      * @return the action to perform
      */
     protected HttpAction acceptWalletResponse(final CallContext ctx, final String transactionId) {
-        val transaction = findTransaction(transactionId).copy();
+        val transaction = findTransaction(transactionId).copyForWalletResponse();
         val previousStatus = transaction.getStatus();
         checkAwaitsAnswer(transaction);
         WalletResponseReader.read(ctx.webContext(), transaction, client.getConfiguration().getResponseMode());

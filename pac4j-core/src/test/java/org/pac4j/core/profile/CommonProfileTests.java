@@ -1,12 +1,12 @@
 package org.pac4j.core.profile;
 
 import lombok.val;
+import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.definition.CommonProfileDefinition;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.util.TestsHelper;
-import org.pac4j.core.util.serializer.JavaSerializer;
 import org.pac4j.test.util.TestsConstants;
 
 import java.net.URISyntaxException;
@@ -247,10 +247,8 @@ public final class CommonProfileTests implements TestsConstants {
 
     @Test
     public void serializeProfile() {
-        val helper = new JavaSerializer();
         val profile = new CommonProfile();
-        val s = helper.serializeToString(profile);
-        val profile2 = (CommonProfile)helper.deserializeFromString(s);
+        val profile2 = SerializationUtils.roundtrip(profile);
         assertNotNull(profile2);
     }
 

@@ -77,7 +77,7 @@ class OpenId4VpRedirectionActionBuilderTests {
     void testBrowserCallbackUrlIsCapturedWhenRedirectsAreEnabled() {
         configuration.setUseRedirectUri(true);
         val url = "https://app.example.org/protected?language=fr&view=details";
-        assertBrowserCallbackUrl(openTransactionWithSavedRequest(url).copy());
+        assertBrowserCallbackUrl(openTransactionWithSavedRequest(url).copyForWalletResponse());
     }
 
     @Test

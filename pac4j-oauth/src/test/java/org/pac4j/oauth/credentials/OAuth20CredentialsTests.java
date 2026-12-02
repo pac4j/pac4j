@@ -2,9 +2,9 @@ package org.pac4j.oauth.credentials;
 
 import com.github.scribejava.core.model.OAuth2AccessToken;
 import lombok.val;
+import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.Test;
 import org.pac4j.test.util.TestsConstants;
-import org.pac4j.core.util.serializer.JavaSerializer;
 
 import java.util.UUID;
 
@@ -23,9 +23,7 @@ public final class OAuth20CredentialsTests implements TestsConstants {
         val realAccessToken = new OAuth2AccessToken(UUID.randomUUID().toString(), "{'access_token': 'abc'}");
         val credentials = new OAuth20Credentials(UUID.randomUUID().toString());
         credentials.setAccessToken(OAuth20Credentials.OAuth20AccessToken.from(realAccessToken));
-        val javaSerializer = new JavaSerializer();
-        val bytes = javaSerializer.serializeToBytes(credentials);
-        val credentials2 = (OAuth20Credentials) javaSerializer.deserializeFromBytes(bytes);
+        val credentials2 = SerializationUtils.roundtrip(credentials);
         assertEquals(credentials2, credentials);
     }
 }

@@ -90,7 +90,7 @@ class OpenId4VpCredentialsExtractorTests {
 
     private void storeAnswer(final String rawResponse) {
         configuration.getTransactionStore().set(OpenId4VpCredentialsExtractor.responseKey(TX_ID),
-            configuration.getTransactionStore().get(TX_ID).get().copy().setRawResponse(rawResponse).toResponse());
+            configuration.getTransactionStore().get(TX_ID).get().copyForWalletResponse().setRawResponse(rawResponse).toResponse());
     }
 
     /** A transaction the wallet has fetched the request object of, so that it can answer it. */
@@ -303,7 +303,7 @@ class OpenId4VpCredentialsExtractorTests {
     void testARequestObjectServedMeanwhileCannotEraseTheAnswer() {
         // the race: a request object fetch reads the transaction, the wallet's answer is stored, then the fetch
         // writes back its stale copy of the transaction
-        val stale = storeFetchedTransaction().copy();
+        val stale = storeFetchedTransaction().copyForWalletResponse();
         storeAnswer(WALLET_RESPONSE);
         configuration.getTransactionStore().set(TX_ID, stale);
 
