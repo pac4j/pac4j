@@ -12,6 +12,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - Moved the public constants from `OidcConfiguration` to `org.pac4j.oidc.util.OidcConstants`. Update references and static imports to use the interface.
 - Replaced `VpTransaction.copy()` with `copyForWalletResponse()`, which copies the pending request and starts with empty response fields.
 - Remove deprecated components:
+  - The legacy attribute-mapping mode of `AbstractProfileService`, including `setAttributes(...)` and the LDAP, SQL and MongoDB service constructors accepting an attribute list. Before upgrading, migrate existing profiles stored as individual attributes to `serializedprofile` (JSON by default).
   - `JavaSerializer`. Use `JsonSerializer` for JSON data. Migrate existing Java-serialized data before switching formats.
   - The `pac4j-config` module. Define your configuration programmatically.
   - The deprecated `CommonHelper` string and collection methods. Use Apache Commons Lang `StringUtils` for `isBlank`, `isNotBlank`, `substringBefore`, `substringAfter` and `substringBetween`. Replace `ifBlank` with `StringUtils.defaultIfBlank`, `areEquals` with `Objects.equals`, `areNotEquals` with `!Objects.equals(...)` and `isNotEmpty` with `!CommonHelper.isEmpty(...)`.
@@ -138,7 +139,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - Created the `org.pac4j.test` package for test components in the `pac4j-core` module instead of `test-jar` modules
 - Removed the shading Maven phase
 - Update PMD plugin (v3.28.0)
-- Deprecated the "legacy mode" for the `(Ldap|Db|Mongo)ProfileService`
+- Deprecated the legacy attribute-mapping mode for LDAP, SQL and MongoDB profile services (removed in v7.0.0).
 - Default serializer for `(Ldap|Db|Mongo)ProfileService` is `JsonSerializer` (`JavaSerializer` is deprecated)
 - Fix missing JWKS for request object signing
 - OpenID Federation support:

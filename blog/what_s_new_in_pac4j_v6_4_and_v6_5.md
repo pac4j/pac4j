@@ -170,7 +170,7 @@ See this [guide](/docs/clients/openid-connect-federation.html) for more details.
 
 ## 6) Ldap, SQL and MongoDB authentication support
 
-The "legacy mode" (= attributes are explicitly listed) is deprecated and will be removed in v7.0.0.
+The mode that mapped an explicit list of profile attributes was deprecated in v6 and removed in v7.0.0.
 
 In v6.5, `JsonSerializer` became the default for `(Ldap|Db|Mongo)ProfileService`, and the Java serialization option was deprecated.
 

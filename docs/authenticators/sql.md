@@ -59,11 +59,8 @@ ALTER TABLE users
 
 The name of the table in the database can be changed via the `setUsersTable` method. As well as the `id`, `username` and `password` columns using the `setIdAttribute`, `setUsernameAttribute` and `setPasswordAttribute` methods.
 
-The attributes of the user profile can be managed in the database in two ways:
-
-- either each attribute is explicitly saved in a specific column and all these columns are defined as a list of column names separated by commas via the `setAttributes` method (it's the legacy mode existing since version 1.9)
-- or the whole user profile is serialized and saved in the `serializedprofile` column.
+The service reads and writes the whole profile in the `serializedprofile` column. Support for the legacy mode ended in v7. If your application stored profile attributes in individual columns, populate `serializedprofile` for every existing user before upgrading. Preserve the profile IDs and keep the existing login and password fields separate.
 
 This `DbProfileService` supports the use of a specific [`PasswordEncoder`](../authenticators.html#2-passwordencoder) to encode the passwords in the database.
 
-Since v6.5, `JsonSerializer` is the default for `serializedprofile`. If you still have profiles stored with Java serialization, migrate them to JSON before upgrading to v7.
+Since v6.5, `JsonSerializer` is the default for `serializedprofile`. If you still have profiles stored with Java serialization, migrate them to JSON before upgrading because pac4j v7 removes `JavaSerializer`, the component that reads the old format.
