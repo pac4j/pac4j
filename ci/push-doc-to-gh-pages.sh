@@ -53,6 +53,13 @@ else
 
 fi
 
+echo -e "Removing absolute permalinks from the archived versions...\n"
+# An archived copy keeps the front matter of its branch: with "permalink: /how-to-....html"
+# or "/404.html" it builds to the URL of the current page, which then appears several
+# times in sitemap.xml and may be served from an old version. Without it, the copy
+# builds under its version directory.
+{ grep -rl --null '^permalink: /' --include='*.md' ./*.x || true; } | xargs -0 -r sed -i '/^permalink: \//d'
+
 echo -e "Adding changes to the git index...\n"
 git add -f . > /dev/null
 
