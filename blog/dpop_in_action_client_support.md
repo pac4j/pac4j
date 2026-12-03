@@ -508,6 +508,6 @@ DEBUG [org.apereo.cas.support.oauth.validator.DefaultOAuth20ProofOfPossessionVal
 
 The useful checkpoint is the UserInfo call. CAS has issued a token bound to the pac4j client's key, and pac4j has used that same key to sign a different proof for a different endpoint. Turning on the CAS nonce adds a challenge and one retry to the first exchange. The controller code stays the same.
 
-<div class="text-center highlight-blog">With pac4j and DPoP, your OIDC client protects you against token theft.</div>
+<div class="text-center highlight-blog">With pac4j and DPoP, your OIDC client protects you against the reuse of stolen tokens.</div>
 
 In [part two](/blog/dpop_in_action_server_support.html), we'll keep this login and send the token to our **own** API...
