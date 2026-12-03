@@ -70,7 +70,23 @@ addSecurity(registry, "DirectDPoPAuthClient").addPathPatterns("/api/**");
 
 ### 3.2) Add the link and its handler
 
-In `SpringBootDemo`, change the protected page to return HTML so the signed-in user can click through:
+Add these imports alongside the existing imports in `SpringBootDemo.java`.
+
+```java
+import com.nimbusds.oauth2.sdk.http.HTTPRequest;
+import org.pac4j.core.context.CallContext;
+import org.pac4j.core.context.WebContext;
+import org.pac4j.core.context.session.SessionStore;
+import org.pac4j.oidc.config.OidcConfiguration;
+import org.pac4j.oidc.profile.OidcProfile;
+import org.springframework.http.ResponseEntity;
+
+import java.io.IOException;
+import java.net.URI;
+import java.util.Map;
+```
+
+Then change the protected page to return HTML so the signed-in user can click through:
 
 ```java
 @GetMapping(value = "/protected/index", produces = "text/html")
@@ -101,8 +117,6 @@ public Map<String, String> hello() {
     return Map.of("hello", profile.getId(), "authenticatedBy", profile.getClientName());
 }
 ```
-
-These additions use Nimbus `com.nimbusds.oauth2.sdk.http.HTTPRequest`, pac4j's `CallContext`, `WebContext`, `SessionStore`, `OidcConfiguration` and `OidcProfile`, Spring's `ResponseEntity`, and the JDK types `IOException`, `URI` and `Map`.
 
 ### 3.3) Validate on the receiving side
 
