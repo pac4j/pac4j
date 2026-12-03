@@ -1,5 +1,4 @@
 ---
-permalink: /how-to-secure-a-java-application-with-oidc.html
 layout: guide
 title: How to Secure a Spring Boot Application with OpenID Connect and pac4j
 seo_title: "How to Secure a Spring Boot Application with OpenID Connect and pac4j"

@@ -1,5 +1,4 @@
 ---
-permalink: /how-to-secure-a-spring-security-application-with-oidc.html
 layout: guide
 title: How to secure a Spring Security client application with OIDC (using pac4j)
 seo_title: "How to secure a Spring Security client application with OIDC | pac4j"
