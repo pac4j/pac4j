@@ -1,6 +1,5 @@
 ---
 layout: blog
-draft: true
 title: "DPoP in action with pac4j (2/2): server support"
 author: Jérôme LELEU
 date: December 3, 2026

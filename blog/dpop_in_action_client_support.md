@@ -22,7 +22,7 @@ Our pac4j v6.7.0 and Spring Boot application is the **Client**. CAS v8.1.0-RC3 i
 
 When pac4j exchanges the authorization code for tokens, it signs a DPoP proof with its private key and includes the public key in the proof header. CAS puts the thumbprint of that key in the access token's `cnf.jkt` claim. See the specification ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449.html)) for the details of the key binding.
 
-When pac4j calls UserInfo, its next proof includes `htm` (the HTTP method), `htu` (the target URI, excluding query and fragment) and `ath` (a hash of the access token). Those claims tie the proof to this call. The API must also check the access token's audience and permissions to establish that the **issuer** authorized the token for this resource and operation. We'll put those checks in context in part two.
+When pac4j calls UserInfo, its next proof includes `htm` (the HTTP method), `htu` (the target URI, excluding query and fragment) and `ath` (a hash of the access token). Those claims tie the proof to this call. The API must also check the access token's audience and permissions to establish that the **issuer** authorized the token for this resource and operation. We'll put those checks in context in [part two](/blog/dpop_in_action_server_support.html).
 
 **Why ask for a nonce?** The client chooses the timestamp (`iat`) in its proof. CAS can also send an unpredictable value of its own in the `DPoP-Nonce` header. When pac4j signs a new proof containing that value, CAS knows the proof was made after it issued the nonce. A proof prepared before that challenge cannot satisfy it. In production, pac4j authenticates the server by validating its TLS certificate and hostname over HTTPS. See [RFC 9449, section 11.2](https://www.rfc-editor.org/rfc/rfc9449.html#section-11.2) for the security rationale.
 
@@ -145,7 +145,7 @@ Next, save the registration in `cas-overlay/src/main/resources/services/oidc-1.j
 }
 ```
 
-`jwtAccessToken` tells CAS to issue an access token whose `cnf.jkt` we can inspect. The pac4j client uses the registered client secret to authenticate to CAS during the code exchange. In part two, the API uses the same demo credentials for token introspection.
+`jwtAccessToken` tells CAS to issue an access token whose `cnf.jkt` we can inspect. The pac4j client uses the registered client secret to authenticate to CAS during the code exchange. In [part two](/blog/dpop_in_action_server_support.html), the API uses the same demo credentials for token introspection.
 
 ### 3.3) Start CAS and check discovery
 
@@ -510,4 +510,4 @@ The useful checkpoint is the UserInfo call. CAS has issued a token bound to the 
 
 <div class="text-center highlight-blog">With pac4j and DPoP, your OIDC client protects you against token theft.</div>
 
-In part two, we'll keep this login and send the token to our **own** API...
+In [part two](/blog/dpop_in_action_server_support.html), we'll keep this login and send the token to our **own** API...

@@ -9,6 +9,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 
 **v7.0.0**:
 - Updated to JDK21
+- Replaced JDBI with JDBC in `pac4j-sql`.
 - Moved the public constants from `OidcConfiguration` to `org.pac4j.oidc.util.OidcConstants`. Update references and static imports to use the interface.
 - Replaced `VpTransaction.copy()` with `copyForWalletResponse()`, which copies the pending request and starts with empty response fields.
 - Remove deprecated components:

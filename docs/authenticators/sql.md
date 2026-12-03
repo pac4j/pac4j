@@ -30,7 +30,7 @@ The [`DbProfileService`](https://github.com/pac4j/pac4j/blob/master/pac4j-sql/sr
 
 It works with a [`DbProfile`](https://github.com/pac4j/pac4j/blob/master/pac4j-sql/src/main/java/org/pac4j/sql/profile/DbProfile.java).
 
-It is built from a `javax.sql.DataSource`.
+It executes SQL directly through JDBC using the application's `javax.sql.DataSource` and JDBC driver.
 
 **Example:**
 
