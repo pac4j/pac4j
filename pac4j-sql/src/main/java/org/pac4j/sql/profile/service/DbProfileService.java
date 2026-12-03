@@ -1,22 +1,26 @@
 package org.pac4j.sql.profile.service;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.val;
 import org.pac4j.core.credentials.password.PasswordEncoder;
+import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.definition.CommonProfileDefinition;
 import org.pac4j.core.profile.service.AbstractProfileService;
 import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.sql.profile.DbProfile;
-import org.skife.jdbi.v2.DBI;
-import org.skife.jdbi.v2.Handle;
 
 import javax.sql.DataSource;
+import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.StringJoiner;
+import java.util.TreeMap;
 
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
@@ -30,8 +34,6 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
 @Getter
 @ToString(callSuper = true)
 public class DbProfileService extends AbstractProfileService<DbProfile> {
-
-    protected DBI dbi;
 
     private String usersTable = "users";
 
@@ -68,7 +70,6 @@ public class DbProfileService extends AbstractProfileService<DbProfile> {
     protected void internalInit(final boolean forceReinit) {
         assertNotNull("passwordEncoder", getPasswordEncoder());
         assertNotNull("dataSource", this.dataSource);
-        this.dbi = new DBI(this.dataSource);
 
         setProfileDefinitionIfUndefined(new CommonProfileDefinition(x -> new DbProfile()));
         setSerializer(new JsonSerializer(DbProfile.class));
@@ -79,103 +80,80 @@ public class DbProfileService extends AbstractProfileService<DbProfile> {
     /** {@inheritDoc} */
     @Override
     protected void insert(final Map<String, Object> attributes) {
-        final List<String> names = new ArrayList<>();
-        final List<String> questionMarks = new ArrayList<>();
-        final Collection<Object> values = new ArrayList<>();
-        for (val entry : attributes.entrySet()) {
-            names.add(entry.getKey());
-            questionMarks.add("?");
-            values.add(entry.getValue());
-        }
-
-        val query = "insert into " + usersTable + " (" + buildAttributesList(names) + ") values ("
-            + buildAttributesList(questionMarks) + ")";
-        execute(query, values.toArray());
+        val query = "insert into " + usersTable + " (" + buildAttributesList(attributes.keySet()) + ") values ("
+            + buildAttributesList(Collections.nCopies(attributes.size(), "?")) + ")";
+        execute(query, attributes.values().toArray());
     }
 
     /** {@inheritDoc} */
     @Override
+    @SuppressFBWarnings(value = "SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING",
+        justification = "Table and column names come from service configuration. All profile values are bound separately.")
     protected void update(final Map<String, Object> attributes) {
-        val attributesList = new StringBuilder();
-        String id = null;
-        final Collection<Object> values = new ArrayList<>();
-        var i = 0;
+        val idAttribute = getIdAttribute();
+        val id = attributes.get(idAttribute);
+        assertNotNull(idAttribute, id);
+        val assignments = new StringJoiner(",");
+        val values = new ArrayList<>();
         for (val entry : attributes.entrySet()) {
-            val name = entry.getKey();
-            val value = entry.getValue();
-            if (ID.equals(name)) {
-                id = (String) value;
-            } else {
-                if (i > 0) {
-                    attributesList.append(",");
-                }
-                attributesList.append(name);
-                attributesList.append("= :");
-                attributesList.append(name);
-                values.add(value);
-                i++;
+            if (!idAttribute.equals(entry.getKey())) {
+                assignments.add(entry.getKey() + " = ?");
+                values.add(entry.getValue());
             }
         }
-
-        assertNotNull(ID, id);
         values.add(id);
-        val query = "update " + usersTable + " set " + attributesList.toString() + " where " + getIdAttribute() + " = :id";
+        val query = "update " + usersTable + " set " + assignments + " where " + idAttribute + " = ?";
         execute(query, values.toArray());
     }
 
     /** {@inheritDoc} */
     @Override
     protected void deleteById(final String id) {
-        val query = "delete from " + usersTable + " where " + getIdAttribute() + " = :id";
+        val query = "delete from " + usersTable + " where " + getIdAttribute() + " = ?";
         execute(query, id);
     }
 
     /**
-     * <p>execute.</p>
+     * Execute a SQL update with positional JDBC parameters.
      *
-     * @param query a {@link String} object
-     * @param args a {@link Object} object
+     * @param query SQL with a question mark for each value
+     * @param args parameter values in SQL order
      */
     protected void execute(final String query, final Object... args) {
-        Handle h = null;
-        try {
-            h = dbi.open();
-            logger.debug("Execute query: {} and values: {}", query, args);
-            h.execute(query, args);
-        } finally {
-            if (h != null) {
-                h.close();
+        logger.debug("Execute query: {}", query);
+        try (val connection = dataSource.getConnection(); val statement = connection.prepareStatement(query)) {
+            for (var i = 0; i < args.length; i++) {
+                statement.setObject(i + 1, args[i]);
             }
+            statement.executeUpdate();
+        } catch (final SQLException e) {
+            throw new TechnicalException("Could not execute profile update", e);
         }
     }
 
     /** {@inheritDoc} */
     @Override
     protected List<Map<String, Object>> read(final List<String> names, final String key, final String value) {
-        val attributesList = buildAttributesList(names);
-
-        val query = "select " + attributesList + " from " + usersTable + " where " + key + " = :" + key;
-        return query(query, key, value);
-    }
-
-    /**
-     * <p>query.</p>
-     *
-     * @param query a {@link String} object
-     * @param key a {@link String} object
-     * @param value a {@link String} object
-     * @return a {@link List} object
-     */
-    protected List<Map<String, Object>> query(final String query, final String key, final String value) {
-        Handle h = null;
-        try {
-            h = dbi.open();
-            logger.debug("Query: {} for key/value: {} / {}", query, key, value);
-            return h.createQuery(query).bind(key, value).list(2);
-        } finally {
-            if (h != null) {
-                h.close();
+        val query = "select " + buildAttributesList(names) + " from " + usersTable + " where " + key + " = ?";
+        logger.debug("Query: {} for key: {}", query, key);
+        try (val connection = dataSource.getConnection(); val statement = connection.prepareStatement(query)) {
+            statement.setString(1, value);
+            // Two rows suffice to detect a duplicate account.
+            statement.setMaxRows(2);
+            try (val results = statement.executeQuery()) {
+                val metadata = results.getMetaData();
+                final List<Map<String, Object>> rows = new ArrayList<>();
+                while (results.next()) {
+                    val row = new TreeMap<String, Object>(String.CASE_INSENSITIVE_ORDER);
+                    for (var i = 1; i <= metadata.getColumnCount(); i++) {
+                        row.put(metadata.getColumnLabel(i).toLowerCase(Locale.ROOT), results.getObject(i));
+                    }
+                    rows.add(row);
+                }
+                return rows;
             }
+        } catch (final SQLException e) {
+            throw new TechnicalException("Could not read profiles", e);
         }
     }
 
@@ -186,16 +164,7 @@ public class DbProfileService extends AbstractProfileService<DbProfile> {
      * @return a {@link String} object
      */
     protected String buildAttributesList(final Iterable<String> names) {
-        val sb = new StringBuilder();
-        var firstOne = true;
-        for (val name : names) {
-            if (!firstOne) {
-                sb.append(",");
-            }
-            sb.append(name);
-            firstOne = false;
-        }
-        return sb.toString();
+        return String.join(",", names);
     }
 
     /**

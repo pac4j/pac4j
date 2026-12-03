@@ -1,6 +1,7 @@
 package org.pac4j.sql.profile.service;
 
 import lombok.val;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.credentials.UsernamePasswordCredentials;
 import org.pac4j.core.exception.AccountNotFoundException;
@@ -12,13 +13,12 @@ import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.sql.profile.DbProfile;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.test.util.TestsHelper;
-import org.skife.jdbi.v2.DBI;
-import org.skife.jdbi.v2.Handle;
-import org.skife.jdbi.v2.IDBI;
 
 import javax.sql.DataSource;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,7 +36,12 @@ public final class DbProfileServiceTests implements TestsConstants {
     private static final String DB_USER = "dbUser";
     private static final String DB_USER2 = "dbUser2";
 
-    private static DataSource ds = new DbServer().start();
+    private static DataSource ds;
+
+    @BeforeAll
+    public static void startDatabase() throws SQLException {
+        ds = new DbServer().start();
+    }
 
     @Test
     public void testNullPasswordEncoder() {
@@ -85,7 +90,44 @@ public final class DbProfileServiceTests implements TestsConstants {
     }
 
     @Test
-    public void testCreateUpdateFindDelete() {
+    public void testRemoveByIdDoesNotExecuteDeleteStatementInId() throws SQLException {
+        val deleteAll = "DELETE FROM deletion_test_users";
+        val id = "jerome's account; " + deleteAll;
+        try (val connection = ds.getConnection(); val statement = connection.createStatement()) {
+            statement.executeUpdate("create table deletion_test_users (id varchar(100) primary key)");
+            statement.executeUpdate("insert into deletion_test_users values ('alice'), ('jerome')");
+
+            // Confirm H2 executes a second statement in trusted SQL, then restore both users.
+            connection.setAutoCommit(false);
+            try (val control = connection.prepareStatement("delete from deletion_test_users where id = ?; " + deleteAll)) {
+                control.setString(1, "jerome");
+                control.execute();
+                assertTrue(remainingUserIds(statement).isEmpty());
+            } finally {
+                connection.rollback();
+                connection.setAutoCommit(true);
+            }
+
+            val service = new DbProfileService(ds, DbServer.PASSWORD_ENCODER);
+            service.setUsersTable("deletion_test_users");
+            service.removeById(id);
+
+            assertEquals(List.of("alice", "jerome"), remainingUserIds(statement));
+        }
+    }
+
+    private List<String> remainingUserIds(final Statement statement) throws SQLException {
+        try (val rows = statement.executeQuery("select id from deletion_test_users order by id")) {
+            val ids = new ArrayList<String>();
+            while (rows.next()) {
+                ids.add(rows.getString(1));
+            }
+            return ids;
+        }
+    }
+
+    @Test
+    public void testCreateUpdateFindDelete() throws SQLException {
         val profile = new DbProfile();
         profile.setId(Pac4jConstants.EMPTY_STRING + DB_ID);
         profile.setLinkedId(DB_LINKED_ID);
@@ -100,15 +142,7 @@ public final class DbProfileServiceTests implements TestsConstants {
         val profile1 = credentials.getUserProfile();
         assertNotNull(profile1);
         // check data
-        val results = getData(DB_ID);
-        assertEquals(1, results.size());
-        val result = results.get(0);
-        assertEquals(5, result.size());
-        assertEquals(DB_ID, result.get(ID));
-        assertEquals(DB_LINKED_ID, result.get(AbstractProfileService.LINKEDID));
-        assertNotNull(result.get(AbstractProfileService.SERIALIZED_PROFILE));
-        assertTrue(DbServer.PASSWORD_ENCODER.matches(DB_PASS, (String) result.get(PASSWORD)));
-        assertEquals(DB_USER, result.get(USERNAME));
+        assertStoredProfile(DB_USER);
         // findById
         val profile2 = dbProfileService.findById(Pac4jConstants.EMPTY_STRING + DB_ID);
         assertEquals(Pac4jConstants.EMPTY_STRING + DB_ID, profile2.getId());
@@ -118,66 +152,53 @@ public final class DbProfileServiceTests implements TestsConstants {
         // update
         profile.addAttribute(USERNAME, DB_USER2);
         dbProfileService.update(profile, null);
-        val results2 = getData(DB_ID);
-        assertEquals(1, results2.size());
-        val result2 = results2.get(0);
-        assertEquals(5, result2.size());
-        assertEquals(DB_ID, result2.get(ID));
-        assertEquals(DB_LINKED_ID, result2.get(AbstractProfileService.LINKEDID));
-        assertNotNull(result2.get(AbstractProfileService.SERIALIZED_PROFILE));
-        assertTrue(DbServer.PASSWORD_ENCODER.matches(DB_PASS, (String) result2.get(PASSWORD)));
-        assertEquals(DB_USER2, result2.get(USERNAME));
+        assertStoredProfile(DB_USER2);
         // remove
         dbProfileService.remove(profile);
-        val results3 = getData(DB_ID);
-        assertEquals(0, results3.size());
+        assertNull(dbProfileService.findById(profile.getId()));
+    }
+
+    private void assertStoredProfile(final String username) throws SQLException {
+        val query = "select linkedid, serializedprofile, password, username from users where id = ?";
+        try (val connection = ds.getConnection(); val statement = connection.prepareStatement(query)) {
+            statement.setInt(1, DB_ID);
+            try (val results = statement.executeQuery()) {
+                if (!results.next()) {
+                    fail("Missing profile row for ID " + DB_ID);
+                }
+                assertEquals(DB_LINKED_ID, results.getString(AbstractProfileService.LINKEDID));
+                assertNotNull(results.getString(AbstractProfileService.SERIALIZED_PROFILE));
+                assertTrue(DbServer.PASSWORD_ENCODER.matches(DB_PASS, results.getString(PASSWORD)));
+                assertEquals(username, results.getString(USERNAME));
+            }
+        }
     }
 
     @Test
-    public void testChangeUserAndPasswordAttributes() {
-        alterTableChangeColumnName(USERNAME, ALT_USER_ATT);
-        alterTableChangeColumnName(PASSWORD, ALT_PASS_ATT);
-        try {
-            val dbProfileService = new DbProfileService(ds, DbServer.PASSWORD_ENCODER);
-            dbProfileService.setPasswordAttribute(ALT_PASS_ATT);
-            dbProfileService.setUsernameAttribute(ALT_USER_ATT);
+    public void testCustomTableAndColumns() throws SQLException {
+        try (val connection = ds.getConnection(); val statement = connection.createStatement()) {
+            statement.executeUpdate("create table accounts (userId varchar(100) primary key, "
+                + ALT_USER_ATT + " varchar(100), " + ALT_PASS_ATT + " varchar(300), "
+                + "linkedid varchar(100), serializedprofile varchar(6000))");
+            val service = new DbProfileService(ds, DbServer.PASSWORD_ENCODER);
+            service.setUsersTable("accounts");
+            service.setIdAttribute("userId");
+            service.setUsernameAttribute(ALT_USER_ATT);
+            service.setPasswordAttribute(ALT_PASS_ATT);
             val profile = new DbProfile();
-            profile.setId(Pac4jConstants.EMPTY_STRING + DB_ID);
+            profile.setId("user'1");
             profile.setLinkedId(DB_LINKED_ID);
             profile.addAttribute(USERNAME, DB_USER);
-            // create
-            dbProfileService.create(profile, DB_PASS);
-            // check credentials
-            val credentials = new UsernamePasswordCredentials(DB_USER, DB_PASS);
-            dbProfileService.validate(null, credentials);
-            assertNotNull(credentials.getUserProfile());
+            service.create(profile, DB_PASS);
+            profile.addAttribute(USERNAME, "O'Brien");
+            service.update(profile, null);
 
-            // clean up
-            dbProfileService.remove((DbProfile) credentials.getUserProfile());
-        } finally {
-            // restore the original schema even if the test fails
-            alterTableChangeColumnName(ALT_USER_ATT, USERNAME);
-            alterTableChangeColumnName(ALT_PASS_ATT, PASSWORD);
-        }
-    }
-
-    private void alterTableChangeColumnName(String from, String to) {
-        IDBI dbi = new DBI(ds);
-        try (var h = dbi.open()) {
-            h.execute("alter table users rename column " + from + " to " + to);
-        }
-    }
-
-    private List<Map<String, Object>> getData(final int id) {
-        IDBI dbi = new DBI(ds);
-        Handle h = null;
-        try {
-            h = dbi.open();
-            return h.createQuery("select id,username,linkedid,password,serializedprofile from users where id = :id").bind("id", id).list(2);
-        } finally {
-            if (h != null) {
-                h.close();
-            }
+            val credentials = new UsernamePasswordCredentials("O'Brien", DB_PASS);
+            service.validate(null, credentials);
+            assertEquals(profile.getId(), credentials.getUserProfile().getId());
+            assertEquals(profile.getId(), service.findByLinkedId(DB_LINKED_ID).getId());
+            service.remove(profile);
+            assertNull(service.findById(profile.getId()));
         }
     }
 }

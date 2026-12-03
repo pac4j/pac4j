@@ -100,7 +100,6 @@
 		<slf4j.version>2.0.20</slf4j.version>
         <httpclient5.version>5.6.5</httpclient5.version>
         <httpcore5.version>5.5</httpcore5.version>
-        <jdbi.version>2.78</jdbi.version>
         <unboundid.version>7.0.6</unboundid.version>
         <ldaptive.version>2.5.1</ldaptive.version>
         <h2.version>2.5.252</h2.version>
@@ -355,11 +354,6 @@
 				<artifactId>mockito-core</artifactId>
 				<version>${mockito.version}</version>
 			</dependency>
-            <dependency>
-                <groupId>org.jdbi</groupId>
-                <artifactId>jdbi</artifactId>
-                <version>${jdbi.version}</version>
-            </dependency>
             <dependency>
                 <groupId>com.unboundid</groupId>
                 <artifactId>unboundid-ldapsdk</artifactId>
