@@ -9,7 +9,9 @@ description: "Review pac4j release notes for supported Java lines, including aut
 
 **v7.0.0**:
 - Updated to JDK21
+- Lombok-generated setters now support chaining across pac4j. Update custom implementations of `UserProfile.setRemembered`, `UserProfile.setClientName`, `UserProfile.setLinkedId` and `Pac4jSAMLResponse.setRedirectUrl` to return `this`.
 - Added `UserProfile.getFullId()` to distinguish users across named clients. Profile type restoration accepts both full IDs and existing typed IDs.
+- Added `ProfileManagerFactory.build(Config, FrameworkParameters)` to create a profile manager using the configured web context and session store factories.
 - Upgraded the Apereo CAS client from 4.0.4 (JDK 17) to 4.1.0 (JDK 21) in `pac4j-cas`.
 - Replaced JDBI with JDBC in `pac4j-sql`.
 - Moved the public constants from `OidcConfiguration` to `org.pac4j.oidc.util.OidcConstants`. Update references and static imports to use the interface.
@@ -44,6 +46,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 **v6.7.1**:
 - <u>Security</u>: use defined service URL for `DirectCasClient`
 - Improve `LoadLinkedUserAuthorizationGenerator`
+- If the SAML client cannot reach the IdP metadata URL on first load, the exception now includes the URL and the underlying connection error.
 
 **v6.7.0**:
 - Added the DPoP (RFC 9449) client support via the new `pac4j-dpop` module: set a `DPoPHttpInterceptor` on the OAuth or OIDC configuration to enable it (the nonce required by a server is handled, and the proofs and nonces are logged on the `PROTOCOL_MESSAGE.DPOP` logger)
