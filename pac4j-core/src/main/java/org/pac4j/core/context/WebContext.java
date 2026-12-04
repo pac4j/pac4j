@@ -201,7 +201,7 @@ public interface WebContext {
     }
 
     /**
-     * Get the query string.
+     * Get the raw query string without the leading {@code ?}, preserving its original encoding.
      *
      * @return the query string
      */
