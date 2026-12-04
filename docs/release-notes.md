@@ -9,6 +9,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 
 **v7.0.0**:
 - Updated to JDK21
+- Added `UserProfile.getFullId()` to distinguish users across named clients. Profile type restoration accepts both full IDs and existing typed IDs.
 - Upgraded the Apereo CAS client from 4.0.4 (JDK 17) to 4.1.0 (JDK 21) in `pac4j-cas`.
 - Replaced JDBI with JDBC in `pac4j-sql`.
 - Moved the public constants from `OidcConfiguration` to `org.pac4j.oidc.util.OidcConstants`. Update references and static imports to use the interface.
