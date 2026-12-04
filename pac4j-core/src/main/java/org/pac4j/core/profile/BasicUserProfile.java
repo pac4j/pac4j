@@ -225,11 +225,7 @@ public class BasicUserProfile implements UserProfile, Externalizable {
         return getAttributeMap(this.attributes);
     }
 
-    /**
-     * Get all authentication attributes as an immutable map
-     *
-     * @return the immutable authentication attributes
-     */
+    @Override
     public Map<String, Object> getAuthenticationAttributes() {
         return getAttributeMap(this.authenticationAttributes);
     }
@@ -273,12 +269,7 @@ public class BasicUserProfile implements UserProfile, Externalizable {
         }
     }
 
-    /**
-     * Return the authentication attribute with name.
-     *
-     * @param name authentication attribute name
-     * @return the authentication attribute with name
-     */
+    @Override
     public Object getAuthenticationAttribute(final String name) {
         return this.authenticationAttributes.get(name);
     }

@@ -111,6 +111,21 @@ public interface UserProfile extends Serializable {
     void removeAttribute(String key);
 
     /**
+     * Returns the authentication attribute with the given name.
+     *
+     * @param name the authentication attribute name
+     * @return the attribute value, or {@code null} if absent
+     */
+    Object getAuthenticationAttribute(String name);
+
+    /**
+     * Returns the authentication attributes of this profile.
+     *
+     * @return the authentication attributes keyed by name
+     */
+    Map<String, Object> getAuthenticationAttributes();
+
+    /**
      * <p>addAuthenticationAttribute.</p>
      *
      * @param key a {@link String} object

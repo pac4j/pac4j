@@ -162,9 +162,11 @@ public final class CommonProfileTests implements TestsConstants {
 
     @Test
     public void testAddAuthenticationAttribute() {
-        val userProfile = new CommonProfile();
+        UserProfile userProfile = new CommonProfile();
         assertEquals(0, userProfile.getAuthenticationAttributes().size());
+        assertNull(userProfile.getAuthenticationAttribute(KEY));
         userProfile.addAuthenticationAttribute(KEY, VALUE);
+        assertEquals(VALUE, userProfile.getAuthenticationAttribute(KEY));
         assertEquals(1, userProfile.getAuthenticationAttributes().size());
         assertEquals(VALUE, userProfile.getAuthenticationAttributes().get(KEY));
     }
