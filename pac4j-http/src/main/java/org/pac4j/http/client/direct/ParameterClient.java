@@ -8,6 +8,7 @@ import org.pac4j.core.client.DirectClient;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.credentials.extractor.ParameterExtractor;
 import org.pac4j.core.profile.creator.ProfileCreator;
+import org.pac4j.core.util.Announcement;
 import org.pac4j.core.util.Pac4jConstants;
 
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
@@ -23,6 +24,10 @@ import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 @ToString
 @Accessors(chain = true)
 public class ParameterClient extends DirectClient {
+
+    private static final Announcement ANNOUNCE_TOKEN_VALIDATION = new Announcement(
+        "ParameterClient uses Authenticator.ALWAYS_VALIDATE, which accepts every extracted token. "
+            + "The ProfileCreator must validate the token before returning a profile.");
 
     private String parameterName = Pac4jConstants.EMPTY_STRING;
 
@@ -50,7 +55,7 @@ public class ParameterClient extends DirectClient {
      * <p>Constructor for ParameterClient.</p>
      *
      * @param parameterName a {@link String} object
-     * @param profileCreator a {@link ProfileCreator} object
+     * @param profileCreator validates the token and creates the profile
      */
     public ParameterClient(final String parameterName,
                            final ProfileCreator profileCreator) {
@@ -80,6 +85,9 @@ public class ParameterClient extends DirectClient {
     protected void internalInit(final boolean forceReinit) {
         assertNotBlank("parameterName", this.parameterName);
 
+        if (getAuthenticator() == Authenticator.ALWAYS_VALIDATE) {
+            ANNOUNCE_TOKEN_VALIDATION.announce();
+        }
         setCredentialsExtractorIfUndefined(new ParameterExtractor(this.parameterName, this.supportGetRequest, this.supportPostRequest));
     }
 }

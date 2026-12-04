@@ -8,6 +8,7 @@ import org.pac4j.core.client.DirectClient;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.credentials.extractor.HeaderExtractor;
 import org.pac4j.core.profile.creator.ProfileCreator;
+import org.pac4j.core.util.Announcement;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.Pac4jConstants;
 
@@ -22,6 +23,10 @@ import org.pac4j.core.util.Pac4jConstants;
 @ToString
 @Accessors(chain = true)
 public class HeaderClient extends DirectClient {
+
+    private static final Announcement ANNOUNCE_TOKEN_VALIDATION = new Announcement(
+        "HeaderClient uses Authenticator.ALWAYS_VALIDATE, which accepts every extracted token. "
+            + "The ProfileCreator must validate the token before returning a profile.");
 
     private String headerName = Pac4jConstants.EMPTY_STRING;
 
@@ -75,7 +80,7 @@ public class HeaderClient extends DirectClient {
      * <p>Constructor for HeaderClient.</p>
      *
      * @param headerName a {@link String} object
-     * @param profileCreator a {@link ProfileCreator} object
+     * @param profileCreator validates the token and creates the profile
      */
     public HeaderClient(final String headerName, final ProfileCreator profileCreator) {
         this.headerName = headerName;
@@ -104,7 +109,7 @@ public class HeaderClient extends DirectClient {
      *
      * @param headerName a {@link String} object
      * @param prefixHeader a {@link String} object
-     * @param profileCreator a {@link ProfileCreator} object
+     * @param profileCreator validates the token and creates the profile
      */
     public HeaderClient(final String headerName, final String prefixHeader, final ProfileCreator profileCreator) {
         this.headerName = headerName;
@@ -121,6 +126,9 @@ public class HeaderClient extends DirectClient {
             CommonHelper.assertNotNull("prefixHeader", this.prefixHeader);
 
             setCredentialsExtractorIfUndefined(new HeaderExtractor(this.headerName, this.prefixHeader));
+        }
+        if (getAuthenticator() == Authenticator.ALWAYS_VALIDATE) {
+            ANNOUNCE_TOKEN_VALIDATION.announce();
         }
     }
 }
