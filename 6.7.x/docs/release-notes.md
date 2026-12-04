@@ -10,6 +10,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 **v6.7.1**:
 - <u>Security</u>: use defined service URL for `DirectCasClient`
 - Improve `LoadLinkedUserAuthorizationGenerator`
+- If the SAML client cannot reach the IdP metadata URL on first load, the exception now includes the URL and the underlying connection error.
 
 **v6.7.0**:
 - Added the DPoP (RFC 9449) client support via the new `pac4j-dpop` module: set a `DPoPHttpInterceptor` on the OAuth or OIDC configuration to enable it (the nonce required by a server is handled, and the proofs and nonces are logged on the `PROTOCOL_MESSAGE.DPOP` logger)
