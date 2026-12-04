@@ -9,6 +9,7 @@ import com.nimbusds.oauth2.sdk.id.ClientID;
 import com.nimbusds.openid.connect.sdk.validators.IDTokenClaimsVerifier;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.authorization.generator.AuthorizationGenerator;
@@ -30,6 +31,7 @@ import java.util.Optional;
 @Slf4j
 @Getter
 @Setter
+@Accessors(chain = true)
 public class KeycloakRolesAuthorizationGenerator implements AuthorizationGenerator {
 
     private OidcConfiguration configuration;

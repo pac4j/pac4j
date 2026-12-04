@@ -2,6 +2,7 @@ package org.pac4j.core.profile.definition;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.AttributeLocation;
@@ -25,6 +26,7 @@ import static org.pac4j.core.profile.AttributeLocation.PROFILE_ATTRIBUTE;
  * @since 2.0.0
  */
 @Getter
+@Accessors(chain = true)
 public abstract class ProfileDefinition {
 
     protected final Logger logger = LoggerFactory.getLogger(getClass());

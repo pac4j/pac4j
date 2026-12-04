@@ -3,6 +3,7 @@ package org.pac4j.oauth.client;
 import com.github.scribejava.core.model.Verb;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import org.pac4j.core.logout.CasLogoutActionBuilder;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.oauth.profile.casoauthwrapper.CasOAuthWrapperProfileDefinition;
@@ -19,6 +20,7 @@ import org.pac4j.scribe.builder.api.CasOAuthWrapperApi20;
  */
 @Getter
 @Setter
+@Accessors(chain = true)
 public class CasOAuthWrapperClient extends OAuth20Client {
 
     /**

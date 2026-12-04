@@ -2,6 +2,7 @@ package org.pac4j.core.http.callback;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.http.url.UrlResolver;
@@ -17,6 +18,7 @@ import java.util.Map;
  * @author Jerome Leleu
  * @since 3.0.0
  */
+@Accessors(chain = true)
 public class QueryParameterCallbackUrlResolver implements CallbackUrlResolver {
     @Getter
     @Setter

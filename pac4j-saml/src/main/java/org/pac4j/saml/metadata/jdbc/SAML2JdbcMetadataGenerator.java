@@ -3,6 +3,7 @@ package org.pac4j.saml.metadata.jdbc;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.saml.metadata.resolver.impl.AbstractMetadataResolver;
 import org.opensaml.saml.metadata.resolver.impl.DOMMetadataResolver;
@@ -31,6 +32,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 @Getter
 @Setter
+@Accessors(chain = true)
 public class SAML2JdbcMetadataGenerator extends BaseSAML2MetadataGenerator {
     private String tableName = "sp_metadata";
 

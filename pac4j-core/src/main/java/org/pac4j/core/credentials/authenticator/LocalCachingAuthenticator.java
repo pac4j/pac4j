@@ -3,6 +3,7 @@ package org.pac4j.core.credentials.authenticator;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 @Setter
 @Slf4j
 @ToString
+@Accessors(chain = true)
 public class LocalCachingAuthenticator extends InitializableObject implements Authenticator {
 
     private Authenticator delegate;

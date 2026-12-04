@@ -2,6 +2,7 @@ package org.pac4j.core.engine;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
@@ -30,6 +31,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
 @Getter
 @Setter
 @Slf4j
+@Accessors(chain = true)
 public abstract class AbstractExceptionAwareLogic {
 
     private String errorUrl;

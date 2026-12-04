@@ -2,6 +2,7 @@ package org.pac4j.core.context.session;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.core.util.ProtocolMessages;
 
@@ -13,6 +14,7 @@ import org.pac4j.core.util.ProtocolMessages;
  */
 @Getter
 @Setter
+@Accessors(chain = true)
 public abstract class PrefixedSessionStore implements SessionStore {
 
     private String prefix = Pac4jConstants.EMPTY_STRING;

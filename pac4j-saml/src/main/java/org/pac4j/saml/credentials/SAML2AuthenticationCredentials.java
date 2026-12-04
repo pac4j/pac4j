@@ -1,6 +1,7 @@
 package org.pac4j.saml.credentials;
 
 import lombok.*;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.opensaml.saml.saml2.core.Attribute;
 import org.opensaml.saml.saml2.core.Conditions;
@@ -26,6 +27,7 @@ import java.util.List;
 @Setter
 @EqualsAndHashCode(callSuper = false)
 @ToString
+@Accessors(chain = true)
 public class SAML2AuthenticationCredentials extends Credentials {
 
     @Serial
@@ -93,6 +95,7 @@ public class SAML2AuthenticationCredentials extends Credentials {
     @Getter
     @Setter
     @ToString
+    @Accessors(chain = true)
     public static class SAMLNameID implements Serializable {
         @Serial
         private static final long serialVersionUID = -7913473743778305079L;
@@ -125,6 +128,7 @@ public class SAML2AuthenticationCredentials extends Credentials {
     @Getter
     @Setter
     @ToString
+    @Accessors(chain = true)
     public static class SAMLAttribute implements Serializable {
         @Serial
         private static final long serialVersionUID = 2532838901563948260L;
@@ -153,6 +157,7 @@ public class SAML2AuthenticationCredentials extends Credentials {
     @Getter
     @Setter
     @ToString
+    @Accessors(chain = true)
     public static class SAMLConditions implements Serializable {
         @Serial
         private static final long serialVersionUID = -8966585574672014553L;

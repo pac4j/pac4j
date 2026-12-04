@@ -3,6 +3,7 @@ package org.pac4j.core.client;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.authorization.generator.AuthorizationGenerator;
@@ -27,6 +28,7 @@ import java.util.*;
 @Getter
 @Setter
 @ToString
+@Accessors(chain = true)
 public class Clients extends InitializableObject {
 
     private volatile List<Client> clients = new ArrayList<>();

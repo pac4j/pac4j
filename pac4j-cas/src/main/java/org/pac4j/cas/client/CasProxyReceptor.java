@@ -3,6 +3,7 @@ package org.pac4j.cas.client;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.cas.util.CasProtocolMessages;
 import org.pac4j.core.client.IndirectClient;
@@ -31,6 +32,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
 @Getter
 @Setter
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public final class CasProxyReceptor extends IndirectClient {
 
     /** Constant <code>PARAM_PROXY_GRANTING_TICKET_IOU="pgtIou"</code> */

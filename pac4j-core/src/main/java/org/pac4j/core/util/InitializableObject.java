@@ -3,6 +3,7 @@ package org.pac4j.core.util;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -17,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 @ToString
 @Getter
+@Accessors(chain = true)
 public abstract class InitializableObject {
 
     private static final String UNKNOWN = "unknown";

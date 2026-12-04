@@ -3,6 +3,7 @@ package org.pac4j.openid4vp.client;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.context.CallContext;
@@ -42,6 +43,7 @@ import static org.pac4j.openid4vp.util.OpenId4VpConstants.VP_TRANSACTION_ID;
  * @since 6.6.0
  */
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class OpenId4VpClient extends IndirectClient {
 
     @Getter

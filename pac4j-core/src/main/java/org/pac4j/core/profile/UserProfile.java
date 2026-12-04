@@ -157,8 +157,9 @@ public interface UserProfile extends Serializable {
      * <p>setRemembered.</p>
      *
      * @param rme a boolean
+     * @return this profile
      */
-    void setRemembered(boolean rme);
+    UserProfile setRemembered(boolean rme);
 
     /**
      * <p>getClientName.</p>
@@ -171,8 +172,9 @@ public interface UserProfile extends Serializable {
      * <p>setClientName.</p>
      *
      * @param clientName a {@link String} object
+     * @return this profile
      */
-    void setClientName(String clientName);
+    UserProfile setClientName(String clientName);
 
     /**
      * <p>getLinkedId.</p>
@@ -185,8 +187,9 @@ public interface UserProfile extends Serializable {
      * <p>setLinkedId.</p>
      *
      * @param linkedId a {@link String} object
+     * @return this profile
      */
-    void setLinkedId(String linkedId);
+    UserProfile setLinkedId(String linkedId);
 
     /**
      * <p>isExpired.</p>

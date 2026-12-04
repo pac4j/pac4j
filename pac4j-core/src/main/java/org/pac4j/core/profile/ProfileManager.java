@@ -2,6 +2,7 @@ package org.pac4j.core.profile;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.authorization.authorizer.Authorizer;
@@ -26,6 +27,7 @@ import java.util.*;
  * @since 1.8.0
  */
 @Slf4j
+@Accessors(chain = true)
 public class ProfileManager {
 
     private final Authorizer IS_AUTHENTICATED_AUTHORIZER = new IsAuthenticatedAuthorizer();

@@ -3,6 +3,7 @@ package org.pac4j.oauth.client;
 import com.github.scribejava.core.model.Verb;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.profile.converter.AbstractAttributeConverter;
@@ -30,6 +31,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Getter
 @Setter
+@Accessors(chain = true)
 public class GenericOAuth20Client extends OAuth20Client {
 
     private String authUrl;

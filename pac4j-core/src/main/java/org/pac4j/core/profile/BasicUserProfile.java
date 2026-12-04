@@ -5,6 +5,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.Pac4jConstants;
@@ -30,6 +31,7 @@ import java.util.stream.Stream;
  */
 @EqualsAndHashCode
 @ToString
+@Accessors(chain = true)
 public class BasicUserProfile implements UserProfile, Externalizable {
 
     @Serial

@@ -3,6 +3,7 @@ package org.pac4j.core.credentials.extractor;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
@@ -22,6 +23,7 @@ import java.util.Optional;
 @Getter
 @RequiredArgsConstructor
 @Slf4j
+@Accessors(chain = true)
 public class FormExtractor implements CredentialsExtractor {
 
     private final String usernameParameter;

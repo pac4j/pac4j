@@ -3,6 +3,7 @@ package org.pac4j.core.matching.matcher;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.WebContextHelper;
@@ -16,6 +17,7 @@ import org.pac4j.core.context.WebContextHelper;
 @Getter
 @Setter
 @ToString
+@Accessors(chain = true)
 public class StrictTransportSecurityMatcher implements Matcher {
 
     /**

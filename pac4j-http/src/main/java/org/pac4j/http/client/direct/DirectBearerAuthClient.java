@@ -4,6 +4,7 @@ import com.nimbusds.jwt.JWTParser;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.client.DirectClient;
@@ -33,6 +34,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 @Setter
 @ToString(callSuper = true)
 @Slf4j
+@Accessors(chain = true)
 public class DirectBearerAuthClient extends DirectClient {
 
     private static final Announcement ANNOUNCE_TOKEN_VALIDATION = new Announcement(

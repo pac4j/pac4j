@@ -5,6 +5,7 @@ import com.nimbusds.jwt.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
@@ -46,6 +47,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
 @Getter
 @Setter
 @Slf4j
+@Accessors(chain = true)
 public class JwtAuthenticator extends ProfileDefinitionAware implements Authenticator {
 
     private static final Announcement ANNOUNCE_NOSIGNCONF =

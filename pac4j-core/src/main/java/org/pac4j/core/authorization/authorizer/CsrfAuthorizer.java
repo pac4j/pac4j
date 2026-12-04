@@ -3,6 +3,7 @@ package org.pac4j.core.authorization.authorizer;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.context.WebContext;
@@ -27,6 +28,7 @@ import static org.pac4j.core.context.WebContextHelper.*;
 @Setter
 @ToString
 @Slf4j
+@Accessors(chain = true)
 public class CsrfAuthorizer implements Authorizer {
 
     private String parameterName = Pac4jConstants.CSRF_TOKEN;

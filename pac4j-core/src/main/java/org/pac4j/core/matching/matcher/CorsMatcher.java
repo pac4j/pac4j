@@ -3,6 +3,7 @@ package org.pac4j.core.matching.matcher;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.CallContext;
@@ -22,6 +23,7 @@ import java.util.stream.Collectors;
 @Getter
 @Setter
 @ToString
+@Accessors(chain = true)
 public class CorsMatcher implements Matcher {
 
     private String allowOrigin;

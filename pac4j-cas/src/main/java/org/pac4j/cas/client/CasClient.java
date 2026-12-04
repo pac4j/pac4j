@@ -3,6 +3,7 @@ package org.pac4j.cas.client;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.cas.authorization.DefaultCasAuthorizationGenerator;
 import org.pac4j.cas.config.CasConfiguration;
@@ -37,6 +38,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
  * @since 1.4.0
  */
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class CasClient extends IndirectClient {
 
     @Getter

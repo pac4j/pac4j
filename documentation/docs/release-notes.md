@@ -9,6 +9,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 
 **v7.0.0**:
 - Updated to JDK21
+- Lombok-generated setters now support chaining across pac4j. Update custom implementations of `UserProfile.setRemembered`, `UserProfile.setClientName`, `UserProfile.setLinkedId` and `Pac4jSAMLResponse.setRedirectUrl` to return `this`.
 - Added `UserProfile.getFullId()` to distinguish users across named clients. Profile type restoration accepts both full IDs and existing typed IDs.
 - Added `ProfileManagerFactory.build(Config, FrameworkParameters)` to create a profile manager using the configured web context and session store factories.
 - Upgraded the Apereo CAS client from 4.0.4 (JDK 17) to 4.1.0 (JDK 21) in `pac4j-cas`.

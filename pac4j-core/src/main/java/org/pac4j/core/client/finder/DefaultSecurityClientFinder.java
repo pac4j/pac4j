@@ -2,6 +2,7 @@ package org.pac4j.core.client.finder;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 @Getter
 @Setter
 @Slf4j
+@Accessors(chain = true)
 public class DefaultSecurityClientFinder implements ClientFinder {
 
     private String clientNameParameter = Pac4jConstants.DEFAULT_FORCE_CLIENT_PARAMETER;

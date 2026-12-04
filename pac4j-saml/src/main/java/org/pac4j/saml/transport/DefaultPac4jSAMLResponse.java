@@ -2,6 +2,7 @@ package org.pac4j.saml.transport;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.context.WebContext;
 
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
  * @author Misagh Moayyed
  * @since 1.8
  */
+@Accessors(chain = true)
 public class DefaultPac4jSAMLResponse implements Pac4jSAMLResponse {
     private final ByteArrayOutputStream outputStream;
     @Getter

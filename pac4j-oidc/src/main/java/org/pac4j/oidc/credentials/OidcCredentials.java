@@ -11,6 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import net.minidev.json.JSONObject;
 import org.pac4j.core.credentials.Credentials;
 
@@ -29,6 +30,7 @@ import java.util.Map;
 @ToString
 @EqualsAndHashCode(callSuper = true, onlyExplicitlyIncluded = true)
 @NoArgsConstructor
+@Accessors(chain = true)
 public class OidcCredentials extends Credentials {
 
     @Serial

@@ -3,6 +3,7 @@ package org.pac4j.http.client.direct;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.client.DirectClient;
 import org.pac4j.core.context.CallContext;
@@ -28,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 @Getter
 @Setter
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class DirectDigestAuthClient extends DirectClient {
 
     private String realm = "pac4jRealm";

@@ -5,6 +5,7 @@ import com.mongodb.client.MongoCollection;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.bson.Document;
@@ -33,6 +34,7 @@ import static com.mongodb.client.model.Filters.eq;
 @RequiredArgsConstructor
 @Getter
 @Setter
+@Accessors(chain = true)
 public class SAML2MongoMetadataGenerator extends BaseSAML2MetadataGenerator {
     private final MongoClient mongoClient;
     private final String entityId;

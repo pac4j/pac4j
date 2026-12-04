@@ -2,6 +2,7 @@ package org.pac4j.core.authorization.generator;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.profile.UserProfile;
@@ -17,6 +18,7 @@ import java.util.*;
  */
 @Getter
 @Setter
+@Accessors(chain = true)
 public class FromAttributesAuthorizationGenerator implements AuthorizationGenerator {
 
     private Collection<String> roleAttributes;

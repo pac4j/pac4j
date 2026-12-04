@@ -3,6 +3,7 @@ package org.pac4j.core.matching.matcher.csrf;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.CallContext;
@@ -20,6 +21,7 @@ import org.pac4j.core.util.Pac4jConstants;
 @Getter
 @Setter
 @ToString
+@Accessors(chain = true)
 public class CsrfTokenGeneratorMatcher implements Matcher {
 
     private CsrfTokenGenerator csrfTokenGenerator;

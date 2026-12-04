@@ -1,6 +1,7 @@
 package org.pac4j.saml.metadata;
 
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import net.shibboleth.shared.component.ComponentInitializationException;
@@ -52,6 +53,7 @@ import java.util.concurrent.Future;
  * @since 1.7
  */
 @Slf4j
+@Accessors(chain = true)
 public class SAML2IdentityProviderMetadataResolver extends SpringResourceLoader<MetadataResolver> implements SAML2MetadataResolver {
 
     @Setter

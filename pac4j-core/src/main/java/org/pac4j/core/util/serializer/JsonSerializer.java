@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
@@ -18,6 +19,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
  * @since 3.9.0
  */
 @Slf4j
+@Accessors(chain = true)
 public class JsonSerializer extends AbstractSerializer {
 
     @Setter

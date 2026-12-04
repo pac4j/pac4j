@@ -2,6 +2,7 @@ package org.pac4j.saml.logout.impl;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import net.shibboleth.shared.net.URIComparator;
 import org.apache.commons.lang3.StringUtils;
@@ -35,6 +36,7 @@ import java.util.Objects;
  */
 @Getter
 @Setter
+@Accessors(chain = true)
 public class SAML2LogoutValidator extends AbstractSAML2ResponseValidator {
 
     private static final Announcement ANNOUNCE_UNSIGNED_LOGOUT_REQUEST = new Announcement(null,

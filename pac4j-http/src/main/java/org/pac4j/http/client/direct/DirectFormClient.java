@@ -3,6 +3,7 @@ package org.pac4j.http.client.direct;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.core.client.DirectClient;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.credentials.extractor.FormExtractor;
@@ -20,6 +21,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 @Getter
 @Setter
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class DirectFormClient extends DirectClient {
 
     private String usernameParameter = Pac4jConstants.USERNAME;

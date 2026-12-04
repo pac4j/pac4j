@@ -3,6 +3,7 @@ package org.pac4j.oauth.client;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.oauth.config.OAuth10Configuration;
@@ -18,6 +19,7 @@ import org.pac4j.oauth.redirect.OAuth10RedirectionActionBuilder;
  * @since 2.0.0
  */
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class OAuth10Client extends IndirectClient {
 
     @Getter

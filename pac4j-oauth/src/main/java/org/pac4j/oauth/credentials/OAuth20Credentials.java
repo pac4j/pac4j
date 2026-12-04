@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.With;
+import lombok.experimental.Accessors;
 import org.pac4j.core.credentials.Credentials;
 
 import java.io.Serial;
@@ -23,6 +24,7 @@ import java.io.Serializable;
 @EqualsAndHashCode(callSuper = true)
 @ToString
 @NoArgsConstructor
+@Accessors(chain = true)
 public class OAuth20Credentials extends Credentials {
 
     @Serial
@@ -58,6 +60,7 @@ public class OAuth20Credentials extends Credentials {
     @NoArgsConstructor
     @With
     @EqualsAndHashCode
+    @Accessors(chain = true)
     public static class OAuth20AccessToken implements Serializable {
         @Serial
         private static final long serialVersionUID = -1370874913317625788L;

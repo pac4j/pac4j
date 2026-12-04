@@ -43,8 +43,9 @@ public interface Pac4jSAMLResponse {
      * Sets redirect url.
      *
      * @param url the url
+     * @return this response
      */
-    void setRedirectUrl(String url);
+    Pac4jSAMLResponse setRedirectUrl(String url);
 
     /**
      * Gets redirect url.

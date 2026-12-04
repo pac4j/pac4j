@@ -4,6 +4,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.credentials.password.PasswordEncoder;
 import org.pac4j.core.exception.TechnicalException;
@@ -33,6 +34,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
  */
 @Getter
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class DbProfileService extends AbstractProfileService<DbProfile> {
 
     private String usersTable = "users";

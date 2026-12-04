@@ -3,6 +3,7 @@ package org.pac4j.http.client.direct;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.core.client.DirectClient;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.credentials.extractor.ParameterExtractor;
@@ -20,6 +21,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 @Getter
 @Setter
 @ToString
+@Accessors(chain = true)
 public class ParameterClient extends DirectClient {
 
     private String parameterName = Pac4jConstants.EMPTY_STRING;

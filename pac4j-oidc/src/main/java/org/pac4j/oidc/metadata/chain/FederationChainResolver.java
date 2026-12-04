@@ -8,6 +8,7 @@ import com.nimbusds.openid.connect.sdk.federation.trust.*;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import net.minidev.json.JSONArray;
@@ -35,6 +36,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
 @Slf4j
 @Setter
 @Getter
+@Accessors(chain = true)
 public class FederationChainResolver {
 
     private long expiryMargin = 2 * 60 * 1000L;

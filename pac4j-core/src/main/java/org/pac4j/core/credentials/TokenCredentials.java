@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 
 import java.io.Serial;
 import java.util.Map;
@@ -21,6 +22,7 @@ import java.util.Objects;
 @NoArgsConstructor
 @Getter
 @Setter
+@Accessors(chain = true)
 public class TokenCredentials extends Credentials {
 
     @Serial

@@ -2,6 +2,7 @@ package org.pac4j.core.http.url;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.context.WebContext;
@@ -15,6 +16,7 @@ import org.pac4j.core.context.WebContextHelper;
  */
 @Getter
 @Setter
+@Accessors(chain = true)
 public class DefaultUrlResolver implements UrlResolver {
 
     private boolean completeRelativeUrl;

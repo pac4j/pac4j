@@ -5,6 +5,7 @@ import com.mongodb.client.MongoCollection;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.bson.Document;
 import org.pac4j.core.credentials.password.PasswordEncoder;
@@ -30,6 +31,7 @@ import static com.mongodb.client.model.Filters.eq;
 @Getter
 @Setter
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class MongoProfileService extends AbstractProfileService<MongoProfile> {
 
     private MongoClient mongoClient;

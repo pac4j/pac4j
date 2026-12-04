@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.messaging.context.MessageContext;
@@ -38,6 +39,7 @@ import java.util.List;
 @Setter
 @ToString
 @RequiredArgsConstructor
+@Accessors(chain = true)
 public class SAML2MessageContext {
 
     /**

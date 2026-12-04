@@ -2,6 +2,7 @@ package org.pac4j.core.http.ajax;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
@@ -22,6 +23,7 @@ import org.pac4j.core.util.Pac4jConstants;
 @Slf4j
 @Getter
 @Setter
+@Accessors(chain = true)
 public class DefaultAjaxRequestResolver implements AjaxRequestResolver, HttpConstants, Pac4jConstants {
 
     private boolean addRedirectionUrlAsHeader = false;

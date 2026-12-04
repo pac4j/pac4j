@@ -2,6 +2,7 @@ package org.pac4j.oidc.config.method;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import lombok.*;
+import lombok.experimental.Accessors;
 
 import java.net.URI;
 
@@ -16,6 +17,7 @@ import java.net.URI;
 @NoArgsConstructor
 @AllArgsConstructor
 @ToString
+@Accessors(chain = true)
 public class ClientSecretJwtClientAuthnMethodConfig {
 
     private URI audience;

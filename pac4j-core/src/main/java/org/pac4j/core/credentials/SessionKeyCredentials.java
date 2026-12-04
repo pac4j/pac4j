@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.core.logout.LogoutType;
 
 /**
@@ -18,6 +19,7 @@ import org.pac4j.core.logout.LogoutType;
 @NoArgsConstructor
 @Getter
 @Setter
+@Accessors(chain = true)
 public class SessionKeyCredentials extends Credentials {
 
     private String sessionKey;

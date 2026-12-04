@@ -7,6 +7,7 @@ import com.nimbusds.jose.jwk.JWK;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.InitializableObject;
@@ -22,6 +23,7 @@ import java.security.PrivateKey;
  * @since 6.4.0
  */
 @RequiredArgsConstructor
+@Accessors(chain = true)
 public class PrivateKeyJwtClientAuthnMethodConfig extends InitializableObject {
 
     @Getter

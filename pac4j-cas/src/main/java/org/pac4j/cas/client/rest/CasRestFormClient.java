@@ -3,6 +3,7 @@ package org.pac4j.cas.client.rest;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.cas.config.CasConfiguration;
 import org.pac4j.cas.credentials.authenticator.CasRestAuthenticator;
 import org.pac4j.core.credentials.extractor.FormExtractor;
@@ -20,6 +21,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
 @Getter
 @Setter
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class CasRestFormClient extends AbstractCasRestClient {
 
     private String usernameParameter = Pac4jConstants.USERNAME;

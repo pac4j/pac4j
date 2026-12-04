@@ -6,6 +6,7 @@ import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.util.InitializableObject;
@@ -29,6 +30,7 @@ import java.util.concurrent.Executors;
  * @since 6.4.0
  */
 @Slf4j
+@Accessors(chain = true)
 public class OidcFederationOpMetadataResolver extends InitializableObject implements IOidcOpMetadataResolver {
 
     private static final Executor FEDERATION_REFRESH_EXECUTOR = Executors.newSingleThreadExecutor(r -> {

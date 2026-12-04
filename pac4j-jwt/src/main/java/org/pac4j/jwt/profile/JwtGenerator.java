@@ -6,6 +6,7 @@ import com.nimbusds.jwt.PlainJWT;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.util.CommonHelper;
@@ -24,6 +25,7 @@ import java.util.Map;
 @Getter
 @Setter
 @ToString
+@Accessors(chain = true)
 public class JwtGenerator {
 
     /** Constant <code>INTERNAL_ROLES="$int_roles"</code> */

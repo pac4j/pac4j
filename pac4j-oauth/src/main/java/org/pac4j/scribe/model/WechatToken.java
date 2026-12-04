@@ -5,6 +5,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 
 import java.io.Serial;
 
@@ -18,6 +19,7 @@ import java.io.Serial;
 @Setter
 @EqualsAndHashCode(callSuper = false)
 @ToString
+@Accessors(chain = true)
 public class WechatToken extends OAuth2AccessToken {
 
     @Serial

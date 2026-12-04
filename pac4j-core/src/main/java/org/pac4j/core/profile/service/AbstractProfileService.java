@@ -2,6 +2,7 @@ package org.pac4j.core.profile.service;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.CallContext;
@@ -35,6 +36,7 @@ import static org.pac4j.core.util.Pac4jConstants.USERNAME;
  * @since 2.0.0
  */
 @SuppressWarnings("PMD.TooManyStaticImports")
+@Accessors(chain = true)
 public abstract class AbstractProfileService<U extends CommonProfile> extends ProfileDefinitionAware
         implements ProfileService<U>, Authenticator {
 

@@ -3,6 +3,7 @@ package org.pac4j.core.store;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.core.util.CommonHelper;
 
 import java.time.Instant;
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit;
  * @since 6.6.0
  */
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class ConcurrentMapStore<K, O> extends AbstractConcurrentMapStore<K, O> {
 
     @Getter

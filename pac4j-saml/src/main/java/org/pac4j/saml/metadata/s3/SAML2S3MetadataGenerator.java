@@ -4,6 +4,7 @@ import com.google.common.net.MediaType;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
@@ -35,6 +36,7 @@ import java.util.Objects;
 @Getter
 @Setter
 @Slf4j
+@Accessors(chain = true)
 public class SAML2S3MetadataGenerator extends BaseSAML2MetadataGenerator {
     /**
      * Bucket name prefix.

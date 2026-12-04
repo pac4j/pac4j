@@ -5,6 +5,7 @@ import com.google.common.cache.CacheBuilder;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.core.util.CommonHelper;
 
 import java.util.Optional;
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeUnit;
  * @since 2.0.0
  */
 @ToString
+@Accessors(chain = true)
 public class GuavaStore<K, O> extends AbstractStore<K, O> {
 
     @Getter

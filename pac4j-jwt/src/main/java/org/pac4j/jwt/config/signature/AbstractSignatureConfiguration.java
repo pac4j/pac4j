@@ -3,6 +3,7 @@ package org.pac4j.jwt.config.signature;
 import com.nimbusds.jose.*;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import org.pac4j.core.util.InitializableObject;
 
 /**
@@ -13,6 +14,7 @@ import org.pac4j.core.util.InitializableObject;
  */
 @Getter
 @Setter
+@Accessors(chain = true)
 public abstract class AbstractSignatureConfiguration extends InitializableObject implements SignatureConfiguration {
 
     protected JWSAlgorithm algorithm = JWSAlgorithm.HS256;

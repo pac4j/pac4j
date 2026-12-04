@@ -3,6 +3,7 @@ package org.pac4j.saml.client;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.opensaml.saml.saml2.encryption.Decrypter;
 import org.pac4j.core.client.IndirectClient;
@@ -48,6 +49,7 @@ import static org.pac4j.core.util.CommonHelper.assertTrue;
 @NoArgsConstructor
 @Getter
 @Setter
+@Accessors(chain = true)
 public class SAML2Client extends IndirectClient {
     private static final Announcement ANNOUNCE_ALL_SIGNATURE_VALIDATION_DISABLED = new Announcement(
         "Be careful when enabling 'allSignatureValidationDisabled': SAML signature validation errors are ignored. "

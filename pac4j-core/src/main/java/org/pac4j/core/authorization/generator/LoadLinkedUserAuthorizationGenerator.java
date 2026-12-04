@@ -3,6 +3,7 @@ package org.pac4j.core.authorization.generator;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.TechnicalException;
@@ -22,6 +23,7 @@ import java.util.Optional;
 @Setter
 @Getter
 @ToString
+@Accessors(chain = true)
 public class LoadLinkedUserAuthorizationGenerator implements AuthorizationGenerator {
 
     private static final Announcement ANNOUNCEMENT = new Announcement(

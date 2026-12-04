@@ -3,6 +3,7 @@ package org.pac4j.ldap.profile.service;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.ldaptive.*;
 import org.ldaptive.auth.AuthenticationRequest;
@@ -39,6 +40,7 @@ import static org.pac4j.core.util.CommonHelper.*;
 @Getter
 @Setter
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class LdapProfileService extends AbstractProfileService<LdapProfile> {
 
     private Authenticator ldapAuthenticator;

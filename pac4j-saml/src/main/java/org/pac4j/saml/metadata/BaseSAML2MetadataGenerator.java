@@ -2,6 +2,7 @@ package org.pac4j.saml.metadata;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import net.shibboleth.shared.component.DestructableComponent;
 import net.shibboleth.shared.resolver.CriteriaSet;
@@ -77,6 +78,7 @@ import java.util.stream.Collectors;
 @SuppressWarnings("unchecked")
 @Getter
 @Setter
+@Accessors(chain = true)
 public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerator {
 
     protected final Logger logger = LoggerFactory.getLogger(getClass());

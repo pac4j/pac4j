@@ -3,6 +3,7 @@ package org.pac4j.core.authorization.authorizer;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.session.SessionStore;
 import org.pac4j.core.util.HttpActionHelper;
@@ -16,6 +17,7 @@ import org.pac4j.core.util.HttpActionHelper;
 @ToString
 @Getter
 @Setter
+@Accessors(chain = true)
 public abstract class AbstractCheckAuthenticationAuthorizer extends ProfileAuthorizer {
 
     private String redirectionUrl;

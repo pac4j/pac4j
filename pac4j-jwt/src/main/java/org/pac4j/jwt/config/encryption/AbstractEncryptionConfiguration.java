@@ -7,6 +7,7 @@ import com.nimbusds.jwt.SignedJWT;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.InitializableObject;
@@ -22,6 +23,7 @@ import java.text.ParseException;
 @ToString
 @Getter
 @Setter
+@Accessors(chain = true)
 public abstract class AbstractEncryptionConfiguration extends InitializableObject implements EncryptionConfiguration {
 
     protected JWEAlgorithm algorithm;

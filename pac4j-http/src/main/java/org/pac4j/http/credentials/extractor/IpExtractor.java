@@ -3,6 +3,7 @@ package org.pac4j.http.credentials.extractor;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.WebContext;
@@ -32,6 +33,7 @@ import java.util.Optional;
 @Getter
 @Setter
 @ToString
+@Accessors(chain = true)
 public class IpExtractor implements CredentialsExtractor {
 
     private static final Announcement ANNOUNCE_MULTIPLE_IPS = new Announcement(

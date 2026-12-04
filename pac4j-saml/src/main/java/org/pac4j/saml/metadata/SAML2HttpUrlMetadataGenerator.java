@@ -3,6 +3,7 @@ package org.pac4j.saml.metadata;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -24,6 +25,7 @@ import java.time.Duration;
  * @since 4.0.1
  */
 @RequiredArgsConstructor
+@Accessors(chain = true)
 public class SAML2HttpUrlMetadataGenerator extends BaseSAML2MetadataGenerator {
     @Getter
     private final URL metadataUrl;

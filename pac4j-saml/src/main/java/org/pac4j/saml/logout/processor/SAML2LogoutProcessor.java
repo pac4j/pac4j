@@ -2,6 +2,7 @@ package org.pac4j.saml.logout.processor;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.saml.common.SAMLObject;
@@ -32,6 +33,7 @@ import org.pac4j.saml.logout.impl.SAML2LogoutResponseMessageSender;
  * @author Jerome LELEU
  * @since 6.0.0
  */
+@Accessors(chain = true)
 public class SAML2LogoutProcessor implements LogoutProcessor {
 
     private final SAMLContextProvider contextProvider;

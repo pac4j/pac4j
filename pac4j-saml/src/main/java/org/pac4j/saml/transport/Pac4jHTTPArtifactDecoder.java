@@ -3,6 +3,7 @@ package org.pac4j.saml.transport;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import net.shibboleth.shared.annotation.constraint.NonnullAfterInit;
@@ -62,6 +63,7 @@ import java.time.Instant;
  * @since 3.8.0
  */
 @Slf4j
+@Accessors(chain = true)
 public class Pac4jHTTPArtifactDecoder extends AbstractMessageDecoder implements SAMLMessageDecoder {
 
     /**

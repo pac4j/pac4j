@@ -2,6 +2,7 @@ package org.pac4j.jee.saml.metadata;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
@@ -36,6 +37,7 @@ import java.io.IOException;
 @Getter
 @Setter
 @Deprecated
+@Accessors(chain = true)
 public class Saml2MetadataFilter extends AbstractConfigFilter {
 
     private String clientName;

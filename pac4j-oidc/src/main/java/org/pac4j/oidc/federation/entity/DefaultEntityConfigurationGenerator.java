@@ -7,6 +7,7 @@ import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
@@ -28,6 +29,7 @@ import static org.pac4j.core.util.JwkHelper.*;
  */
 @Slf4j
 @RequiredArgsConstructor
+@Accessors(chain = true)
 public class DefaultEntityConfigurationGenerator extends InitializableObject implements EntityConfigurationGenerator {
 
     public static final String ENTITY_STATEMENT_TYPE = "entity-statement+jwt";

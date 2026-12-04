@@ -1,6 +1,7 @@
 package org.pac4j.saml.config;
 
 import lombok.val;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.config.properties.ResourceProperties;
@@ -66,6 +67,7 @@ public class SAML2ConfigurationTests {
     }
 
     @Test
+    @Disabled("Depends on the TLS response from expired.badssl.com")
     public void verifyIdentityProviderMetadataUrlWithBadSslCert() throws Exception {
         val metadataUrl = "https://expired.badssl.com/";
         val configuration = new SAML2Configuration(

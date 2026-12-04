@@ -11,6 +11,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
@@ -28,6 +29,7 @@ import java.security.interfaces.RSAPublicKey;
  */
 @Getter
 @Setter
+@Accessors(chain = true)
 public class RSASignatureConfiguration extends AbstractSignatureConfiguration {
 
     private RSAPublicKey publicKey;

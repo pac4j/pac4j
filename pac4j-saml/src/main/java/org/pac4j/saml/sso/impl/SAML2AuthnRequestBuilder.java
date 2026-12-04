@@ -1,6 +1,7 @@
 package org.pac4j.saml.sso.impl;
 
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
@@ -32,6 +33,7 @@ import java.util.Objects;
  */
 @SuppressWarnings("unchecked")
 @Slf4j
+@Accessors(chain = true)
 public class SAML2AuthnRequestBuilder implements SAML2ObjectBuilder<AuthnRequest> {
     protected final Logger logger = LoggerFactory.getLogger(getClass());
 

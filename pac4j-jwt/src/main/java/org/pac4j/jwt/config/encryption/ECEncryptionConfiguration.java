@@ -5,6 +5,7 @@ import com.nimbusds.jose.crypto.ECDHDecrypter;
 import com.nimbusds.jose.crypto.ECDHEncrypter;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
@@ -22,6 +23,7 @@ import java.security.interfaces.ECPublicKey;
  */
 @Getter
 @Setter
+@Accessors(chain = true)
 public class ECEncryptionConfiguration extends AbstractEncryptionConfiguration {
 
     @Getter @Setter

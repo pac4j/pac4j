@@ -3,6 +3,7 @@ package org.pac4j.core.exception.http;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.util.Pac4jConstants;
 
@@ -17,6 +18,7 @@ import java.io.Serial;
 @Getter
 @Setter
 @ToString(callSuper = true)
+@Accessors(chain = true)
 public class BadRequestAction extends HttpAction implements WithContentAction {
 
     @Serial

@@ -2,6 +2,7 @@ package org.pac4j.cas.client.rest;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.apereo.cas.client.validation.TicketValidationException;
 import org.pac4j.cas.config.CasConfiguration;
@@ -29,6 +30,7 @@ import java.nio.charset.StandardCharsets;
  * @author Misagh Moayyed
  * @since 1.8.0
  */
+@Accessors(chain = true)
 public abstract class AbstractCasRestClient extends DirectClient {
 
     @Getter

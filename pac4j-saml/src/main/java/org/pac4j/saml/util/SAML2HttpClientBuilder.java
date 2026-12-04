@@ -3,6 +3,7 @@ package org.pac4j.saml.util;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import net.shibboleth.shared.httpclient.HttpClientBuilder;
 import org.apache.hc.client5.http.auth.CredentialsProvider;
@@ -18,6 +19,7 @@ import java.time.Duration;
  */
 @Getter
 @Setter
+@Accessors(chain = true)
 public class SAML2HttpClientBuilder {
 
     private Duration connectionTimeout;

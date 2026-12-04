@@ -5,6 +5,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import org.pac4j.core.logout.LogoutType;
 import org.pac4j.core.profile.UserProfile;
 
@@ -19,6 +20,7 @@ import java.io.Serializable;
  */
 @EqualsAndHashCode
 @ToString
+@Accessors(chain = true)
 public abstract class Credentials implements Serializable {
 
     @Serial
