@@ -7,7 +7,12 @@ description: "Use pac4j ProfileManager to retrieve and manage authenticated user
 
 The profile manager is meant to deal with the user profile: it can be used to save or restore it.
 
-The profile manager is instantiated from the `WebContext` and the `SessionStore`.
+Since pac4j 7.0, you can obtain the profile manager directly from the current request's `FrameworkParameters`.
+The configured factories build the `WebContext` and the `SessionStore` for that request.
+
+```java
+var manager = config.getProfileManagerFactory().build(config, parameters);
+```
 
 ## 1) Retrieval
 

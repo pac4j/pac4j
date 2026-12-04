@@ -7,6 +7,7 @@ import org.mockito.Mockito;
 import org.pac4j.core.client.BaseClient;
 import org.pac4j.core.config.Config;
 import org.pac4j.core.context.CallContext;
+import org.pac4j.core.context.FrameworkParameters;
 import org.pac4j.core.context.session.SessionStore;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.context.MockWebContext;
@@ -58,6 +59,27 @@ public final class ProfileManagerTests {
         sessionStore = new MockSessionStore();
         profileManager = new ProfileManager(context, sessionStore);
         profiles = new TreeMap<>();
+    }
+
+    @Test
+    public void testBuildFromFrameworkParameters() {
+        val parameters = Mockito.mock(FrameworkParameters.class);
+        val config = new Config()
+            .setWebContextFactory(p -> {
+                assertSame(parameters, p);
+                return context;
+            })
+            .setSessionStoreFactory(p -> {
+                assertSame(parameters, p);
+                return sessionStore;
+            })
+            .setProfileManagerFactory((ctx, store) -> {
+                assertSame(context, ctx);
+                assertSame(sessionStore, store);
+                return profileManager;
+            });
+
+        assertSame(profileManager, config.getProfileManagerFactory().build(config, parameters));
     }
 
     @Test
