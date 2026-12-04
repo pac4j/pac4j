@@ -8,6 +8,7 @@ import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.util.TestsConstants;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -75,6 +76,18 @@ public class SpringResourceLoaderTests implements TestsConstants {
     }
 
     @Test
+    public void testFirstLoadWhenLastModifiedIsUnavailable() {
+        val loader = new MockSpringResourceLoader(new ClassPathResource("missing-resource.txt"));
+        loader.setFailInternalLoad(true);
+        assertThrows(TechnicalException.class, loader::load);
+
+        loader.setForceShouldCheckForChanges(true);
+        loader.setFailInternalLoad(false);
+        assertEquals("0", loader.load());
+        assertFalse(loader.hasChanged());
+    }
+
+    @Test
     public void testFailureAfterSuccessfulLoadKeepsLastKnownValue() {
         val loader = new MockSpringResourceLoader();
         loader.setForceShouldCheckForChanges(true);
@@ -110,7 +123,11 @@ public class SpringResourceLoaderTests implements TestsConstants {
         private boolean forceShouldCheckForChanges;
 
         public MockSpringResourceLoader() {
-            super(new ClassPathResource("testFile.txt"));
+            this(new ClassPathResource("testFile.txt"));
+        }
+
+        public MockSpringResourceLoader(final Resource resource) {
+            super(resource);
         }
 
         @Override

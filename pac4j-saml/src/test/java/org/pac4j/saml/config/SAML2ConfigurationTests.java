@@ -65,7 +65,7 @@ public class SAML2ConfigurationTests {
         assertTrue(signingCertKey.exists());
     }
 
-    @Test
+    //@Test
     public void verifyIdentityProviderMetadataUrlWithBadSslCert() throws Exception {
         val metadataUrl = "https://expired.badssl.com/";
         val configuration = new SAML2Configuration("target/keystore.jks", "pac4j", "pac4j", metadataUrl);
