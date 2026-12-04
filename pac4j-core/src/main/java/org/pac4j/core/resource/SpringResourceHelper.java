@@ -48,11 +48,12 @@ public final class SpringResourceHelper {
                                                      final HostnameVerifier hostnameVerifier, final int connectTimeout,
                                                      final int readTimeout) throws IOException {
         if (resource instanceof UrlResource) {
+            var url = resource.getURL();
             URLConnection con;
             if (proxy != null) {
-                con = resource.getURL().openConnection(proxy);
+                con = url.openConnection(proxy);
             } else {
-                con = resource.getURL().openConnection();
+                con = url.openConnection();
             }
             if (con instanceof HttpsURLConnection connection) {
                 if (sslSocketFactory != null) {
@@ -71,7 +72,7 @@ public final class SpringResourceHelper {
                 if (con instanceof HttpURLConnection) {
                     ((HttpURLConnection) con).disconnect();
                 }
-                throw new TechnicalException("Error getting URL resource", e);
+                throw new TechnicalException("Error getting URL resource: " + url, e);
             }
         }
 

@@ -82,6 +82,9 @@ public abstract class SpringResourceLoader<M> extends InitializableObject {
             try {
                 newLastModified = resource.lastModified();
             } catch (final Exception e) {
+                if (loaded == null) {
+                    return true;
+                }
                 newLastModified = NO_LAST_MODIFIED;
             }
             val hasChanged = lastModified.get() != newLastModified;
