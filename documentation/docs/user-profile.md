@@ -25,19 +25,19 @@ User profiles are managed via the [profile manager](profile-manager.html).
 
 ## 1) Identifier
 
-Each user profile must have a unique identifier. Thus, when building the user profile, the *pac4j* clients use for the profile identifier a value enforcing uniqueness from the identity provider.
+`getId()` returns the user ID supplied by the identity provider. `getTypedId()` includes the profile class, so pac4j can recreate the original profile type. Two OIDC clients can produce the same typed ID if both use `OidcProfile` and their providers assign the same user ID.
 
-This works well across the profiles provided from the same identity provider, though this can become a problem when using multiple identity providers.
-We could have a collision between the identifiers chosen from the identity provider. To avoid that issue, there is a "typed identifier" adding the profile class name before the profile identifier.
-
-**Example:**
+Use `getFullId()` when you need an identifier unique across those clients. It includes the client name as well as the profile class and user ID. For example, a user authenticated by an OIDC client named `Staff` has the following identifiers.
 
 ```java
-profile.getId() // 00001
-profile.getTypedId() // org.pac4j.oauth.profile.facebook.FacebookProfile#00001
+profile.getId()      // 00001
+profile.getTypedId() // org.pac4j.oidc.profile.OidcProfile#00001
+profile.getFullId()  // org.pac4j.oidc.profile.OidcProfile|Staff#00001
 ```
 
-As the identifier must be a `String`, you may use the `ProfileHelper.sanitizeIdentifier` method to convert other Java types and remove the "typed" part of the identifier.
+Keep client names stable when storing full IDs. Renaming a client changes its full IDs. If the profile has no client name, `getFullId()` returns its typed ID. Within a client name, `%` and `#` are encoded as `%25` and `%23`. The user ID is preserved verbatim, including any `#` or `|`.
+
+`ProfileHelper.sanitizeIdentifier` extracts the user ID from either format for recognized profile class prefixes. Applications can adopt full IDs at their own pace. `JwtGenerator.generate(profile)` continues to use the typed ID as the JWT subject.
 
 
 ## 2) Attributes
@@ -101,7 +101,7 @@ Many attribute converters already exist: [`BooleanConverter`](https://github.com
 
 As a result, the `newProfile` method returns a new class instance while the `convertAndAdd` methods convert the attributes if there is an associated converter and add them to the profile.
 
-The `newProfile` method may also return the related profile of a `typedId` if this one is specified as the first parameter and if the `setRestoreProfileFromTypedId(true)` method has been called.
+With `setRestoreProfileFromTypedId(true)`, pass either a typed ID or a full ID as the first argument to `newProfile` to recreate the original profile type. The JWT profile definition enables this option by default.
 
 ## 9) Profile hierarchy
 

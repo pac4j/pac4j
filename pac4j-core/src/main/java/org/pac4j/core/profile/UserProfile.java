@@ -1,6 +1,9 @@
 package org.pac4j.core.profile;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import lombok.val;
+import org.pac4j.core.util.Pac4jConstants;
 
 import java.io.Serializable;
 import java.security.Principal;
@@ -32,11 +35,35 @@ public interface UserProfile extends Serializable {
     void setId(String id);
 
     /**
-     * <p>getTypedId.</p>
+     * Returns a typed identifier in the form {@code class#id}. The class name allows pac4j to
+     * recreate the original profile type when profile restoration is enabled. Clients that use
+     * the same profile class and user ID produce the same typed identifier.
      *
-     * @return a {@link String} object
+     * @return the typed profile identifier
+     * @see #getFullId()
      */
     String getTypedId();
+
+    /**
+     * Returns a typed identifier in the form {@code class|clientName#id}, unique across
+     * distinctly named clients when user IDs are unique within each client. The class name
+     * allows pac4j to recreate the original profile type when profile restoration is enabled.
+     * Renaming the client changes this identifier. Within the client name, {@code %} and
+     * {@code #} are encoded as {@code %25} and {@code %23}. The user ID is included verbatim.
+     *
+     * @return the full profile identifier, or {@link #getTypedId()} if no client name has been set
+     * @since 7.0.0
+     */
+    @JsonIgnore
+    default String getFullId() {
+        val clientName = getClientName();
+        if (clientName == null) {
+            return getTypedId();
+        }
+        val encodedClientName = clientName.replace("%", "%25").replace("#", "%23");
+        return getClass().getName() + Pac4jConstants.FULL_ID_CLIENT_SEPARATOR + encodedClientName
+            + Pac4jConstants.TYPED_ID_SEPARATOR + getId();
+    }
 
     /**
      * <p>getUsername.</p>

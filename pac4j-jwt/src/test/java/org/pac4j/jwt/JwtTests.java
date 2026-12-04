@@ -8,6 +8,7 @@ import com.nimbusds.jose.EncryptionMethod;
 import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.JWTParser;
 import com.nimbusds.jwt.PlainJWT;
 import lombok.val;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ import org.slf4j.LoggerFactory;
 
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
+import java.text.ParseException;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -101,6 +103,25 @@ public final class JwtTests implements TestsConstants {
         val token = generator.generate(profile);
         profile.removeAttribute("sub");
         assertToken(profile, token, new JwtAuthenticator(new SecretSignatureConfiguration(MAC_SECRET)));
+    }
+
+    @Test
+    public void testTypedAndFullProfileSubjects() throws ParseException {
+        val signature = new SecretSignatureConfiguration(MAC_SECRET);
+        val generator = new JwtGenerator(signature);
+        val authenticator = new JwtAuthenticator(signature);
+        val profile = createProfile();
+        profile.setClientName("Facebook");
+        profile.setId("42|user#1");
+
+        val token = generator.generate(profile);
+        assertEquals(profile.getTypedId(), JWTParser.parse(token).getJWTClaimsSet().getSubject());
+        val fullIdToken = generator.generate(Map.of(JwtClaims.SUBJECT, profile.getFullId()));
+        for (val jwt : List.of(token, fullIdToken)) {
+            val restored = authenticator.validateToken(jwt);
+            assertInstanceOf(FacebookProfile.class, restored);
+            assertEquals(profile.getId(), restored.getId());
+        }
     }
 
     @Test

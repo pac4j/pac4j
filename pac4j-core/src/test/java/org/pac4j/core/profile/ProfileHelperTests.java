@@ -57,6 +57,26 @@ public final class ProfileHelperTests implements TestsConstants {
     }
 
     @Test
+    public void testFullIdDistinguishesClientsAndPreservesRawId() {
+        val profile = new CommonProfile();
+        profile.setId("42#part|two");
+        val className = CommonProfile.class.getName();
+        val typedId = className + "#42#part|two";
+        assertEquals(typedId, profile.getFullId());
+        assertEquals(profile.getId(), ProfileHelper.sanitizeIdentifier(typedId));
+
+        profile.setClientName("Staff#EU|1");
+        val fullId = profile.getFullId();
+        assertEquals(className + "|Staff%23EU|1#42#part|two", fullId);
+        assertTrue(ProfileHelper.isTypedIdOf(fullId, CommonProfile.class));
+        assertEquals(profile.getId(), ProfileHelper.sanitizeIdentifier(fullId));
+
+        profile.setClientName("Staff%23EU|1");
+        assertNotEquals(fullId, profile.getFullId());
+        assertEquals(typedId, profile.getTypedId());
+    }
+
+    @Test
     public void testFlatIntoOneProfileOneAnonymousProfile() {
         final List<CommonProfile> profiles = List.of(AnonymousProfile.INSTANCE);
         assertEquals(AnonymousProfile.INSTANCE, ProfileHelper.flatIntoOneProfile(profiles).get());

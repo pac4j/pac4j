@@ -29,7 +29,21 @@ public final class ProfileHelper {
      * @return if the user identifier matches this kind of profile
      */
     public static boolean isTypedIdOf(final String id, final Class<? extends UserProfile> clazz) {
-        return id != null && clazz != null && id.startsWith(clazz.getName() + Pac4jConstants.TYPED_ID_SEPARATOR);
+        return clazz != null && clazz.getName().equals(getProfileClassNameFromId(id));
+    }
+
+    /**
+     * Extract the profile class name from a typed or full identifier.
+     *
+     * @param id the identifier
+     * @return the class name, or null if the identifier has no type separator
+     */
+    public static String getProfileClassNameFromId(final String id) {
+        if (id == null || !id.contains(Pac4jConstants.TYPED_ID_SEPARATOR)) {
+            return null;
+        }
+        val prefix = StringUtils.substringBefore(id, Pac4jConstants.TYPED_ID_SEPARATOR);
+        return StringUtils.substringBefore(prefix, Pac4jConstants.FULL_ID_CLIENT_SEPARATOR);
     }
 
     /**
@@ -84,11 +98,11 @@ public final class ProfileHelper {
     public static String sanitizeIdentifier(final Object id) {
         if (id != null) {
             var sId = id.toString();
-            if (sId.contains(Pac4jConstants.TYPED_ID_SEPARATOR)) {
-                val profileClass = StringUtils.substringBefore(sId, Pac4jConstants.TYPED_ID_SEPARATOR);
+            val profileClass = getProfileClassNameFromId(sId);
+            if (profileClass != null) {
                 for (val profileClassPrefix : getProfileClassPrefixes()) {
                     if (profileClass.startsWith(profileClassPrefix)) {
-                        return sId.substring(profileClass.length() + 1);
+                        return StringUtils.substringAfter(sId, Pac4jConstants.TYPED_ID_SEPARATOR);
                     }
                 }
             }

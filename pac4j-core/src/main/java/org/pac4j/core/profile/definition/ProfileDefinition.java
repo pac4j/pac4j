@@ -3,7 +3,6 @@ package org.pac4j.core.profile.definition;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.val;
-import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.AttributeLocation;
 import org.pac4j.core.profile.CommonProfile;
@@ -11,7 +10,6 @@ import org.pac4j.core.profile.ProfileHelper;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.profile.converter.AttributeConverter;
 import org.pac4j.core.profile.factory.ProfileFactory;
-import org.pac4j.core.util.Pac4jConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -52,7 +50,7 @@ public abstract class ProfileDefinition {
     /**
      * Return the new built or restored profile.
      *
-     * @param parameters some input parameters (the first optional one is the typed id)
+     * @param parameters some input parameters (the first optional one is the typed or full id)
      * @return the new built or restored profile
      */
     public UserProfile newProfile(final Object... parameters) {
@@ -60,8 +58,8 @@ public abstract class ProfileDefinition {
             val typedId = getParameter(parameters, 0);
             if (typedId instanceof String sTypedId) {
                 logger.debug("Building user profile based on typedId: {}", typedId);
-                if (sTypedId.contains(Pac4jConstants.TYPED_ID_SEPARATOR)) {
-                    val profileClass = StringUtils.substringBefore(sTypedId, Pac4jConstants.TYPED_ID_SEPARATOR);
+                val profileClass = ProfileHelper.getProfileClassNameFromId(sTypedId);
+                if (profileClass != null) {
                     for (val profileClassPrefix : ProfileHelper.getProfileClassPrefixes()) {
                         if (profileClass.startsWith(profileClassPrefix)) {
                             try {

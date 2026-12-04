@@ -71,6 +71,9 @@ public interface Pac4jConstants {
     /** Constant <code>TYPED_ID_SEPARATOR="#"</code> */
     String TYPED_ID_SEPARATOR = "#";
 
+    /** Separates the profile class from the client name in a full identifier. */
+    String FULL_ID_CLIENT_SEPARATOR = "|";
+
     /* The logout pattern for url */
     /** Constant <code>LOGOUT_URL_PATTERN="logoutUrlPattern"</code> */
     String LOGOUT_URL_PATTERN = "logoutUrlPattern";

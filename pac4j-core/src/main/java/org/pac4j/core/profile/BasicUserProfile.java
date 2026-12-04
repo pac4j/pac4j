@@ -111,12 +111,7 @@ public class BasicUserProfile implements UserProfile, Externalizable {
         this.id = id;
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * Get the user identifier with a prefix which is the profile type (full class name with package).
-     * This identifier is unique through all providers.
-     */
+    /** {@inheritDoc} */
     @Override
     @JsonIgnore
     public String getTypedId() {
