@@ -2,6 +2,8 @@ package org.pac4j.core.http.url;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.util.TestsConstants;
 
@@ -45,6 +47,39 @@ public final class DefaultUrlResolverTests implements TestsConstants {
         val result = resolver.compute("http://cashost.com/cas/login", context);
 
         assertEquals("http://cashost.com/cas/login", result);
+    }
+
+    @Test
+    public void testRelativePathStartingWithHttp() {
+        val context = MockWebContext.create();
+        context.setServerName("pac4j.com");
+        assertEquals("http://pac4j.com/http-status", resolver.compute("http-status", context));
+    }
+
+    @Test
+    public void testAbsoluteUrlWithUppercaseScheme() {
+        val context = MockWebContext.create();
+        context.setServerName("pac4j.com");
+        val url = "HTTPS://example.org/callback?locale=fr";
+        assertEquals(url, resolver.compute(url, context));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0})
+    public void testNoPortReportedByWebContext(final int unspecifiedPort) {
+        val context = MockWebContext.create().setScheme("https");
+        context.setServerPort(unspecifiedPort);
+        assertEquals("https://localhost/callback", resolver.compute("/callback", context));
+    }
+
+    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
+    @ParameterizedTest
+    @ValueSource(strings = {"::1", "[::1]"})
+    public void testRelativeUrlOnIpv6Server(final String serverName) {
+        val context = MockWebContext.create();
+        context.setServerName(serverName);
+        context.setServerPort(8080);
+        assertEquals("http://[::1]:8080/callback", resolver.compute("/callback", context));
     }
 
     @Test

@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.val;
+import org.apache.commons.lang3.Strings;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.WebContextHelper;
@@ -37,31 +38,24 @@ public class DefaultUrlResolver implements UrlResolver {
 
     /** {@inheritDoc} */
     @Override
-    public String compute(final String url, WebContext context) {
-        if (this.completeRelativeUrl) {
-
-            val relativeUrl = url != null
-                && !url.startsWith(HttpConstants.SCHEME_HTTP) && !url.startsWith(HttpConstants.SCHEME_HTTPS);
-
-            if (context != null && relativeUrl) {
-                val sb = new StringBuilder();
-
-                sb.append(context.getScheme()).append("://").append(context.getServerName());
-
-                val notDefaultHttpPort = WebContextHelper.isHttp(context) &&
-                    context.getServerPort() != HttpConstants.DEFAULT_HTTP_PORT;
-                val notDefaultHttpsPort = WebContextHelper.isHttps(context) &&
-                    context.getServerPort() != HttpConstants.DEFAULT_HTTPS_PORT;
-                if (notDefaultHttpPort || notDefaultHttpsPort) {
-                    sb.append(":").append(context.getServerPort());
-                }
-
-                sb.append(url.startsWith("/") ? url : "/" + url);
-
-                return sb.toString();
-            }
-
+    public String compute(final String url, final WebContext context) {
+        if (!completeRelativeUrl || url == null || context == null
+            || Strings.CI.startsWithAny(url, HttpConstants.HTTP_URL_PREFIX, HttpConstants.HTTPS_URL_PREFIX)) {
+            return url;
         }
-        return url;
+        val sb = new StringBuilder().append(context.getScheme()).append("://");
+        val host = context.getServerName();
+        if (host != null && host.indexOf(':') >= 0 && !host.startsWith("[")) {
+            sb.append('[').append(host).append(']');
+        } else {
+            sb.append(host);
+        }
+
+        val port = context.getServerPort();
+        if (port > 0 && ((WebContextHelper.isHttp(context) && port != HttpConstants.DEFAULT_HTTP_PORT)
+            || (WebContextHelper.isHttps(context) && port != HttpConstants.DEFAULT_HTTPS_PORT))) {
+            sb.append(':').append(port);
+        }
+        return sb.append(url.startsWith("/") ? url : "/" + url).toString();
     }
 }
