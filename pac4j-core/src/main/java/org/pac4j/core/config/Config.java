@@ -37,6 +37,7 @@ public class Config {
 
     private static final SessionLogoutHandler DEFAULT_SESSION_LOGOUT_HANDLER = new DefaultSessionLogoutHandler();
 
+    @With(AccessLevel.NONE)
     private Clients clients = new Clients();
 
     private Map<String, Authorizer> authorizers = new HashMap<>();
