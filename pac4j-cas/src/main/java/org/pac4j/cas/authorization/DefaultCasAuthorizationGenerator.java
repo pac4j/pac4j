@@ -42,7 +42,7 @@ public class DefaultCasAuthorizationGenerator implements AuthorizationGenerator 
     @Override
     public Optional<UserProfile> generate(final CallContext ctx, final UserProfile profile) {
         val rememberMeValue = (String) profile.getAttribute(rememberMeAttributeName);
-        val isRemembered = rememberMeValue != null && Boolean.parseBoolean(rememberMeValue);
+        val isRemembered = Boolean.parseBoolean(rememberMeValue);
         profile.setRemembered(isRemembered);
         return Optional.of(profile);
     }
