@@ -16,11 +16,17 @@ import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.ProfileHelper;
 import org.pac4j.core.util.HttpUtils;
+import org.pac4j.core.util.Pac4jConstants;
 
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+
+import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 
 /**
  * This is {@link CasRestFormClient} able to communicate to
@@ -46,8 +52,7 @@ public abstract class AbstractCasRestClient extends DirectClient {
     public void destroyTicketGrantingTicket(final CasRestProfile profile, final WebContext context) {
         HttpURLConnection connection = null;
         try {
-            val endpointURL = new URL(configuration.computeFinalRestUrl(context));
-            val deleteURL = new URL(endpointURL, endpointURL.getPath() + "/" + profile.getTicketGrantingTicketId());
+            val deleteURL = buildTicketGrantingTicketUrl(profile, context);
             connection = HttpUtils.openDeleteConnection(deleteURL);
             CasProtocolMessages.sent(CasProtocolMessages.CAS_SERVER, "DELETE " + deleteURL);
             val responseCode = connection.getResponseCode();
@@ -74,22 +79,20 @@ public abstract class AbstractCasRestClient extends DirectClient {
     public TokenCredentials requestServiceTicket(final String serviceURL, final CasRestProfile profile, final WebContext context) {
         HttpURLConnection connection = null;
         try {
-            val endpointURL = new URL(configuration.computeFinalRestUrl(context));
-            val ticketURL = new URL(endpointURL, endpointURL.getPath() + "/" + profile.getTicketGrantingTicketId());
+            val ticketURL = buildTicketGrantingTicketUrl(profile, context);
 
             connection = HttpUtils.openPostConnection(ticketURL);
             val payload = HttpUtils.encodeQueryParam("service", serviceURL);
             CasProtocolMessages.sent(CasProtocolMessages.CAS_SERVER, "POST " + ticketURL + " service=" + serviceURL);
 
-            val out = new BufferedWriter(new OutputStreamWriter(connection.getOutputStream(), StandardCharsets.UTF_8));
-            out.write(payload);
-            out.close();
+            HttpUtils.postBody(connection, payload);
 
             val responseCode = connection.getResponseCode();
             if (responseCode == HttpConstants.OK) {
                 try (var in = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                     val serviceTicket = in.readLine();
                     CasProtocolMessages.received(CasProtocolMessages.CAS_SERVER, responseCode + " " + serviceTicket);
+                    assertNotBlank("serviceTicket", serviceTicket);
                     return new TokenCredentials(serviceTicket);
                 }
             }
@@ -101,6 +104,13 @@ public abstract class AbstractCasRestClient extends DirectClient {
         } finally {
             HttpUtils.closeConnection(connection);
         }
+    }
+
+    private URL buildTicketGrantingTicketUrl(final CasRestProfile profile, final WebContext context) throws MalformedURLException {
+        val endpoint = new URL(configuration.computeFinalRestUrl(context));
+        val path = endpoint.getPath();
+        val separator = path.endsWith("/") ? Pac4jConstants.EMPTY_STRING : "/";
+        return new URL(endpoint, path + separator + profile.getTicketGrantingTicketId());
     }
 
     /**
