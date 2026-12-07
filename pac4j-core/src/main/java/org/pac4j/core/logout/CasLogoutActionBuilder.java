@@ -2,6 +2,7 @@ package org.pac4j.core.logout;
 
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
+import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.http.RedirectionAction;
@@ -50,7 +51,9 @@ public class CasLogoutActionBuilder implements LogoutActionBuilder {
 
         var redirectUrl = serverLogoutUrl;
         if (StringUtils.isNotBlank(targetUrl)) {
-            redirectUrl = addParameter(redirectUrl, postLogoutUrlParameter, targetUrl);
+            val baseUrl = StringUtils.substringBefore(serverLogoutUrl, '#');
+            val fragment = serverLogoutUrl.substring(baseUrl.length());
+            redirectUrl = addParameter(baseUrl, postLogoutUrlParameter, targetUrl) + fragment;
         }
         LOGGER.debug("redirectUrl: {}", redirectUrl);
         return Optional.of(HttpActionHelper.buildRedirectUrlAction(ctx.webContext(), redirectUrl));
