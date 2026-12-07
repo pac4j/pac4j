@@ -4,8 +4,11 @@ import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.cas.authorization.DefaultCasAuthorizationGenerator;
 import org.pac4j.cas.config.CasConfiguration;
+import org.pac4j.cas.profile.CasProfile;
+import org.pac4j.core.authorization.generator.DefaultRolesAuthorizationGenerator;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.WebContext;
+import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.exception.http.WithContentAction;
 import org.pac4j.core.exception.http.WithLocationAction;
@@ -19,6 +22,7 @@ import org.pac4j.test.util.TestsConstants;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.zip.Deflater;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -53,32 +57,32 @@ public final class CasClientTests implements TestsConstants {
     }
 
     @Test
-    public void testInitWithConfiguredAuthorizationGenerators() {
+    public void testConfiguredRememberMeAttribute() {
         val client = new CasClient(LOGIN_URL);
         client.setCallbackUrl(CALLBACK_URL);
         val custom = new DefaultCasAuthorizationGenerator("customRememberMe");
         client.setAuthorizationGenerators(custom);
 
-        client.init();
+        val profile = new CasProfile();
+        profile.addAttribute("customRememberMe", "true");
+        val credentials = new TokenCredentials(TICKET).setUserProfile(profile);
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
 
-        val generators = client.getAuthorizationGenerators();
-        assertEquals(2, generators.size());
-        assertSame(custom, generators.getFirst());
-        assertInstanceOf(DefaultCasAuthorizationGenerator.class, generators.getLast());
-        assertNotSame(custom, generators.getLast());
+        assertTrue(client.getUserProfile(ctx, credentials).orElseThrow().isRemembered());
+        assertEquals(List.of(custom), client.getAuthorizationGenerators());
     }
 
     @Test
     public void testReinitKeepsOneDefaultAuthorizationGenerator() {
         val client = new CasClient(LOGIN_URL);
         client.setCallbackUrl(CALLBACK_URL);
+        val roles = new DefaultRolesAuthorizationGenerator();
+        client.addAuthorizationGenerator(roles);
         client.init();
-        val generator = client.getAuthorizationGenerators().getFirst();
 
         client.reinit();
 
-        assertEquals(1, client.getAuthorizationGenerators().size());
-        assertSame(generator, client.getAuthorizationGenerators().getFirst());
+        assertEquals(List.of(roles, DefaultCasAuthorizationGenerator.INSTANCE), client.getAuthorizationGenerators());
     }
 
     @Test

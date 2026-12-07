@@ -41,8 +41,6 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
 @Accessors(chain = true)
 public class CasClient extends IndirectClient {
 
-    private final DefaultCasAuthorizationGenerator defaultAuthorizationGenerator = new DefaultCasAuthorizationGenerator();
-
     @Getter
     @Setter
     private CasConfiguration configuration = new CasConfiguration();
@@ -79,8 +77,8 @@ public class CasClient extends IndirectClient {
         setLogoutProcessorIfUndefined(new CasLogoutProcessor(configuration, findSessionLogoutHandler()));
         setLogoutActionBuilderIfUndefined(new CasLogoutActionBuilder(configuration.computeFinalPrefixUrl(null) + "logout",
             configuration.getPostLogoutUrlParameter()));
-        if (!getAuthorizationGenerators().contains(defaultAuthorizationGenerator)) {
-            addAuthorizationGenerator(defaultAuthorizationGenerator);
+        if (getAuthorizationGenerators().stream().noneMatch(DefaultCasAuthorizationGenerator.class::isInstance)) {
+            addAuthorizationGenerator(DefaultCasAuthorizationGenerator.INSTANCE);
         }
     }
 

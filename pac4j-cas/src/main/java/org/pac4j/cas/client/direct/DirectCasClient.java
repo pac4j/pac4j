@@ -104,7 +104,9 @@ public class DirectCasClient extends DirectClient {
         setCredentialsExtractorIfUndefined(new ParameterExtractor(CasConfiguration.TICKET_PARAMETER, true, false));
         super.setAuthenticatorIfUndefined(new CasAuthenticator(configuration, getName(), urlResolver, callbackUrlResolver,
             serviceUrl, findSessionLogoutHandler()));
-        addAuthorizationGenerator(new DefaultCasAuthorizationGenerator());
+        if (getAuthorizationGenerators().stream().noneMatch(DefaultCasAuthorizationGenerator.class::isInstance)) {
+            addAuthorizationGenerator(DefaultCasAuthorizationGenerator.INSTANCE);
+        }
     }
 
     /** {@inheritDoc} */
@@ -139,9 +141,7 @@ public class DirectCasClient extends DirectClient {
             val casAuthenticator = new CasAuthenticator(configuration, getName(), urlResolver, callbackUrlResolver,
                 retrieveServiceUrl(ctx), findSessionLogoutHandler());
             casAuthenticator.init();
-            casAuthenticator.validate(ctx, credentials);
-
-            return Optional.of(credentials);
+            return casAuthenticator.validate(ctx, credentials);
         } catch (CredentialsException e) {
             logger.error("Failed to validate CAS credentials", e);
             return Optional.empty();

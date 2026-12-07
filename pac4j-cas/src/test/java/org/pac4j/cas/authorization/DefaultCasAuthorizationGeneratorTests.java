@@ -55,7 +55,7 @@ public final class DefaultCasAuthorizationGeneratorTests implements TestsConstan
 
     @Test
     public void testIsRemembered() {
-        AuthorizationGenerator generator = new DefaultCasAuthorizationGenerator();
+        AuthorizationGenerator generator = DefaultCasAuthorizationGenerator.INSTANCE;
         Map<String, Object> attributes = new HashMap<>();
         attributes.put(DefaultCasAuthorizationGenerator.DEFAULT_REMEMBER_ME_ATTRIBUTE_NAME, "true");
         val profile = new CasProfile();

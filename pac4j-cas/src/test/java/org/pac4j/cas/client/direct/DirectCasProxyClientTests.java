@@ -3,6 +3,7 @@ package org.pac4j.cas.client.direct;
 import lombok.val;
 import org.apereo.cas.client.validation.AssertionImpl;
 import org.junit.jupiter.api.Test;
+import org.pac4j.cas.authorization.DefaultCasAuthorizationGenerator;
 import org.pac4j.cas.config.CasConfiguration;
 import org.pac4j.cas.config.CasProtocol;
 import org.pac4j.cas.profile.CasProfile;
@@ -14,6 +15,8 @@ import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.test.util.TestsHelper;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,6 +35,21 @@ public final class DirectCasProxyClientTests implements TestsConstants {
         configuration.setProtocol(CasProtocol.CAS20_PROXY);
         val client = new DirectCasProxyClient(configuration, CALLBACK_URL);
         client.init();
+        assertEquals(List.of(DefaultCasAuthorizationGenerator.INSTANCE), client.getAuthorizationGenerators());
+    }
+
+    @Test
+    public void testReinitPreservesAuthorizationGenerators() {
+        val configuration = new CasConfiguration(LOGIN_URL);
+        configuration.setProtocol(CasProtocol.CAS30_PROXY);
+        val client = new DirectCasProxyClient(configuration, CALLBACK_URL);
+        val custom = new DefaultCasAuthorizationGenerator() { };
+        client.setAuthorizationGenerators(custom);
+        client.init();
+
+        client.reinit();
+
+        assertEquals(List.of(custom), client.getAuthorizationGenerators());
     }
 
     @Test

@@ -3,8 +3,10 @@ package org.pac4j.cas.client.direct;
 import lombok.val;
 import org.apereo.cas.client.validation.AssertionImpl;
 import org.junit.jupiter.api.Test;
+import org.pac4j.cas.authorization.DefaultCasAuthorizationGenerator;
 import org.pac4j.cas.config.CasConfiguration;
 import org.pac4j.cas.profile.CasProfile;
+import org.pac4j.core.authorization.generator.DefaultRolesAuthorizationGenerator;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.exception.TechnicalException;
@@ -14,6 +16,8 @@ import org.pac4j.test.util.TestsHelper;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.test.util.TestsConstants;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.pac4j.core.util.CommonHelper.addParameter;
@@ -36,6 +40,20 @@ public final class DirectCasClientTests implements TestsConstants {
         val client = new DirectCasClient(configuration);
         client.setServiceUrl(SERVICE_URL);
         client.init();
+        assertEquals(List.of(DefaultCasAuthorizationGenerator.INSTANCE), client.getAuthorizationGenerators());
+    }
+
+    @Test
+    public void testReinitPreservesAuthorizationGenerators() {
+        val client = new DirectCasClient(new CasConfiguration(LOGIN_URL), SERVICE_URL);
+        val custom = new DefaultCasAuthorizationGenerator("customRememberMe");
+        val roles = new DefaultRolesAuthorizationGenerator();
+        client.setAuthorizationGenerators(custom, roles);
+        client.init();
+
+        client.reinit();
+
+        assertEquals(List.of(custom, roles), client.getAuthorizationGenerators());
     }
 
     @Test

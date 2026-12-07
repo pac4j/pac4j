@@ -20,6 +20,9 @@ public class DefaultCasAuthorizationGenerator implements AuthorizationGenerator 
     /** Constant <code>DEFAULT_REMEMBER_ME_ATTRIBUTE_NAME="longTermAuthenticationRequestTokenUsed"</code> */
     public static final String DEFAULT_REMEMBER_ME_ATTRIBUTE_NAME = "longTermAuthenticationRequestTokenUsed";
 
+    /** Shared generator for the default CAS remember-me attribute. */
+    public static final DefaultCasAuthorizationGenerator INSTANCE = new DefaultCasAuthorizationGenerator();
+
     // default name of the CAS attribute for remember me authentication (CAS 3.4.10+)
     protected String rememberMeAttributeName = DEFAULT_REMEMBER_ME_ATTRIBUTE_NAME;
 

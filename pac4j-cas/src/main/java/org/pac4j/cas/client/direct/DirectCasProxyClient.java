@@ -76,6 +76,8 @@ public class DirectCasProxyClient extends DirectClient {
         setCredentialsExtractorIfUndefined(new ParameterExtractor(CasConfiguration.TICKET_PARAMETER, true, false));
         setAuthenticatorIfUndefined(new CasAuthenticator(configuration, getName(), urlResolver, callbackUrlResolver, this.serviceUrl,
             findSessionLogoutHandler()));
-        addAuthorizationGenerator(new DefaultCasAuthorizationGenerator());
+        if (getAuthorizationGenerators().stream().noneMatch(DefaultCasAuthorizationGenerator.class::isInstance)) {
+            addAuthorizationGenerator(DefaultCasAuthorizationGenerator.INSTANCE);
+        }
     }
 }
