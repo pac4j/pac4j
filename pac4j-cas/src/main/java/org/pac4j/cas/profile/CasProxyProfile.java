@@ -24,7 +24,7 @@ public class CasProxyProfile extends CasProfile {
     @Serial
     private static final long serialVersionUID = 4956675835922254493L;
 
-    protected AttributePrincipal attributePrincipal = null;
+    protected AttributePrincipal attributePrincipal;
 
     /**
      * Store the CAS principal.
@@ -33,6 +33,12 @@ public class CasProxyProfile extends CasProfile {
      */
     public void setPrincipal(final AttributePrincipal attributePrincipal) {
         this.attributePrincipal = attributePrincipal;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void removeLoginData() {
+        attributePrincipal = null;
     }
 
     /**
