@@ -24,6 +24,12 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * Tests ticket requests and deletion through {@link AbstractCasRestClient}.
+ *
+ * @author Jerome Leleu
+ * @since 7.0.0
+ */
 class AbstractCasRestClientTests {
 
     private static final String TICKET_PATH = "/cas/v1/tickets/TGT-1";

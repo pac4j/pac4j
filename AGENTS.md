@@ -30,6 +30,7 @@ Static analysis configuration files are at the repo root:
 - Favor code that is easy and readable for humans: clear naming, concise expressions, and comments only where they aid understanding.
 - Use Lombok annotations as much as possible (for example `@Getter`, `@Setter`, `@Slf4j`, `@RequiredArgsConstructor`, and `val` for local-variable type inference) to reduce boilerplate.
 - Use `Pac4jConstants.EMPTY_STRING` for empty strings in Java code and tests.
+- Give each new test class a class-level Javadoc describing what it tests, with `@author` and `@since` tags.
 
 ## High-level architecture
 

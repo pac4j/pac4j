@@ -11,6 +11,12 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * Tests how {@link CasConfiguration} resolves login, prefix and REST URLs.
+ *
+ * @author Jerome Leleu
+ * @since 7.0.0
+ */
 class CasConfigurationTests {
 
     @Test
