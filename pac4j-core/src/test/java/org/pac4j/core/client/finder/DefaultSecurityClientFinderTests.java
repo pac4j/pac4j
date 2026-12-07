@@ -225,4 +225,12 @@ public final class DefaultSecurityClientFinderTests implements TestsConstants, P
         val result = finder.find(clients, MockWebContext.create(), EMPTY_STRING);
         assertTrue(result.isEmpty());
     }
+
+    @Test
+    public void blankClientParameterMatchesNoConfiguredClient() {
+        val clients = new Clients(new MockIndirectClient(NAME));
+        val context = MockWebContext.create().addRequestParameter(DEFAULT_FORCE_CLIENT_PARAMETER, EMPTY_STRING);
+
+        assertTrue(finder.find(clients, context, NAME).isEmpty());
+    }
 }

@@ -13,7 +13,6 @@ import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.Pac4jConstants;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -52,7 +51,7 @@ public class DefaultSecurityClientFinder implements ClientFinder {
         }
 
         if (StringUtils.isNotBlank(securityClientNames)) {
-            val names = Arrays.asList(securityClientNames.split(Pac4jConstants.ELEMENT_SEPARATOR));
+            val names = securityClientNames.split(Pac4jConstants.ELEMENT_SEPARATOR);
             val clientOnRequest = context.getRequestParameter(clientNameParameter);
 
             // if a client is provided on the request, get the client
@@ -60,7 +59,7 @@ public class DefaultSecurityClientFinder implements ClientFinder {
             LOGGER.debug("clientNameOnRequest: {}", clientOnRequest);
             if (clientOnRequest.isPresent()) {
                 // from the request
-                val client = clients.findClient(clientOnRequest.get());
+                val client = clientOnRequest.filter(StringUtils::isNotBlank).flatMap(clients::findClient);
                 if (client.isPresent()) {
                     val nameFound = client.get().getName();
                     // if allowed -> return it

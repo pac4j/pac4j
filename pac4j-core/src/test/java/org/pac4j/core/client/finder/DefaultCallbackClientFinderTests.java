@@ -8,6 +8,8 @@ import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.util.TestsConstants;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -89,5 +91,14 @@ public final class DefaultCallbackClientFinderTests implements TestsConstants {
         val result = finder.find(clients, MockWebContext.create(), null);
         assertEquals(1, result.size());
         assertEquals(facebook, result.get(0));
+    }
+
+    @Test
+    public void fallsBackToOnlyIndirectClientWhenConfiguredDefaultIsDirect() {
+        val direct = new MockDirectClient("BasicAuth");
+        val indirect = new MockIndirectClient("Facebook");
+        val clients = new Clients(CALLBACK_URL, direct, indirect);
+
+        assertEquals(List.of(indirect), new DefaultCallbackClientFinder().find(clients, MockWebContext.create(), direct.getName()));
     }
 }

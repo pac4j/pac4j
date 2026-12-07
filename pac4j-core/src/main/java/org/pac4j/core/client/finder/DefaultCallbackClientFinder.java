@@ -46,7 +46,7 @@ public class DefaultCallbackClientFinder implements ClientFinder {
 
         // fallback: no client found and we have a default client, use it
         if (result.isEmpty() && StringUtils.isNotBlank(clientNames)) {
-            val defaultClient = clients.findClient(clientNames);
+            val defaultClient = clients.findClient(clientNames).filter(IndirectClient.class::isInstance);
             if (defaultClient.isPresent()) {
                 LOGGER.debug("Defaulting to the configured client: {}", defaultClient);
                 result.add(defaultClient.get());
