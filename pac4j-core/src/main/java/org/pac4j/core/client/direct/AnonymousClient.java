@@ -14,13 +14,16 @@ import java.util.Optional;
  * @since 1.8.1
  */
 @SuppressWarnings("PMD.UnusedPrivateField")
-public final class AnonymousClient extends DirectClient {
+public class AnonymousClient extends DirectClient {
 
     private static final Announcement ANNOUNCEMENT = new Announcement("Be careful when using the 'AnonymousClient': an 'AnonymousProfile'"
         + " is returned and the access is granted for the request.").announce();
 
     /** Constant <code>INSTANCE</code> */
     public static final AnonymousClient INSTANCE = new AnonymousClient();
+
+    /** Creates a client for a custom anonymous client implementation. */
+    protected AnonymousClient() {}
 
     /** {@inheritDoc} */
     @Override
