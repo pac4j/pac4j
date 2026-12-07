@@ -4,15 +4,18 @@ import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.Credentials;
+import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.credentials.UsernamePasswordCredentials;
 import org.pac4j.core.exception.CredentialsException;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.UserProfile;
+import org.pac4j.core.store.Store;
 
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * Test cases for {@link LocalCachingAuthenticator}.
@@ -52,6 +55,46 @@ public class LocalCachingAuthenticatorTests {
     private final Authenticator delegate = new SimpleUPAuthenticator();
 
     private final UsernamePasswordCredentials credentials = new UsernamePasswordCredentials("a", "a");
+
+    @Test
+    public void preservesAnEmptyDelegateResult() {
+        Store<Credentials, UserProfile> store = mock(Store.class);
+        val authenticator = new LocalCachingAuthenticator(Authenticator.NEVER_VALIDATE, store);
+
+        val result = authenticator.validate(null, credentials);
+
+        assertTrue(result.isEmpty());
+        verify(store, never()).set(any(), any());
+    }
+
+    @Test
+    public void returnsCredentialsWithoutWritingAnAbsentProfile() {
+        Store<Credentials, UserProfile> store = mock(Store.class);
+        val authenticator = new LocalCachingAuthenticator(Authenticator.ALWAYS_VALIDATE, store);
+
+        assertSame(credentials, authenticator.validate(null, credentials).orElseThrow());
+        verify(store, never()).set(any(), any());
+    }
+
+    @Test
+    public void returnsReplacementCredentialsOnSuccessiveValidations() {
+        val replacement = new TokenCredentials("example-token");
+        replacement.setUserProfile(new CommonProfile());
+        val authenticator = new LocalCachingAuthenticator((ctx, input) -> Optional.of(replacement), 10, 1, TimeUnit.MINUTES);
+
+        assertSame(replacement, authenticator.validate(null, credentials).orElseThrow());
+        assertSame(replacement, authenticator.validate(null, credentials).orElseThrow());
+        assertFalse(authenticator.isCached(credentials));
+    }
+
+    @Test
+    public void allowsCacheOperationsBeforeFirstValidation() {
+        val first = new LocalCachingAuthenticator(delegate, 10, 1, TimeUnit.MINUTES);
+        val second = new LocalCachingAuthenticator(delegate, 10, 1, TimeUnit.MINUTES);
+
+        assertAll(() -> assertFalse(first.isCached(credentials)),
+            () -> assertDoesNotThrow(() -> second.removeFromCache(credentials)));
+    }
 
     @Test
     public void testDoubleCalls() {

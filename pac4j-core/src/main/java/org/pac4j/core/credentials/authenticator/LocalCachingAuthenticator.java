@@ -75,19 +75,21 @@ public class LocalCachingAuthenticator extends InitializableObject implements Au
     public Optional<Credentials> validate(final CallContext ctx, final Credentials credentials) {
         init();
 
-        var optProfile = this.store.get(credentials);
-        if (optProfile.isEmpty()) {
-            LOGGER.debug("No cached credentials found. Delegating authentication to {}...", delegate);
-            delegate.validate(ctx, credentials);
-            val profile = credentials.getUserProfile();
-            LOGGER.debug("Caching credential. Using profile {}...", profile);
-            store.set(credentials, profile);
-        } else {
+        val optProfile = this.store.get(credentials);
+        if (optProfile.isPresent()) {
             credentials.setUserProfile(optProfile.get());
             LOGGER.debug("Found cached credential. Using cached profile {}...", optProfile.get());
+            return Optional.of(credentials);
         }
 
-        return Optional.of(credentials);
+        LOGGER.debug("No cached credentials found. Delegating authentication to {}...", delegate);
+        val result = delegate.validate(ctx, credentials);
+        // A profile alone cannot reconstruct replacement credentials on a subsequent cache hit.
+        result.filter(validated -> validated == credentials).map(Credentials::getUserProfile).ifPresent(profile -> {
+            LOGGER.debug("Caching credential. Using profile {}...", profile);
+            store.set(credentials, profile);
+        });
+        return result;
     }
 
     /** {@inheritDoc} */
@@ -108,7 +110,7 @@ public class LocalCachingAuthenticator extends InitializableObject implements Au
      * @param credentials a {@link Credentials} object
      */
     public void removeFromCache(final Credentials credentials) {
-        this.store.remove(credentials);
+        storeForCacheOperations().remove(credentials);
     }
 
     /**
@@ -118,6 +120,13 @@ public class LocalCachingAuthenticator extends InitializableObject implements Au
      * @return a boolean
      */
     public boolean isCached(final Credentials credentials) {
-        return this.store.get(credentials).isPresent();
+        return storeForCacheOperations().get(credentials).isPresent();
+    }
+
+    private Store<Credentials, UserProfile> storeForCacheOperations() {
+        if (store == null) {
+            init();
+        }
+        return store;
     }
 }

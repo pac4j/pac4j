@@ -28,10 +28,10 @@ public abstract class Credentials implements Serializable {
 
     @Getter
     @Setter
-    private UserProfile userProfile = null;
+    private UserProfile userProfile;
 
     @Getter
-    protected LogoutType logoutType = null;
+    protected LogoutType logoutType;
 
     /**
      * Indicates the source of the credentials.
