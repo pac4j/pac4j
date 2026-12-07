@@ -2,6 +2,7 @@ package org.pac4j.cas.logout.processor;
 
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
+import org.apereo.cas.client.util.CommonUtils;
 import org.pac4j.cas.config.CasConfiguration;
 import org.pac4j.cas.util.CasProtocolMessages;
 import org.pac4j.core.context.CallContext;
@@ -51,19 +52,16 @@ public class CasLogoutProcessor implements LogoutProcessor {
         assertTrue(logoutCredentials instanceof SessionKeyCredentials, "credentials must be of type SessionKeyCredentials");
         val credentials = (SessionKeyCredentials) logoutCredentials;
         val sessionKey = credentials.getSessionKey();
+        val logoutType = credentials.getLogoutType();
 
-        if (credentials.getLogoutType() == LogoutType.BACK) {
-            if (StringUtils.isNotBlank(sessionKey) && sessionLogoutHandler != null) {
-                sessionLogoutHandler.destroySession(ctx, sessionKey);
-            }
+        if (StringUtils.isNotBlank(sessionKey) && sessionLogoutHandler != null) {
+            sessionLogoutHandler.destroySession(ctx, sessionKey);
+        }
+        if (logoutType == LogoutType.BACK) {
             CasProtocolMessages.sent(CasProtocolMessages.CAS_SERVER, "204");
             return NoContentAction.INSTANCE;
-        } else {
-            if (StringUtils.isNotBlank(sessionKey) && sessionLogoutHandler != null) {
-                sessionLogoutHandler.destroySession(ctx, sessionKey);
-            }
-            return getFinalActionForFrontChannelLogout(ctx.webContext());
         }
+        return getFinalActionForFrontChannelLogout(ctx.webContext());
     }
 
     /**
@@ -73,19 +71,11 @@ public class CasLogoutProcessor implements LogoutProcessor {
      * @return a {@link HttpAction} object
      */
     protected HttpAction getFinalActionForFrontChannelLogout(final WebContext context) {
-        val relayStateValue = context.getRequestParameter(CasConfiguration.RELAY_STATE_PARAMETER);
-        // if we have a state value -> redirect to the CAS server to continue the logout process
+        val relayStateValue = context.getRequestParameter(CasConfiguration.RELAY_STATE_PARAMETER).filter(StringUtils::isNotBlank);
         if (relayStateValue.isPresent()) {
-            val buffer = new StringBuilder();
-            buffer.append(configuration.getPrefixUrl());
-            if (!configuration.getPrefixUrl().endsWith("/")) {
-                buffer.append("/");
-            }
-            buffer.append("logout?_eventId=next&");
-            buffer.append(CasConfiguration.RELAY_STATE_PARAMETER);
-            buffer.append("=");
-            buffer.append(CommonHelper.urlEncode(relayStateValue.get()));
-            val redirectUrl = buffer.toString();
+            val prefixUrl = CommonUtils.addTrailingSlash(configuration.computeFinalPrefixUrl(context));
+            val redirectUrl = CommonHelper.addParameter(prefixUrl + "logout?_eventId=next",
+                CasConfiguration.RELAY_STATE_PARAMETER, relayStateValue.get());
             CasProtocolMessages.sent(ProtocolMessages.BROWSER, "logout URL: " + redirectUrl);
             return HttpActionHelper.buildRedirectUrlAction(context, redirectUrl);
         } else {
