@@ -15,14 +15,16 @@ import org.pac4j.core.util.CommonHelper;
  */
 public class DefaultFrameworkAdapter extends FrameworkAdapter {
 
-    /** {@inheritDoc} */
+    /** Orders managers by descending simple class name, with nulls last. */
     @Override
     public int compareManagers(final Object obj1, final Object obj2) {
-        if (obj1 != null && obj2 != null) {
-            return obj2.getClass().getSimpleName().compareTo(obj1.getClass().getSimpleName());
-        } else {
-            return 0;
+        if (obj1 == null) {
+            return obj2 == null ? 0 : 1;
         }
+        if (obj2 == null) {
+            return -1;
+        }
+        return obj2.getClass().getSimpleName().compareTo(obj1.getClass().getSimpleName());
     }
 
     /** {@inheritDoc} */
