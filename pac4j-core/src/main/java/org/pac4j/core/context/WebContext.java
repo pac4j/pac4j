@@ -1,6 +1,5 @@
 package org.pac4j.core.context;
 
-import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.exception.TechnicalException;
 
 import java.util.Collection;
@@ -206,7 +205,9 @@ public interface WebContext {
      * @return the query string
      */
     default Optional<String> getQueryString() {
-        return Optional.ofNullable(StringUtils.substringAfter(getFullRequestURL(), "?"));
+        var url = getFullRequestURL();
+        int separator = url == null ? -1 : url.indexOf('?');
+        return separator < 0 ? Optional.empty() : Optional.of(url.substring(separator + 1));
     }
 
     /**

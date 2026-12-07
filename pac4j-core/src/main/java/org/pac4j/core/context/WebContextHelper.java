@@ -2,12 +2,15 @@ package org.pac4j.core.context;
 
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
+import org.pac4j.core.util.Pac4jConstants;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * A helper for the web context.
@@ -144,21 +147,19 @@ public final class WebContextHelper implements HttpConstants {
      */
     public static String createCookieHeader(Cookie cookie) {
         var builder = new StringBuilder();
-        builder.append(String.format("%s=%s;", cookie.getName(), cookie.getValue()));
+        builder.append(cookie.getName()).append('=').append(Objects.toString(cookie.getValue(), Pac4jConstants.EMPTY_STRING)).append(';');
 
         if (cookie.getMaxAge() > -1) {
             builder.append(String.format(" Max-Age=%s;", cookie.getMaxAge()));
-            long millis = cookie.getMaxAge() > 0 ? System.currentTimeMillis() + (cookie.getMaxAge() * 1000) : 0;
-            Instant instant = Instant.ofEpochMilli(millis);
-            ZonedDateTime time = ZonedDateTime.ofInstant(instant, GMT);
-            builder.append(String.format(" Expires=%s;", DATE_FORMATTER.format(time)));
+            val expires = cookie.getMaxAge() > 0 ? Instant.now().plusSeconds(cookie.getMaxAge()) : Instant.EPOCH;
+            builder.append(String.format(" Expires=%s;", DATE_FORMATTER.format(expires)));
         }
         if (StringUtils.isNotBlank(cookie.getDomain())) {
             builder.append(String.format(" Domain=%s;", cookie.getDomain()));
         }
         builder.append(String.format(" Path=%s;", StringUtils.isNotBlank(cookie.getPath()) ? cookie.getPath() : "/"));
 
-        var sameSitePolicy = cookie.getSameSitePolicy() == null ? "lax" : cookie.getSameSitePolicy().toLowerCase();
+        var sameSitePolicy = cookie.getSameSitePolicy() == null ? "lax" : cookie.getSameSitePolicy().toLowerCase(Locale.ROOT);
         switch (sameSitePolicy) {
             case "strict" -> builder.append(" SameSite=Strict;");
             case "none" -> builder.append(" SameSite=None;");
@@ -170,11 +171,7 @@ public final class WebContextHelper implements HttpConstants {
         if (cookie.isHttpOnly()) {
             builder.append(" HttpOnly;");
         }
-        var value = builder.toString();
-        if (value.endsWith(";")) {
-            value = value.substring(0, value.length() - 1);
-        }
-        return value;
+        return builder.substring(0, builder.length() - 1);
     }
 
     /**
@@ -186,6 +183,19 @@ public final class WebContextHelper implements HttpConstants {
      */
     public static boolean isQueryStringParameter(final WebContext context, final String name) {
         val queryString = context.getQueryString();
-        return queryString.filter(s -> context.getRequestParameter(name).isPresent() && s.contains(name + '=')).isPresent();
+        if (queryString.isEmpty() || context.getRequestParameter(name).isEmpty()) {
+            return false;
+        }
+        for (val field : StringUtils.split(queryString.get(), '&')) {
+            val rawName = StringUtils.substringBefore(field, '=');
+            try {
+                if (URLDecoder.decode(rawName, StandardCharsets.UTF_8).equals(name)) {
+                    return true;
+                }
+            } catch (final IllegalArgumentException ignored) {
+                // Skip a field with an invalid escape and continue looking for the requested parameter.
+            }
+        }
+        return false;
     }
 }
