@@ -99,10 +99,10 @@ public class DefaultSessionLogoutHandler implements SessionLogoutHandler {
             val currentSessionId = optCurrentSessionId.get();
             LOGGER.debug("current sessionId: {}", currentSessionId);
             val keyForCurrentSession = (String) store.get(currentSessionId).orElse(null);
-            LOGGER.debug("key associated to the current session: {}", key);
-            store.remove(currentSessionId);
+            LOGGER.debug("key associated to the current session: {}, requested key: {}", keyForCurrentSession, key);
 
             if (StringUtils.equals(key, keyForCurrentSession)) {
+                store.remove(currentSessionId);
                 destroy(webContext, sessionStore, ctx.profileManagerFactory(), "front");
                 return;
             } else {
