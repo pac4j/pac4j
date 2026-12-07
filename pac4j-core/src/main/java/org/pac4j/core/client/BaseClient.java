@@ -151,17 +151,26 @@ public abstract class BaseClient extends InitializableObject implements Client {
             }
         }
 
-        var profile = createProfile(ctx, credentials);
-        logger.debug("profile: {}", profile);
-        if (profile.isPresent()) {
-            profile.get().setClientName(getName());
-            if (this.authorizationGenerators != null) {
-                for (val authorizationGenerator : this.authorizationGenerators) {
-                    profile = authorizationGenerator.generate(ctx, profile.get());
-                }
-            }
+        val created = createProfile(ctx, credentials);
+        logger.debug("profile: {}", created);
+        if (created.isEmpty()) {
+            return created;
         }
-        return profile;
+
+        var profile = created.get();
+        profile.setClientName(getName());
+        for (val generator : authorizationGenerators) {
+            val result = generator.generate(ctx, profile);
+            if (result.isEmpty()) {
+                return result;
+            }
+            val next = result.get();
+            if (next != profile && next.getClientName() == null) {
+                next.setClientName(getName());
+            }
+            profile = next;
+        }
+        return Optional.of(profile);
     }
 
     /**

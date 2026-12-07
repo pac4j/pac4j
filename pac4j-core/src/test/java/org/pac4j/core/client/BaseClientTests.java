@@ -30,6 +30,33 @@ import static org.junit.jupiter.api.Assertions.*;
 public final class BaseClientTests implements TestsConstants {
 
     @Test
+    public void stopsGeneratingWhenAProfileIsAbsent() {
+        val client = new MockDirectClient(NAME);
+        client.setProfileCreator((ctx, credentials) -> Optional.of(new CommonProfile()));
+        client.addAuthorizationGenerator((ctx, profile) -> Optional.empty());
+        client.addAuthorizationGenerator((ctx, profile) -> fail("No profile to update"));
+
+        assertTrue(client.getUserProfile(new CallContext(MockWebContext.create(), null), new TokenCredentials(TOKEN)).isEmpty());
+    }
+
+    @Test
+    public void retainsClientNameOnReplacementProfile() {
+        val client = new MockDirectClient(NAME);
+        client.setProfileCreator((ctx, credentials) -> Optional.of(new CommonProfile()));
+        val linkedProfile = new CommonProfile();
+        client.addAuthorizationGenerator((ctx, profile) -> Optional.of(linkedProfile));
+
+        val result = client.getUserProfile(new CallContext(MockWebContext.create(), null), new TokenCredentials(TOKEN)).orElseThrow();
+
+        assertSame(linkedProfile, result);
+        assertEquals(NAME, result.getClientName());
+
+        linkedProfile.setClientName(TYPE);
+        assertEquals(TYPE, client.getUserProfile(new CallContext(MockWebContext.create(), null),
+            new TokenCredentials(TOKEN)).orElseThrow().getClientName());
+    }
+
+    @Test
     public void testDirectClient() {
         val client =
             new MockIndirectClient(TYPE, new FoundAction(LOGIN_URL), Optional.empty(), new CommonProfile());

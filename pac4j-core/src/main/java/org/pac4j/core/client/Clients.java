@@ -113,15 +113,15 @@ public class Clients extends InitializableObject {
      */
     @Override
     protected void internalInit(final boolean forceReinit) {
-        clientsMap = new HashMap<>();
+        val byName = new HashMap<String, Client>();
         for (val client : this.clients) {
             val name = client.getName();
             CommonHelper.assertNotBlank("name", name);
-            val lowerTrimmedName = name.toLowerCase().trim();
-            if (clientsMap.containsKey(lowerTrimmedName)) {
+            if (byName.putIfAbsent(normalizeName(name), client) != null) {
                 throw new TechnicalException("Duplicate name in clients: " + name);
             }
-            clientsMap.put(lowerTrimmedName, client);
+        }
+        for (val client : this.clients) {
             if (client instanceof IndirectClient indirectClient) {
                 if (this.callbackUrl != null && indirectClient.getCallbackUrl() == null) {
                     indirectClient.setCallbackUrl(this.callbackUrl);
@@ -136,12 +136,19 @@ public class Clients extends InitializableObject {
                     indirectClient.setAjaxRequestResolver(this.ajaxRequestResolver);
                 }
             }
-            val baseClient = (BaseClient) client;
-            if (!authorizationGenerators.isEmpty()) {
-                baseClient.getAuthorizationGenerators().addAll(authorizationGenerators);
+            val clientGenerators = ((BaseClient) client).getAuthorizationGenerators();
+            for (val generator : authorizationGenerators) {
+                if (clientGenerators.stream().noneMatch(existing -> existing == generator)) {
+                    clientGenerators.add(generator);
+                }
             }
         }
+        this.clientsMap = byName;
         this.oldClientsHash = this.clients.hashCode();
+    }
+
+    private static String normalizeName(final String name) {
+        return name.toLowerCase(Locale.ROOT).trim();
     }
 
     /**
@@ -154,7 +161,7 @@ public class Clients extends InitializableObject {
         CommonHelper.assertNotBlank("name", name);
         init();
 
-        val foundClient = clientsMap.get(name.toLowerCase().trim());
+        val foundClient = clientsMap.get(normalizeName(name));
         LOGGER.debug("Found client: {} for name: {}", foundClient, name);
         return Optional.ofNullable(foundClient);
     }
@@ -186,7 +193,7 @@ public class Clients extends InitializableObject {
      */
     public void setClients(final List<Client> clients) {
         CommonHelper.assertNotNull("clients", clients);
-        this.clients = clients;
+        this.clients = new ArrayList<>(clients);
     }
 
     /**
@@ -196,7 +203,7 @@ public class Clients extends InitializableObject {
      */
     public void setClients(final Client... clients) {
         CommonHelper.assertNotNull("clients", clients);
-        setClients(new ArrayList<>(Arrays.asList(clients)));
+        setClients(Arrays.asList(clients));
     }
 
     /**

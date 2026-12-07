@@ -3,8 +3,11 @@ package org.pac4j.core.client;
 import lombok.val;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.pac4j.core.authorization.generator.AuthorizationGenerator;
 import org.pac4j.core.authorization.generator.DefaultRolesAuthorizationGenerator;
+import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.http.ajax.AjaxRequestResolver;
@@ -15,11 +18,13 @@ import org.pac4j.core.http.callback.QueryParameterCallbackUrlResolver;
 import org.pac4j.core.http.url.DefaultUrlResolver;
 import org.pac4j.core.http.url.UrlResolver;
 import org.pac4j.core.profile.CommonProfile;
+import org.pac4j.core.profile.UserProfile;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.test.util.TestsHelper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -98,6 +103,35 @@ public final class ClientsTests implements TestsConstants {
     }
 
     @Test
+    public void addsEachSharedGeneratorOnceByIdentity() {
+        record GrantRole(String role) implements AuthorizationGenerator {
+            @Override
+            public Optional<UserProfile> generate(final CallContext ctx, final UserProfile profile) {
+                profile.addRole(role);
+                return Optional.of(profile);
+            }
+        }
+        val local = new GrantRole("reader");
+        val shared = new GrantRole("reader");
+        val first = newFacebookClient();
+        first.addAuthorizationGenerator(local);
+        val clients = new Clients(first);
+        clients.setAuthorizationGenerators(local, shared, shared);
+        clients.init();
+        val second = newYahooClient();
+        clients.addClient(second);
+        clients.findAllClients();
+        clients.reinit();
+
+        for (val client : List.of(first, second)) {
+            val generators = client.getAuthorizationGenerators();
+            assertEquals(2, generators.size());
+            assertSame(local, generators.get(0));
+            assertSame(shared, generators.get(1));
+        }
+    }
+
+    @Test
     public void testConfiguredGeneratorArraysAreCopied() {
         val client = newFacebookClient();
         val clients = new Clients(client);
@@ -130,6 +164,50 @@ public final class ClientsTests implements TestsConstants {
         val clients2 = clientsGroup.findAllClients();
         assertEquals(2, clients2.size());
         assertTrue(clients2.containsAll(clients));
+    }
+
+    @Test
+    public void addsClientAfterConstructionWithImmutableList() {
+        val first = newFacebookClient();
+        val second = newYahooClient();
+        val clients = new Clients(List.of(first));
+
+        clients.addClient(second);
+
+        assertEquals(List.of(first, second), clients.findAllClients());
+    }
+
+    @Test
+    public void restoresLookupAfterCorrectingDuplicateRegistration() {
+        val first = newFacebookClient();
+        val second = newYahooClient();
+        val clients = new Clients(first, second);
+        clients.init();
+        clients.setClients(first, first);
+        assertThrows(TechnicalException.class, clients::init);
+
+        clients.setClients(first, second);
+
+        assertSame(second, clients.findClient(second.getName()).orElseThrow());
+    }
+
+    @Test
+    @ResourceLock(Resources.LOCALE)
+    public void findsClientIgnoringCaseInTurkishLocale() {
+        val previousLocale = Locale.getDefault();
+        val displayLocale = Locale.getDefault(Locale.Category.DISPLAY);
+        val formatLocale = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr"));
+            val client = new MockDirectClient("OidcClient");
+            val clients = new Clients(client);
+
+            assertSame(client, clients.findClient("OIDCCLIENT").orElseThrow());
+        } finally {
+            Locale.setDefault(previousLocale);
+            Locale.setDefault(Locale.Category.DISPLAY, displayLocale);
+            Locale.setDefault(Locale.Category.FORMAT, formatLocale);
+        }
     }
 
     @Test
