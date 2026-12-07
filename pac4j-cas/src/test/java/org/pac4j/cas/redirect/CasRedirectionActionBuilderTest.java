@@ -2,6 +2,8 @@ package org.pac4j.cas.redirect;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.cas.client.CasClient;
 import org.pac4j.cas.config.CasConfiguration;
 import org.pac4j.cas.config.CasProtocol;
@@ -9,6 +11,7 @@ import org.pac4j.core.context.CallContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.redirect.RedirectionActionBuilder;
+import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.test.context.MockWebContext;
 
@@ -30,6 +33,22 @@ public final class CasRedirectionActionBuilderTest implements TestsConstants {
         assertTrue(action instanceof FoundAction);
         assertEquals(LOGIN_URL + "?service=http%3A%2F%2Fwww.pac4j.org%2Ftest.html%3Fclient_name%3DCasClient",
             ((FoundAction) action).getLocation());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {Pac4jConstants.EMPTY_STRING, "locale=fr"})
+    public void sendsQueryParametersBeforeTheLoginPageFragment(final String query) {
+        val loginUrl = LOGIN_URL + (query.isEmpty() ? Pac4jConstants.EMPTY_STRING : "?" + query) + "#login-form";
+        val config = new CasConfiguration(loginUrl, "http://myserver/").setRenew(true).setMethod("post");
+        val client = new CasClient(config);
+        client.setCallbackUrl(PAC4J_URL);
+
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+        val action = (FoundAction) client.getRedirectionAction(ctx).orElseThrow();
+
+        val expectedQuery = (query.isEmpty() ? Pac4jConstants.EMPTY_STRING : query + "&")
+            + "service=http%3A%2F%2Fwww.pac4j.org%2Ftest.html%3Fclient_name%3DCasClient&renew=true&method=post";
+        assertEquals(LOGIN_URL + "?" + expectedQuery + "#login-form", action.getLocation());
     }
 
     @Test
