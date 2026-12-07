@@ -8,6 +8,7 @@ import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
+import org.pac4j.core.context.WebContext;
 import org.pac4j.core.exception.http.HttpAction;
 import org.pac4j.core.exception.http.WithLocationAction;
 import org.pac4j.core.redirect.RedirectionActionBuilder;
@@ -26,7 +27,7 @@ import org.pac4j.core.util.Pac4jConstants;
 @Accessors(chain = true)
 public class DefaultAjaxRequestResolver implements AjaxRequestResolver, HttpConstants, Pac4jConstants {
 
-    private boolean addRedirectionUrlAsHeader = false;
+    private boolean addRedirectionUrlAsHeader;
 
     /** {@inheritDoc} */
     @Override
@@ -34,11 +35,16 @@ public class DefaultAjaxRequestResolver implements AjaxRequestResolver, HttpCons
         val webContext = ctx.webContext();
         val xmlHttpRequest = AJAX_HEADER_VALUE
             .equalsIgnoreCase(webContext.getRequestHeader(AJAX_HEADER_NAME).orElse(null));
-        val hasDynamicAjaxParameter = Boolean.TRUE.toString()
-            .equalsIgnoreCase(webContext.getRequestHeader(IS_AJAX_REQUEST).orElse(null));
         val hasDynamicAjaxHeader = Boolean.TRUE.toString()
+            .equalsIgnoreCase(webContext.getRequestHeader(IS_AJAX_REQUEST).orElse(null));
+        val hasDynamicAjaxParameter = Boolean.TRUE.toString()
             .equalsIgnoreCase(webContext.getRequestParameter(IS_AJAX_REQUEST).orElse(null));
-        return xmlHttpRequest || hasDynamicAjaxParameter || hasDynamicAjaxHeader;
+        return xmlHttpRequest || hasDynamicAjaxHeader || hasDynamicAjaxParameter || isFacesAjax(webContext);
+    }
+
+    private boolean isFacesAjax(final WebContext context) {
+        return "partial/ajax".equals(context.getRequestHeader("Faces-Request").orElse(null))
+            || Boolean.parseBoolean(context.getRequestParameter(FACES_PARTIAL_AJAX_PARAMETER).orElse(null));
     }
 
     /** {@inheritDoc} */
@@ -53,7 +59,7 @@ public class DefaultAjaxRequestResolver implements AjaxRequestResolver, HttpCons
         }
 
         val webContext = ctx.webContext();
-        if (webContext.getRequestParameter(FACES_PARTIAL_AJAX_PARAMETER).isEmpty()) {
+        if (!isFacesAjax(webContext)) {
             if (StringUtils.isNotBlank(url)) {
                 webContext.setResponseHeader(LOCATION_HEADER, url);
             }
@@ -61,6 +67,7 @@ public class DefaultAjaxRequestResolver implements AjaxRequestResolver, HttpCons
             return HttpActionHelper.buildUnauthenticatedAction(webContext);
         }
 
+        webContext.setResponseContentType(XML_CONTENT_TYPE);
         val buffer = new StringBuilder();
         buffer.append("<?xml version='1.0' encoding='UTF-8'?>");
         buffer.append("<partial-response>");

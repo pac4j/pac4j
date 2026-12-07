@@ -98,6 +98,9 @@ public interface HttpConstants {
     /** Constant <code>HTML_CONTENT_TYPE="text/html; charset=utf-8"</code> */
     String HTML_CONTENT_TYPE = "text/html; charset=utf-8";
 
+    /** XML response content type with UTF-8 encoding. */
+    String XML_CONTENT_TYPE = "text/xml; charset=UTF-8";
+
     /** Constant <code>AJAX_HEADER_VALUE="XMLHttpRequest"</code> */
     String AJAX_HEADER_VALUE = "XMLHttpRequest";
 
