@@ -66,7 +66,7 @@ public class DefaultAuthorizationChecker implements AuthorizationChecker {
         } else {
             if (authorizersValue.trim().startsWith(Pac4jConstants.ADD_ELEMENT)) {
                 val authorizerNames = StringUtils.substringAfter(authorizersValue, Pac4jConstants.ADD_ELEMENT);
-                authorizers = computeDefaultAuthorizers(context, profiles, clients, authorizersMap);
+                authorizers = new ArrayList<>(computeDefaultAuthorizers(context, profiles, clients, authorizersMap));
                 authorizers.addAll(computeAuthorizersFromNames(authorizerNames, authorizersMap));
             } else {
                 authorizers = computeAuthorizersFromNames(authorizersValue, authorizersMap);
@@ -180,7 +180,7 @@ public class DefaultAuthorizationChecker implements AuthorizationChecker {
                                    final List<UserProfile> profiles, final Collection<Authorizer> authorizers) {
         // authorizations check comes after authentication and profile must not be null nor empty
         assertTrue(!isEmpty(profiles), "profiles must not be null or empty");
-        if (!isEmpty(authorizers)) {
+        if (authorizers != null) {
             // check authorizations using authorizers: all must be satisfied
             for (var authorizer : authorizers) {
                 val isAuthorized = authorizer.isAuthorized(context, sessionStore, profiles);

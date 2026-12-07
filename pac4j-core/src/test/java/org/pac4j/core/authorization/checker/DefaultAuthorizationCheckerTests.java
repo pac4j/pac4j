@@ -3,6 +3,8 @@ package org.pac4j.core.authorization.checker;
 import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.authorization.authorizer.Authorizer;
 import org.pac4j.core.authorization.authorizer.DefaultAuthorizers;
 import org.pac4j.core.authorization.authorizer.RequireAnyRoleAuthorizer;
@@ -319,6 +321,31 @@ public final class DefaultAuthorizationCheckerTests implements TestsConstants {
             DefaultAuthorizationChecker.IS_FULLY_AUTHENTICATED_AUTHORIZER),
             checker.computeAuthorizers(MockWebContext.create(), new ArrayList<>(),
                 "+" + DefaultAuthorizers.IS_FULLY_AUTHENTICATED, new HashMap<>(), new ArrayList<>()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void testAddingAnAuthorizerKeepsTheConfiguredDefaults(final boolean immutableDefaults) {
+        val calls = new ArrayList<String>();
+        final Authorizer standard = (context, store, users) -> calls.add("standard");
+        final Authorizer extra = (context, store, users) -> calls.add("extra");
+        final List<Authorizer> defaults = immutableDefaults ? List.of(standard) : new ArrayList<>(List.of(standard));
+        val customChecker = new DefaultAuthorizationChecker() {
+            @Override
+            protected List<Authorizer> computeDefaultAuthorizers(final WebContext context, final List<UserProfile> users,
+                                                                  final List<Client> clients, final Map<String, Authorizer> authorizers) {
+                return defaults;
+            }
+        };
+        val context = MockWebContext.create();
+        val store = new MockSessionStore();
+        val authorizers = Map.of("extra", extra);
+
+        assertTrue(customChecker.isAuthorized(context, store, profiles, "+extra", authorizers, List.of()));
+        assertEquals(List.of("standard", "extra"), calls);
+        calls.clear();
+        assertTrue(customChecker.isAuthorized(context, store, profiles, null, authorizers, List.of()));
+        assertEquals(List.of("standard"), calls);
     }
 
     @Test
