@@ -25,6 +25,23 @@ public final class PathParameterCallbackUrlResolverTests implements TestsConstan
     }
 
     @Test
+    public void testComputeBeforeExistingQuery() {
+        val callback = CALLBACK_URL + "/?locale=fr";
+        val url = resolver.compute(new DefaultUrlResolver(), callback, MY_CLIENT_NAME, MockWebContext.create());
+        assertEquals(CALLBACK_URL + "/" + MY_CLIENT_NAME + "?locale=fr", url);
+    }
+
+    @Test
+    public void testClientNameWithSpace() {
+        val clientName = "Staff Login+";
+        val context = MockWebContext.create();
+        val url = resolver.compute(new DefaultUrlResolver(), CALLBACK_URL, clientName, context);
+        assertEquals(CALLBACK_URL + "/Staff%20Login+", url);
+        context.setPath(java.net.URI.create(url).getPath());
+        assertTrue(resolver.matches(clientName, context));
+    }
+
+    @Test
     public void testMatchesNoClientName() {
         assertFalse(resolver.matches(MY_CLIENT_NAME, MockWebContext.create()));
     }

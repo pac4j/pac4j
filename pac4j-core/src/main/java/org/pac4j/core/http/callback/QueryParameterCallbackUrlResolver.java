@@ -4,12 +4,14 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.http.url.UrlResolver;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.Pac4jConstants;
 
-import java.util.HashMap;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
@@ -24,12 +26,13 @@ public class QueryParameterCallbackUrlResolver implements CallbackUrlResolver {
     @Setter
     private String clientNameParameter = Pac4jConstants.DEFAULT_CLIENT_NAME_PARAMETER;
 
-    private Map<String, String> customParams = new HashMap<>();
+    private final Map<String, String> customParams;
 
     /**
      * <p>Constructor for QueryParameterCallbackUrlResolver.</p>
      */
     public QueryParameterCallbackUrlResolver() {
+        this(Map.of());
     }
 
     /**
@@ -44,14 +47,33 @@ public class QueryParameterCallbackUrlResolver implements CallbackUrlResolver {
     /** {@inheritDoc} */
     @Override
     public String compute(final UrlResolver urlResolver, final String url, final String clientName, final WebContext context) {
-        var newUrl = urlResolver.compute(url, context);
-        if (newUrl != null && !newUrl.contains(this.clientNameParameter + '=')) {
+        val resolved = urlResolver.compute(url, context);
+        if (resolved == null) {
+            return null;
+        }
+        var newUrl = StringUtils.substringBefore(resolved, '#');
+        val fragment = resolved.substring(newUrl.length());
+        if (!hasClientNameParameter(StringUtils.substringAfter(newUrl, '?'))) {
             newUrl = CommonHelper.addParameter(newUrl, this.clientNameParameter, clientName);
         }
         for (val entry : this.customParams.entrySet()) {
             newUrl = CommonHelper.addParameter(newUrl, entry.getKey(), entry.getValue());
         }
-        return newUrl;
+        return newUrl + fragment;
+    }
+
+    private boolean hasClientNameParameter(final String query) {
+        for (val field : StringUtils.split(query, '&')) {
+            val name = StringUtils.substringBefore(field, '=');
+            try {
+                if (URLDecoder.decode(name, StandardCharsets.UTF_8).equals(clientNameParameter)) {
+                    return true;
+                }
+            } catch (final IllegalArgumentException ignored) {
+                // Skip an incorrectly encoded name and continue checking the other parameters.
+            }
+        }
+        return false;
     }
 
     /** {@inheritDoc} */

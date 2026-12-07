@@ -49,6 +49,27 @@ public final class QueryParameterCallbackUrlResolverTests implements TestsConsta
     }
 
     @Test
+    public void testComputeWithSimilarParameterName() {
+        val callbackUrl = CALLBACK_URL + "?previous_client_name=Staff";
+        val url = resolver.compute(new DefaultUrlResolver(), callbackUrl, MY_CLIENT_NAME, MockWebContext.create());
+        assertEquals(callbackUrl + "&client_name=" + MY_CLIENT_NAME, url);
+    }
+
+    @Test
+    public void testComputeWithEncodedParameterNameAlreadyPresent() {
+        val callbackUrl = CALLBACK_URL + "?%63lient_name=Staff";
+        val url = resolver.compute(new DefaultUrlResolver(), callbackUrl, MY_CLIENT_NAME, MockWebContext.create());
+        assertEquals(callbackUrl, url);
+    }
+
+    @Test
+    public void testComputeRelativeUrlWithFragmentAndCustomParams() {
+        val resolver = new QueryParameterCallbackUrlResolver(ImmutableMap.of("locale", "fr"));
+        val url = resolver.compute(new DefaultUrlResolver(), "/callback?label=Team%20A#summary", MY_CLIENT_NAME, MockWebContext.create());
+        assertEquals("/callback?label=Team%20A&client_name=" + MY_CLIENT_NAME + "&locale=fr#summary", url);
+    }
+
+    @Test
     public void testMatchesNoClientName() {
         assertFalse(resolver.matches(MY_CLIENT_NAME, MockWebContext.create()));
     }
