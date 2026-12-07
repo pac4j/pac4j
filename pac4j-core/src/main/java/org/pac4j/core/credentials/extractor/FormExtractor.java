@@ -4,7 +4,6 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.WebContextHelper;
@@ -22,7 +21,6 @@ import java.util.Optional;
  */
 @Getter
 @RequiredArgsConstructor
-@Slf4j
 @Accessors(chain = true)
 public class FormExtractor implements CredentialsExtractor {
 
@@ -45,15 +43,11 @@ public class FormExtractor implements CredentialsExtractor {
                 password = webContext.getRequestParameter(this.passwordParameter);
                 break;
             case QUERY_PARAM:
-                try {
-                    if (WebContextHelper.isQueryStringParameter(webContext, this.usernameParameter)) {
-                        username = webContext.getRequestParameter(this.usernameParameter);
-                    }
-                    if (WebContextHelper.isQueryStringParameter(webContext, this.passwordParameter)) {
-                        password = webContext.getRequestParameter(this.passwordParameter);
-                    }
-                } catch (final Exception e) {
-                    LOGGER.warn(e.getMessage(), e);
+                if (WebContextHelper.isQueryStringParameter(webContext, this.usernameParameter)) {
+                    username = webContext.getRequestParameter(this.usernameParameter);
+                }
+                if (WebContextHelper.isQueryStringParameter(webContext, this.passwordParameter)) {
+                    password = webContext.getRequestParameter(this.passwordParameter);
                 }
                 break;
             case REQUEST_BODY:
