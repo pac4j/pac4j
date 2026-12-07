@@ -47,6 +47,12 @@ public interface HttpConstants {
     /** Constant <code>SCHEME_HTTPS="https"</code> */
     String SCHEME_HTTPS = "https";
 
+    /** Prefix of an absolute HTTP URL. */
+    String HTTP_URL_PREFIX = SCHEME_HTTP + "://";
+
+    /** Prefix of an absolute HTTPS URL. */
+    String HTTPS_URL_PREFIX = SCHEME_HTTPS + "://";
+
     /** Constant <code>DEFAULT_CONNECT_TIMEOUT=500</code> */
     int DEFAULT_CONNECT_TIMEOUT = 500;
 

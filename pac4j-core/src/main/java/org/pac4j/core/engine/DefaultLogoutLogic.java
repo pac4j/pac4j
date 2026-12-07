@@ -3,11 +3,12 @@ package org.pac4j.core.engine;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import org.apache.commons.lang3.Strings;
 import org.pac4j.core.client.Client;
+import org.pac4j.core.client.DirectClient;
 import org.pac4j.core.config.Config;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.FrameworkParameters;
-import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.exception.http.HttpAction;
 import org.pac4j.core.exception.http.NoContentAction;
 import org.pac4j.core.util.HttpActionHelper;
@@ -16,6 +17,8 @@ import org.pac4j.core.util.Pac4jConstants;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
+import static org.pac4j.core.context.HttpConstants.HTTP_URL_PREFIX;
+import static org.pac4j.core.context.HttpConstants.HTTPS_URL_PREFIX;
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
 
@@ -107,13 +110,12 @@ public class DefaultLogoutLogic extends AbstractExceptionAwareLogic implements L
                     LOGGER.debug("Profile: {}", profile);
                     val clientName = profile.getClientName();
                     if (clientName != null) {
-                        val client = configClients.findClient(clientName);
+                        val client = configClients.findClient(clientName).filter(c -> !(c instanceof DirectClient));
                         if (client.isPresent()) {
                             String targetUrl = null;
                             if (redirectUrl != null) {
                                 redirectUrl = enhanceRedirectUrl(ctx, config, client.get(), redirectUrl);
-                                if (redirectUrl.startsWith(HttpConstants.SCHEME_HTTP) ||
-                                    redirectUrl.startsWith(HttpConstants.SCHEME_HTTPS)) {
+                                if (Strings.CI.startsWithAny(redirectUrl, HTTP_URL_PREFIX, HTTPS_URL_PREFIX)) {
                                     targetUrl = redirectUrl;
                                 }
                             }

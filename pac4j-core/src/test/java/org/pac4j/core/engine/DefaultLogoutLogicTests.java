@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.adapter.FrameworkAdapter;
 import org.pac4j.core.client.Clients;
+import org.pac4j.core.client.MockDirectClient;
 import org.pac4j.core.client.MockIndirectClient;
 import org.pac4j.core.config.Config;
 import org.pac4j.core.context.FrameworkParameters;
@@ -168,6 +169,39 @@ public final class DefaultLogoutLogicTests implements TestsConstants {
         assertEquals(302, action.getCode());
         assertEquals(CALLBACK_URL + "?p=" + CALLBACK_URL, ((FoundAction) action).getLocation());
         expectedNProfiles(0);
+    }
+
+    @Test
+    public void testCentralLogoutSkipsDirectClientBeforeIndirectClient() {
+        val directProfile = new CommonProfile();
+        directProfile.setClientName(NAME);
+        val indirectProfile = new CommonProfile();
+        indirectProfile.setClientName(VALUE);
+        val indirectClient = new MockIndirectClient(VALUE);
+        indirectClient.setLogoutActionBuilder((ctx, profile, target) -> Optional.of(new FoundAction(PAC4J_URL)));
+        config.setClients(new Clients(CALLBACK_URL, new MockDirectClient(NAME), indirectClient));
+        profiles.put(NAME, directProfile);
+        profiles.put(VALUE, indirectProfile);
+        addProfilesToContext();
+        centralLogout = true;
+        call();
+        assertEquals(PAC4J_URL, ((FoundAction) action).getLocation());
+        expectedNProfiles(0);
+    }
+
+    @Test
+    public void testCentralLogoutWithUppercaseHttpsScheme() {
+        val profile = new CommonProfile();
+        profile.setClientName(NAME);
+        val client = new MockIndirectClient(NAME);
+        client.setLogoutActionBuilder((ctx, p, targetUrl) -> Optional.of(new FoundAction(CALLBACK_URL + "?p=" + targetUrl)));
+        config.setClients(new Clients(CALLBACK_URL, client));
+        profiles.put(NAME, profile);
+        addProfilesToContext();
+        centralLogout = true;
+        defaultUrl = "HTTPS://example.org/done";
+        call();
+        assertEquals(CALLBACK_URL + "?p=" + defaultUrl, ((FoundAction) action).getLocation());
     }
 
     @Test

@@ -3,6 +3,7 @@ package org.pac4j.core.engine;
 import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.pac4j.core.adapter.FrameworkAdapter;
 import org.pac4j.core.client.Clients;
 import org.pac4j.core.client.IndirectClient;
@@ -17,6 +18,7 @@ import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.exception.http.HttpAction;
 import org.pac4j.core.exception.http.SeeOtherAction;
+import org.pac4j.core.profile.AnonymousProfile;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.util.HttpActionHelper;
 import org.pac4j.core.util.Pac4jConstants;
@@ -167,6 +169,47 @@ public final class DefaultCallbackLogicTests implements TestsConstants {
         } else {
             assertEquals(PAC4J_URL, ((FoundAction) action).getLocation());
         }
+    }
+
+    @Test
+    public void testCallbackUsesConfiguredAnonymousProfileForCancelledLogin() {
+        val client = new MockIndirectClient(NAME, null, Optional.empty(), null);
+        client.setProfileFactoryWhenNotAuthenticated(p -> AnonymousProfile.INSTANCE);
+        config.setClients(new Clients(CALLBACK_URL, client));
+        call();
+        val profiles = (Map<?, ?>) sessionStore.get(context, Pac4jConstants.USER_PROFILES).orElseThrow();
+        assertTrue(profiles.containsValue(AnonymousProfile.INSTANCE));
+    }
+
+    @Test
+    public void testCancelledLoginWithoutProfileFactory() {
+        val client = new MockIndirectClient(NAME, null, Optional.empty(), null);
+        config.setClients(new Clients(CALLBACK_URL, client));
+        call();
+        assertTrue(sessionStore.get(context, Pac4jConstants.USER_PROFILES).isEmpty());
+        assertEquals(Pac4jConstants.DEFAULT_URL_VALUE, ((FoundAction) action).getLocation());
+    }
+
+    @Test
+    public void testMultiProfileCallbackRenewsExistingProfile() {
+        val expired = mock(CommonProfile.class);
+        Mockito.when(expired.isExpired()).thenReturn(true);
+        Mockito.when(expired.getClientName()).thenReturn(VALUE);
+        val renewed = new CommonProfile();
+        renewed.setClientName(VALUE);
+        val previousClient = Mockito.spy(new MockIndirectClient(VALUE));
+        Mockito.doReturn(Optional.of(renewed)).when(previousClient).renewUserProfile(Mockito.any(), Mockito.same(expired));
+        sessionStore.set(context, Pac4jConstants.USER_PROFILES, Map.of(VALUE, expired));
+
+        val profile = new CommonProfile();
+        val client = new MockIndirectClient(NAME, null, Optional.of(new MockCredentials()), profile);
+        client.setMultiProfile(true);
+        config.setClients(new Clients(CALLBACK_URL, previousClient, client));
+        context.addRequestParameter(Pac4jConstants.DEFAULT_CLIENT_NAME_PARAMETER, NAME);
+        call();
+        val profiles = (Map<?, ?>) sessionStore.get(context, Pac4jConstants.USER_PROFILES).orElseThrow();
+        assertSame(renewed, profiles.get(VALUE));
+        assertSame(profile, profiles.get(NAME));
     }
 
     @Test

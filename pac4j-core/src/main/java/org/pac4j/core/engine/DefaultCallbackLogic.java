@@ -89,7 +89,9 @@ public class DefaultCallbackLogic extends AbstractExceptionAwareLogic implements
 
             } else {
 
-                if (credentials != null) {
+                val useFallbackProfileFactory = credentials == null && foundClient instanceof BaseClient client
+                    && client.getProfileFactoryWhenNotAuthenticated() != null;
+                if (credentials != null || useFallbackProfileFactory) {
                     val optProfile = foundClient.getUserProfile(ctx, credentials);
                     LOGGER.debug("optProfile: {}", optProfile);
                     if (optProfile.isPresent()) {
@@ -125,6 +127,7 @@ public class DefaultCallbackLogic extends AbstractExceptionAwareLogic implements
                                    final boolean saveProfileInSession, final boolean multiProfile, final boolean renewSession) {
         val manager = ctx.profileManagerFactory().apply(ctx.webContext(), ctx.sessionStore());
         if (profile != null) {
+            manager.setConfig(config);
             manager.save(saveProfileInSession, profile, multiProfile);
             if (renewSession) {
                 renewSession(ctx, config);
