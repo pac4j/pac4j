@@ -5,6 +5,7 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.val;
+import org.apereo.cas.client.util.CommonUtils;
 import org.pac4j.cas.util.CasProtocolMessages;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.exception.TechnicalException;
@@ -53,17 +54,17 @@ public final class CasProxyReceptor extends IndirectClient {
         setCredentialsExtractorIfUndefined(ctx -> {
             val webContext = ctx.webContext();
             CasProtocolMessages.received(CasProtocolMessages.CAS_SERVER, webContext);
-            // like CommonUtils.readAndRespondToProxyReceptorRequest in CAS client
-            val proxyGrantingTicketIou = webContext.getRequestParameter(PARAM_PROXY_GRANTING_TICKET_IOU);
-            val proxyGrantingTicket = webContext.getRequestParameter(PARAM_PROXY_GRANTING_TICKET);
+            // like WebUtils.readAndRespondToProxyReceptorRequest in CAS client
+            val proxyGrantingTicketIou = webContext.getRequestParameter(PARAM_PROXY_GRANTING_TICKET_IOU).orElse(null);
+            val proxyGrantingTicket = webContext.getRequestParameter(PARAM_PROXY_GRANTING_TICKET).orElse(null);
 
-            if (proxyGrantingTicket.isEmpty() || proxyGrantingTicketIou.isEmpty()) {
+            if (CommonUtils.isBlank(proxyGrantingTicket) || CommonUtils.isBlank(proxyGrantingTicketIou)) {
                 logger.warn("Missing proxyGrantingTicket or proxyGrantingTicketIou -> returns ok");
                 CasProtocolMessages.sent(CasProtocolMessages.CAS_SERVER, "200");
                 throw new OkAction(Pac4jConstants.EMPTY_STRING);
             }
 
-            this.store.set(proxyGrantingTicketIou.get(), proxyGrantingTicket.get());
+            this.store.set(proxyGrantingTicketIou, proxyGrantingTicket);
 
             val proxySuccess = "<?xml version=\"1.0\"?>\n<casClient:proxySuccess xmlns:casClient=\"http://www.yale.edu/tp/casClient\" />";
             CasProtocolMessages.sent(CasProtocolMessages.CAS_SERVER, "200 " + proxySuccess);

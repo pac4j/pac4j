@@ -4,6 +4,7 @@ import lombok.val;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.authorization.generator.AuthorizationGenerator;
+import org.pac4j.core.authorization.generator.DefaultRolesAuthorizationGenerator;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.http.ajax.AjaxRequestResolver;
@@ -78,6 +79,42 @@ public final class ClientsTests implements TestsConstants {
         assertEquals(callbackUrlResolver, facebookClient.getCallbackUrlResolver());
         assertEquals(ajaxRequestResolver, facebookClient.getAjaxRequestResolver());
         assertEquals(authorizationGenerator, facebookClient.getAuthorizationGenerators().get(0));
+    }
+
+    @Test
+    public void testAppendGeneratorsAfterSettingImmutableLists() {
+        val client = newFacebookClient();
+        val clients = new Clients(client);
+        val local = new DefaultRolesAuthorizationGenerator();
+        val shared = new DefaultRolesAuthorizationGenerator();
+        val extra = new DefaultRolesAuthorizationGenerator();
+        client.setAuthorizationGenerators(List.of(local));
+        clients.setAuthorizationGenerators(List.of(shared));
+
+        clients.addAuthorizationGenerator(extra);
+        clients.findAllClients();
+
+        assertEquals(List.of(local, shared, extra), client.getAuthorizationGenerators());
+    }
+
+    @Test
+    public void testConfiguredGeneratorArraysAreCopied() {
+        val client = newFacebookClient();
+        val clients = new Clients(client);
+        val local = new DefaultRolesAuthorizationGenerator();
+        val shared = new DefaultRolesAuthorizationGenerator();
+        val extra = new DefaultRolesAuthorizationGenerator();
+        val localGenerators = new AuthorizationGenerator[] {local};
+        val sharedGenerators = new AuthorizationGenerator[] {shared};
+        client.setAuthorizationGenerators(localGenerators);
+        clients.setAuthorizationGenerators(sharedGenerators);
+        localGenerators[0] = extra;
+        sharedGenerators[0] = extra;
+
+        clients.addAuthorizationGenerator(extra);
+        clients.findAllClients();
+
+        assertEquals(List.of(local, shared, extra), client.getAuthorizationGenerators());
     }
 
     @Test

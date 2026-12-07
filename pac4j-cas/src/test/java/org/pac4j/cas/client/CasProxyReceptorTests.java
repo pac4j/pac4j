@@ -2,14 +2,19 @@ package org.pac4j.cas.client;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.http.HttpAction;
+import org.pac4j.core.exception.http.OkAction;
 import org.pac4j.test.util.TestsHelper;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.test.util.TestsConstants;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * This class tests the {@link CasProxyReceptor} class.
@@ -62,9 +67,26 @@ public final class CasProxyReceptorTests implements TestsConstants {
         client.setCallbackUrl(CALLBACK_URL);
         val context = MockWebContext.create()
             .addRequestParameter(CasProxyReceptor.PARAM_PROXY_GRANTING_TICKET, VALUE)
-            .addRequestParameter(CasProxyReceptor.PARAM_PROXY_GRANTING_TICKET_IOU, VALUE);
-        val action = (HttpAction) TestsHelper.expectException(()
-            -> client.getCredentials(new CallContext(context, new MockSessionStore())));
+            .addRequestParameter(CasProxyReceptor.PARAM_PROXY_GRANTING_TICKET_IOU, KEY);
+        val action = assertThrows(OkAction.class, () -> client.getCredentials(new CallContext(context, new MockSessionStore())));
         assertEquals(200, action.getCode());
+        assertTrue(action.getContent().contains("casClient:proxySuccess"));
+        assertEquals(VALUE, client.getStore().get(KEY).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"'', pgt", "' ', pgt", "iou, ''", "iou, ' '"})
+    public void testBlankTicketParameter(final String iou, final String ticket) {
+        val client = new CasProxyReceptor();
+        client.setCallbackUrl(CALLBACK_URL);
+        val context = MockWebContext.create()
+            .addRequestParameter(CasProxyReceptor.PARAM_PROXY_GRANTING_TICKET_IOU, iou)
+            .addRequestParameter(CasProxyReceptor.PARAM_PROXY_GRANTING_TICKET, ticket);
+        val ctx = new CallContext(context, new MockSessionStore());
+
+        val action = assertThrows(OkAction.class, () -> client.getCredentials(ctx));
+
+        assertEquals("", action.getContent());
+        assertTrue(client.getStore().get(iou).isEmpty());
     }
 }

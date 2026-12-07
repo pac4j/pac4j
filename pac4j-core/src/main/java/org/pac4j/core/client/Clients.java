@@ -206,7 +206,7 @@ public class Clients extends InitializableObject {
      */
     public void setAuthorizationGenerators(final List<AuthorizationGenerator> authorizationGenerators) {
         CommonHelper.assertNotNull("authorizationGenerators", authorizationGenerators);
-        this.authorizationGenerators = authorizationGenerators;
+        this.authorizationGenerators = new ArrayList<>(authorizationGenerators);
     }
 
     /**
@@ -216,7 +216,7 @@ public class Clients extends InitializableObject {
      */
     public void setAuthorizationGenerators(final AuthorizationGenerator... authorizationGenerators) {
         CommonHelper.assertNotNull("authorizationGenerators", authorizationGenerators);
-        this.authorizationGenerators = Arrays.asList(authorizationGenerators);
+        this.authorizationGenerators = new ArrayList<>(Arrays.asList(authorizationGenerators));
     }
 
     /**

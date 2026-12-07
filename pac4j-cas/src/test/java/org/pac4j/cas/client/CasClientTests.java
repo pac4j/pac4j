@@ -2,6 +2,7 @@ package org.pac4j.cas.client;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.pac4j.cas.authorization.DefaultCasAuthorizationGenerator;
 import org.pac4j.cas.config.CasConfiguration;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.WebContext;
@@ -49,6 +50,35 @@ public final class CasClientTests implements TestsConstants {
         val casClient = new CasClient();
         casClient.setCallbackUrl(CALLBACK_URL);
         TestsHelper.initShouldFail(casClient.getConfiguration(), "loginUrl, prefixUrl and restUrl cannot be all blank");
+    }
+
+    @Test
+    public void testInitWithConfiguredAuthorizationGenerators() {
+        val client = new CasClient(LOGIN_URL);
+        client.setCallbackUrl(CALLBACK_URL);
+        val custom = new DefaultCasAuthorizationGenerator("customRememberMe");
+        client.setAuthorizationGenerators(custom);
+
+        client.init();
+
+        val generators = client.getAuthorizationGenerators();
+        assertEquals(2, generators.size());
+        assertSame(custom, generators.getFirst());
+        assertInstanceOf(DefaultCasAuthorizationGenerator.class, generators.getLast());
+        assertNotSame(custom, generators.getLast());
+    }
+
+    @Test
+    public void testReinitKeepsOneDefaultAuthorizationGenerator() {
+        val client = new CasClient(LOGIN_URL);
+        client.setCallbackUrl(CALLBACK_URL);
+        client.init();
+        val generator = client.getAuthorizationGenerators().getFirst();
+
+        client.reinit();
+
+        assertEquals(1, client.getAuthorizationGenerators().size());
+        assertSame(generator, client.getAuthorizationGenerators().getFirst());
     }
 
     @Test
