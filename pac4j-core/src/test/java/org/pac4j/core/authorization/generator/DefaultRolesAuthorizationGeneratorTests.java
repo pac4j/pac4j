@@ -4,6 +4,7 @@ import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.UserProfile;
+import org.pac4j.core.util.Pac4jConstants;
 
 import java.util.Arrays;
 import java.util.List;
@@ -36,6 +37,14 @@ public final class DefaultRolesAuthorizationGeneratorTests {
     @Test
     public void testNullLists() {
         val generator = new DefaultRolesAuthorizationGenerator((List<String>) null);
+        checkEmptyProfile(generator);
+    }
+
+    @Test
+    public void testClearDefaultRoles() {
+        val generator = new DefaultRolesAuthorizationGenerator(DEFAULT_ROLES_ARRAY);
+        generator.setDefaultRoles(Pac4jConstants.EMPTY_STRING);
+
         checkEmptyProfile(generator);
     }
 

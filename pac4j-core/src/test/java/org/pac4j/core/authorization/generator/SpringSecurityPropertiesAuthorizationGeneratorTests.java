@@ -90,6 +90,11 @@ public final class SpringSecurityPropertiesAuthorizationGeneratorTests implement
     }
 
     @Test
+    public void testFormattedSpringAuthorities() {
+        assertEquals(Set.of(ROLE, ROLE2), test(", " + ROLE + ", " + ROLE2 + ", Enabled"));
+    }
+
+    @Test
     public void testTwoRolesDisabled() {
         val roles = test(SEPARATOR + ROLE + SEPARATOR + ROLE2 + SEPARATOR
             + SpringSecurityPropertiesAuthorizationGenerator.DISABLED);

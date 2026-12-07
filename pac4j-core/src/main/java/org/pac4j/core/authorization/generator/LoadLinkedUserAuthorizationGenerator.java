@@ -56,7 +56,7 @@ public class LoadLinkedUserAuthorizationGenerator implements AuthorizationGenera
         val linkedProfile = profileService.findByLinkedId(retrieveProfileId(profile));
 
         if (linkedProfile != null) {
-            return Optional.ofNullable(linkedProfile);
+            return Optional.of(linkedProfile);
         } else {
             if (failIfLinkedUserNotFound) {
                 throw new TechnicalException("No linked account found for: " + profile);

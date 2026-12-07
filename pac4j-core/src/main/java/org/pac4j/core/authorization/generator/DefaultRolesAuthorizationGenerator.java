@@ -5,6 +5,7 @@ import org.pac4j.core.profile.UserProfile;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -39,8 +40,6 @@ public class DefaultRolesAuthorizationGenerator implements AuthorizationGenerato
     public DefaultRolesAuthorizationGenerator(final String[] defaultRoles) {
         if (defaultRoles != null) {
             this.defaultRoles = Arrays.asList(defaultRoles);
-        } else {
-            this.defaultRoles = null;
         }
     }
 
@@ -59,6 +58,6 @@ public class DefaultRolesAuthorizationGenerator implements AuthorizationGenerato
      * @param defaultRolesStr a coma-separated string of role names
      */
     public void setDefaultRoles(final String defaultRolesStr) {
-        this.defaultRoles = Arrays.asList(defaultRolesStr.split(","));
+        this.defaultRoles = defaultRolesStr.isBlank() ? List.of() : Arrays.asList(defaultRolesStr.split(","));
     }
 }

@@ -4,9 +4,12 @@ import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.profile.CommonProfile;
+import org.pac4j.core.util.Pac4jConstants;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -111,5 +114,15 @@ public final class FromAttributesAuthorizationGeneratorTests {
         for(var value : ATTRIB_LIST) {
             assertTrue(roles.contains(value));
         }
+    }
+
+    @Test
+    public void testUsesPopulatedValuesOfAMultivaluedAttribute() {
+        profile.addAttribute("membership", List.of(Pac4jConstants.EMPTY_STRING, "reader"));
+        val generator = new FromAttributesAuthorizationGenerator(List.of("membership"));
+
+        generator.generate(null, profile);
+
+        assertEquals(Set.of("reader"), profile.getRoles());
     }
 }

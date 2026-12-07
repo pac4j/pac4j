@@ -36,13 +36,13 @@ public class SpringSecurityPropertiesAuthorizationGenerator implements Authoriza
                 val parts = value.split(",");
                 val nb = parts.length;
                 if (nb > 1) {
-                    val latest = parts[nb - 1];
-                    if (!DISABLED.equals(latest)) {
-                        final List<String> roles = new ArrayList<>(Arrays.asList(parts));
-                        if (ENABLED.equals(latest)) {
-                            roles.remove(nb - 1);
+                    val latest = parts[nb - 1].trim();
+                    if (!DISABLED.equalsIgnoreCase(latest)) {
+                        val end = ENABLED.equalsIgnoreCase(latest) ? nb - 1 : nb;
+                        final List<String> roles = new ArrayList<>();
+                        for (var i = 1; i < end; i++) {
+                            roles.add(parts[i].trim());
                         }
-                        roles.remove(0);
                         rolesByUsers.put(key, roles);
                     }
                 }

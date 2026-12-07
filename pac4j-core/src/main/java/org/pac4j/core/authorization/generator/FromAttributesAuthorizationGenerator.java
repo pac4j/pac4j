@@ -49,8 +49,6 @@ public class FromAttributesAuthorizationGenerator implements AuthorizationGenera
     public FromAttributesAuthorizationGenerator(final String[] roleAttributes) {
         if (roleAttributes != null) {
             this.roleAttributes = Arrays.asList(roleAttributes);
-        } else {
-            this.roleAttributes = null;
         }
     }
 
@@ -91,6 +89,8 @@ public class FromAttributesAuthorizationGenerator implements AuthorizationGenera
     }
 
     private void addRoleToProfile(final UserProfile profile, final String value) {
-        profile.addRole(value);
+        if (!value.isBlank()) {
+            profile.addRole(value);
+        }
     }
 }
