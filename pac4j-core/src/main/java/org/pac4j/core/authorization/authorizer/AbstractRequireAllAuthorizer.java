@@ -13,12 +13,12 @@ import org.pac4j.core.profile.UserProfile;
  * @since 1.8.1
  */
 @ToString(callSuper = true)
-public abstract class AbstractRequireAllAuthorizer<E extends Object> extends AbstractRequireElementAuthorizer<E> {
+public abstract class AbstractRequireAllAuthorizer<E> extends AbstractRequireElementAuthorizer<E> {
 
     /** {@inheritDoc} */
     @Override
     protected boolean isProfileAuthorized(final WebContext context, final SessionStore sessionStore, final UserProfile profile) {
-        if (elements == null || elements.isEmpty()) {
+        if (elements == null) {
             return true;
         }
         for (val element : elements) {

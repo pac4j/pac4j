@@ -6,6 +6,7 @@ import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.session.SessionStore;
 import org.pac4j.core.profile.UserProfile;
 
+import java.util.Arrays;
 import java.util.Collection;
 
 /**
@@ -40,7 +41,7 @@ public class RequireAnyAttributeAuthorizer extends AbstractRequireAnyAuthorizer<
     /** {@inheritDoc} */
     @Override
     protected boolean check(final WebContext context, final SessionStore sessionStore, final UserProfile profile, final String element) {
-        if (!profile.containsAttribute(element)) {
+        if (element == null || !profile.containsAttribute(element)) {
             return false;
         }
 
@@ -49,12 +50,17 @@ public class RequireAnyAttributeAuthorizer extends AbstractRequireAnyAuthorizer<
         }
 
         val attributeValues = profile.getAttribute(element);
-        if (attributeValues instanceof Collection) {
-            return Collection.class.cast(attributeValues)
-                    .stream()
-                    .anyMatch(v -> v.toString().matches(this.valueToMatch));
+        if (attributeValues instanceof Collection<?> values) {
+            return values.stream().anyMatch(this::matchesValue);
         }
-        return attributeValues.toString().matches(this.valueToMatch);
+        if (attributeValues instanceof String[] values) {
+            return Arrays.stream(values).anyMatch(this::matchesValue);
+        }
+        return matchesValue(attributeValues);
+    }
+
+    private boolean matchesValue(final Object value) {
+        return value != null && value.toString().matches(valueToMatch);
     }
 
     /**

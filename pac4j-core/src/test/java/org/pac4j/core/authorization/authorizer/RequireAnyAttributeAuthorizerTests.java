@@ -11,6 +11,7 @@ import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,6 +44,36 @@ public final class RequireAnyAttributeAuthorizerTests {
         authorizer.setElements("name1");
         profile.addAttribute("name2", "anything-goes-here");
         assertFalse(authorizer.isAuthorized(context, new MockSessionStore(), profiles));
+    }
+
+    @Test
+    public void testNoConfiguredAttributeName() {
+        val authorizer = new RequireAnyAttributeAuthorizer();
+        assertFalse(authorizer.isAuthorized(context, new MockSessionStore(), profiles));
+    }
+
+    @Test
+    public void testMatchesOneValueInAStringArray() {
+        val authorizer = new RequireAnyAttributeAuthorizer("finance");
+        authorizer.setElements("department");
+        profile.addAttribute("department", new String[]{"sales", "finance"});
+        assertTrue(authorizer.isAuthorized(context, new MockSessionStore(), profiles));
+    }
+
+    @Test
+    public void testStringArrayWithoutAMatchingValue() {
+        val authorizer = new RequireAnyAttributeAuthorizer("finance");
+        authorizer.setElements("department");
+        profile.addAttribute("department", new String[]{"sales", null});
+        assertFalse(authorizer.isAuthorized(context, new MockSessionStore(), profiles));
+    }
+
+    @Test
+    public void testMatchesPresentValueInACollectionWithMissingValues() {
+        val authorizer = new RequireAnyAttributeAuthorizer("finance");
+        authorizer.setElements("department");
+        profile.addAttribute("department", Arrays.asList(null, "finance"));
+        assertTrue(authorizer.isAuthorized(context, new MockSessionStore(), profiles));
     }
 
     @Test

@@ -13,7 +13,7 @@ import org.pac4j.core.profile.UserProfile;
  * @since 1.8.1
  */
 @ToString(callSuper = true)
-public abstract class AbstractRequireAnyAuthorizer<E extends Object> extends AbstractRequireElementAuthorizer<E> {
+public abstract class AbstractRequireAnyAuthorizer<E> extends AbstractRequireElementAuthorizer<E> {
 
     /** {@inheritDoc} */
     @Override

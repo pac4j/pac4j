@@ -15,7 +15,7 @@ import java.util.Set;
  * @author Jerome Leleu
  * @since 1.8.1
  */
-public abstract class AbstractRequireElementAuthorizer<E extends Object> extends ProfileAuthorizer {
+public abstract class AbstractRequireElementAuthorizer<E> extends ProfileAuthorizer {
 
     protected Set<E> elements;
 

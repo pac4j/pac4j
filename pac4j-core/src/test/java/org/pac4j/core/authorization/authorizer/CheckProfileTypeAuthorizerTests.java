@@ -51,6 +51,12 @@ public final class CheckProfileTypeAuthorizerTests {
     }
 
     @Test
+    public void testNoConfiguredProfileType() {
+        Authorizer authorizer = new CheckProfileTypeAuthorizer();
+        assertFalse(authorizer.isAuthorized(null, new MockSessionStore(), List.of(new CommonProfile())));
+    }
+
+    @Test
     public void testSuperClassProfileDoesNotMatchASubClassType() {
         Authorizer authorizer = new CheckProfileTypeAuthorizer(FakeProfile1.class);
         final List<UserProfile> profiles = new ArrayList<>();

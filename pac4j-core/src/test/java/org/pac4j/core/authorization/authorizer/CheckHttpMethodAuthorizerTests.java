@@ -44,4 +44,10 @@ public final class CheckHttpMethodAuthorizerTests {
         assertFalse(authorizer.isAuthorized(MockWebContext.create().setRequestMethod(HttpConstants.HTTP_METHOD.DELETE.name()),
             new MockSessionStore(), profiles));
     }
+
+    @Test
+    public void testNoConfiguredMethod() {
+        Authorizer authorizer = new CheckHttpMethodAuthorizer();
+        assertFalse(authorizer.isAuthorized(MockWebContext.create(), new MockSessionStore(), profiles));
+    }
 }
