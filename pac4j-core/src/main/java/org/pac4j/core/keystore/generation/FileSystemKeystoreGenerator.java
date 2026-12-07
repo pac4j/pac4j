@@ -43,14 +43,14 @@ public class FileSystemKeystoreGenerator extends BaseKeystoreGenerator {
         super(keystore, defaultAlias);
     }
 
-    private void writeEncodedCertificateToFile(final File file, final byte[] certificate) {
+    private void writePemToFile(final File file, final String type, final byte[] encoded) {
         if (file.exists()) {
             val res = file.delete();
             logger.debug("Deleted file [{}]:{}", file, res);
         }
         try (var pemWriter = new PemWriter(
             new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8))) {
-            PemObjectGenerator pemObject = new PemObject(file.getName(), certificate);
+            PemObjectGenerator pemObject = new PemObject(type, encoded);
             pemWriter.writeObject(pemObject);
         } catch (final Exception e) {
             logger.error(e.getMessage(), e);
@@ -110,13 +110,13 @@ public class FileSystemKeystoreGenerator extends BaseKeystoreGenerator {
         }
 
         val signingCertEncoded = getSigningBase64CertificatePath();
-        writeEncodedCertificateToFile(signingCertEncoded, certificate.getEncoded());
+        writePemToFile(signingCertEncoded, "CERTIFICATE", certificate.getEncoded());
 
         val signingCertBinary = getSigningBinaryCertificatePath();
         writeBinaryCertificateToFile(signingCertBinary, certificate.getEncoded());
 
         val signingKeyEncoded = getSigningKeyFile();
-        writeEncodedCertificateToFile(signingKeyEncoded, privateKey.getEncoded());
+        writePemToFile(signingKeyEncoded, "PRIVATE KEY", privateKey.getEncoded());
     }
 
     /**
