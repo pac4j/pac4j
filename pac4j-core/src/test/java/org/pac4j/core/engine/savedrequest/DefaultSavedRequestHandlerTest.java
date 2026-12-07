@@ -3,6 +3,8 @@ package org.pac4j.core.engine.savedrequest;
 import lombok.val;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.exception.http.OkAction;
@@ -74,7 +76,7 @@ public class DefaultSavedRequestHandlerTest implements TestsConstants {
     public void testRestoreEmptyString() {
         val context = MockWebContext.create();
         val sessionStore = new MockSessionStore();
-        sessionStore.set(context, Pac4jConstants.REQUESTED_URL, null);
+        sessionStore.set(context, Pac4jConstants.REQUESTED_URL, Pac4jConstants.EMPTY_STRING);
         val action = handler.restore(new CallContext(context, sessionStore), LOGIN_URL);
         assertTrue(action instanceof FoundAction);
         assertEquals(LOGIN_URL, ((FoundAction) action).getLocation());
@@ -113,6 +115,19 @@ public class DefaultSavedRequestHandlerTest implements TestsConstants {
         assertTrue(action instanceof SeeOtherAction);
         assertEquals(PAC4J_URL, ((SeeOtherAction) action).getLocation());
         assertFalse(sessionStore.get(context, Pac4jConstants.REQUESTED_URL).isPresent());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "POST"})
+    public void testRestoreSeeOtherAction(final String callbackMethod) {
+        val context = MockWebContext.create().setRequestMethod("POST");
+        val sessionStore = new MockSessionStore();
+        val redirect = HttpActionHelper.buildRedirectUrlAction(context, PAC4J_URL);
+        sessionStore.set(context, Pac4jConstants.REQUESTED_URL, redirect);
+        context.setRequestMethod(callbackMethod);
+        val action = handler.restore(new CallContext(context, sessionStore), LOGIN_URL);
+        assertEquals(PAC4J_URL, assertInstanceOf(SeeOtherAction.class, action).getLocation());
+        assertTrue(sessionStore.get(context, Pac4jConstants.REQUESTED_URL).isEmpty());
     }
 
     @Test

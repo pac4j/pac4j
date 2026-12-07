@@ -62,10 +62,10 @@ public class DefaultSavedRequestHandler implements SavedRequestHandler {
         if (optRequestedUrl.isPresent()) {
             sessionStore.set(webContext, Pac4jConstants.REQUESTED_URL, null);
             val requestedUrl = optRequestedUrl.get();
-            if (requestedUrl instanceof String) {
-                requestedAction = new FoundAction((String) requestedUrl);
-            } else if (requestedUrl instanceof RedirectionAction) {
-                requestedAction = (RedirectionAction) requestedUrl;
+            if (requestedUrl instanceof String location && !location.isEmpty()) {
+                requestedAction = new FoundAction(location);
+            } else if (requestedUrl instanceof RedirectionAction redirection) {
+                requestedAction = redirection;
             }
         }
         if (requestedAction == null) {
@@ -73,10 +73,11 @@ public class DefaultSavedRequestHandler implements SavedRequestHandler {
         }
 
         LOGGER.debug("requestedAction: {}", requestedAction);
-        if (requestedAction instanceof FoundAction) {
-            return HttpActionHelper.buildRedirectUrlAction(webContext, ((FoundAction) requestedAction).getLocation());
-        } else {
-            return HttpActionHelper.buildFormPostContentAction(webContext, ((OkAction) requestedAction).getContent());
+        if (requestedAction instanceof FoundAction found) {
+            return HttpActionHelper.buildRedirectUrlAction(webContext, found.getLocation());
+        } else if (requestedAction instanceof OkAction ok) {
+            return HttpActionHelper.buildFormPostContentAction(webContext, ok.getContent());
         }
+        return requestedAction;
     }
 }
