@@ -4,6 +4,7 @@ import lombok.*;
 import lombok.experimental.Accessors;
 import org.apache.commons.lang3.StringUtils;
 import org.apereo.cas.client.ssl.HttpURLConnectionFactory;
+import org.apereo.cas.client.util.CommonUtils;
 import org.apereo.cas.client.util.PrivateKeyUtils;
 import org.apereo.cas.client.validation.*;
 import org.pac4j.cas.client.CasProxyReceptor;
@@ -23,6 +24,8 @@ import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.util.*;
+
+import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 
 /**
  * CAS configuration.
@@ -155,20 +158,17 @@ public class CasConfiguration extends BaseClientConfiguration {
      * <p>initializeClientConfiguration.</p>
      */
     protected void initializeClientConfiguration() {
-        if (this.prefixUrl != null && !this.prefixUrl.endsWith("/")) {
-            this.prefixUrl += "/";
-        }
-        if (StringUtils.isBlank(this.prefixUrl)) {
+        if (StringUtils.isBlank(this.prefixUrl) && StringUtils.isNotBlank(this.loginUrl)) {
             this.prefixUrl = this.loginUrl.replaceFirst("/login$", "/");
-        } else if (StringUtils.isBlank(this.loginUrl)) {
-            this.loginUrl = this.prefixUrl + "login";
         }
-        if (StringUtils.isBlank(restUrl)) {
-            restUrl = prefixUrl;
-            if (!restUrl.endsWith("/")) {
-                restUrl += "/";
+        if (StringUtils.isNotBlank(this.prefixUrl)) {
+            this.prefixUrl = CommonUtils.addTrailingSlash(this.prefixUrl);
+            if (StringUtils.isBlank(this.loginUrl)) {
+                this.loginUrl = this.prefixUrl + "login";
             }
-            restUrl += "v1/tickets";
+            if (StringUtils.isBlank(this.restUrl)) {
+                this.restUrl = this.prefixUrl + "v1/tickets";
+            }
         }
     }
 
@@ -328,7 +328,7 @@ public class CasConfiguration extends BaseClientConfiguration {
      */
     public String computeFinalLoginUrl(final WebContext context) {
         init();
-
+        assertNotBlank("loginUrl", this.loginUrl);
         return urlResolver.compute(this.loginUrl, context);
     }
 
@@ -340,7 +340,7 @@ public class CasConfiguration extends BaseClientConfiguration {
      */
     public String computeFinalPrefixUrl(final WebContext context) {
         init();
-
+        assertNotBlank("prefixUrl", this.prefixUrl);
         return urlResolver.compute(this.prefixUrl, context);
     }
 
