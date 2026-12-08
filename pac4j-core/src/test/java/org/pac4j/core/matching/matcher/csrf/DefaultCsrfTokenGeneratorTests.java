@@ -10,6 +10,7 @@ import org.pac4j.core.context.session.SessionStore;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.context.MockWebContext;
 
+import java.time.Duration;
 import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,6 +41,20 @@ public final class DefaultCsrfTokenGeneratorTests {
         val generator = new DefaultCsrfTokenGenerator();
         generator.setRotateTokens(true);
         internalTest(generator, true);
+    }
+
+    @Test
+    public void testThirtyDayLifetime() {
+        val lifetime = Duration.ofDays(30);
+        val generator = new DefaultCsrfTokenGenerator().setTtlInSeconds(Math.toIntExact(lifetime.toSeconds()));
+        val context = MockWebContext.create();
+        final SessionStore sessionStore = new MockSessionStore();
+        val before = System.currentTimeMillis();
+        generator.get(context, sessionStore);
+        val after = System.currentTimeMillis();
+
+        val expiration = (Long) sessionStore.get(context, Pac4jConstants.CSRF_TOKEN_EXPIRATION_DATE).orElseThrow();
+        assertTrue(expiration >= before + lifetime.toMillis() && expiration <= after + lifetime.toMillis());
     }
 
     @Test

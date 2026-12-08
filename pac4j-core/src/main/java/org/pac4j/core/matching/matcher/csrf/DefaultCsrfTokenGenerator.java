@@ -47,7 +47,7 @@ public class DefaultCsrfTokenGenerator implements CsrfTokenGenerator {
         if (optCurrentToken.isEmpty() || rotateTokens || isExpired(context, sessionStore)) {
             token = CommonHelper.randomString(32);
             LOGGER.debug("generated CSRF token: {} for current URL: {}", token, context.getFullRequestURL());
-            val expirationDate = new Date().getTime() + ttlInSeconds * 1000;
+            val expirationDate = new Date().getTime() + ttlInSeconds * 1000L;
 
             sessionStore.set(context, Pac4jConstants.CSRF_TOKEN, token);
             sessionStore.set(context, Pac4jConstants.CSRF_TOKEN_EXPIRATION_DATE, expirationDate);
