@@ -83,6 +83,24 @@ public final class ProfileManagerTests {
     }
 
     @Test
+    public void testBuildRenewsProfileWithConfiguredClient() {
+        val expired = Mockito.mock(CommonProfile.class);
+        Mockito.when(expired.isExpired()).thenReturn(true);
+        Mockito.when(expired.getClientName()).thenReturn(CLIENT1);
+        profileManager.save(true, expired, false);
+        val client = Mockito.mock(BaseClient.class);
+        Mockito.when(client.getName()).thenReturn(CLIENT1);
+        Mockito.when(client.renewUserProfile(any(), eq(expired))).thenReturn(Optional.of(profile1));
+        val config = new Config(client)
+            .setWebContextFactory(p -> context)
+            .setSessionStoreFactory(p -> sessionStore)
+            .setProfileManagerFactory(ProfileManager::new);
+
+        val manager = config.getProfileManagerFactory().build(config, Mockito.mock(FrameworkParameters.class));
+        assertEquals(Optional.of(profile1), manager.getProfile());
+    }
+
+    @Test
     public void testGetNullProfile() {
         assertFalse(profileManager.getProfile().isPresent());
     }

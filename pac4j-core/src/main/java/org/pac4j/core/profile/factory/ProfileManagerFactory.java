@@ -32,6 +32,8 @@ public interface ProfileManagerFactory extends BiFunction<WebContext, SessionSto
     default ProfileManager build(final Config config, final FrameworkParameters parameters) {
         val context = config.getWebContextFactory().newContext(parameters);
         val sessionStore = config.getSessionStoreFactory().newSessionStore(parameters);
-        return apply(context, sessionStore);
+        val manager = apply(context, sessionStore);
+        manager.setConfig(config);
+        return manager;
     }
 }
