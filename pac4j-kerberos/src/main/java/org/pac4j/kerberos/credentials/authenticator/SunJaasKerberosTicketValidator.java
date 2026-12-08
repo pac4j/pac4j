@@ -17,7 +17,6 @@ import javax.security.auth.login.LoginException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.Principal;
 import java.security.PrivilegedActionException;
@@ -99,8 +98,8 @@ public class SunJaasKerberosTicketValidator extends InitializableObject implemen
         if (keyTabLocationAsString.startsWith("file:")) {
             try {
                 // Convert to URI to handle spaces safely without breaking %
-                Path p = Paths.get(new URI(keyTabLocationAsString));
-                return p.toString();
+                var uri = new URI(keyTabLocationAsString);
+                return uri.isOpaque() ? uri.getSchemeSpecificPart() : Paths.get(uri).toString();
             } catch (URISyntaxException e) {
                 // Fallback: strip "file:" and replace only %20
                 return keyTabLocationAsString.substring(5).replace("%20", " ");
@@ -164,33 +163,40 @@ public class SunJaasKerberosTicketValidator extends InitializableObject implemen
      * which belongs to the service principal and was loaded out of the keytab during startup.
      */
     private class KerberosValidateAction implements PrivilegedExceptionAction<KerberosTicketValidation> {
-        byte[] kerberosTicket;
+        private final byte[] kerberosTicket;
 
         public KerberosValidateAction(byte[] kerberosTicket) {
             this.kerberosTicket = kerberosTicket;
         }
 
         @Override
-        public KerberosTicketValidation run() throws Exception {
-            var responseToken = new byte[0];
-            GSSName gssName = null;
+        public KerberosTicketValidation run() throws GSSException {
             var context = GSSManager.getInstance().createContext((GSSCredential) null);
-            var first = true;
-            while (!context.isEstablished()) {
-                if (first) {
-                    kerberosTicket = tweakJdkRegression(kerberosTicket);
+            final KerberosTicketValidation result;
+            try {
+                var ticket = tweakJdkRegression(kerberosTicket);
+                byte[] responseToken;
+                GSSName gssName;
+                do {
+                    responseToken = context.acceptSecContext(ticket, 0, ticket.length);
+                    gssName = context.getSrcName();
+                    if (gssName == null) {
+                        throw new BadCredentialsException("GSSContext name of the context initiator is null");
+                    }
+                } while (!context.isEstablished());
+                result = new KerberosTicketValidation(gssName.toString(), servicePrincipal, responseToken, context);
+            } catch (GSSException | RuntimeException e) {
+                try {
+                    context.dispose();
+                } catch (GSSException cleanupFailure) {
+                    e.addSuppressed(cleanupFailure);
                 }
-                responseToken = context.acceptSecContext(kerberosTicket, 0, kerberosTicket.length);
-                gssName = context.getSrcName();
-                if (gssName == null) {
-                    throw new BadCredentialsException("GSSContext name of the context initiator is null");
-                }
-                first = false;
+                throw e;
             }
             if (!holdOnToGSSContext) {
                 context.dispose();
             }
-            return new KerberosTicketValidation(gssName.toString(), servicePrincipal, responseToken, context);
+            return result;
         }
     }
 
@@ -228,7 +234,7 @@ public class SunJaasKerberosTicketValidator extends InitializableObject implemen
 
     }
 
-    private static byte[] tweakJdkRegression(byte[] token) throws GSSException {
+    private static byte[] tweakJdkRegression(byte[] token) {
 
 //      Due to regression in 8u40/8u45 described in
 //      https://bugs.openjdk.java.net/browse/JDK-8078439

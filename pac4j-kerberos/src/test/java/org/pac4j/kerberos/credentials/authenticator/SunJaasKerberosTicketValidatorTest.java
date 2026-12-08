@@ -1,8 +1,18 @@
 package org.pac4j.kerberos.credentials.authenticator;
 
+import lombok.val;
+import org.ietf.jgss.GSSContext;
+import org.ietf.jgss.GSSCredential;
+import org.ietf.jgss.GSSException;
+import org.ietf.jgss.GSSManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.pac4j.core.exception.BadCredentialsException;
+import org.springframework.core.io.DefaultResourceLoader;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * Unit tests for {@link SunJaasKerberosTicketValidator#normalizeKeyTabPath(String)}.
@@ -20,6 +30,32 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @author Valentin Popov valentin@dataocean.ru
  */
 public class SunJaasKerberosTicketValidatorTest {
+
+    @Test
+    void testRelativeKeyTabResource() throws Exception {
+        val resource = new DefaultResourceLoader().getResource("file:relative.keytab");
+        assertEquals("relative.keytab", SunJaasKerberosTicketValidator.normalizeKeyTabPath(resource.getURL().toExternalForm()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void testReleasesContextWhenProviderFails(boolean holdOnToContext) throws GSSException {
+        val validator = spy(new SunJaasKerberosTicketValidator());
+        doNothing().when(validator).init();
+        validator.setHoldOnToGSSContext(holdOnToContext);
+        val manager = mock(GSSManager.class);
+        val context = mock(GSSContext.class);
+        val ticket = new byte[]{1, 2, 3};
+        val failure = new GSSException(GSSException.FAILURE);
+        when(manager.createContext((GSSCredential) null)).thenReturn(context);
+        when(context.acceptSecContext(ticket, 0, ticket.length)).thenThrow(failure);
+        try (val managers = mockStatic(GSSManager.class)) {
+            managers.when(GSSManager::getInstance).thenReturn(manager);
+            val error = assertThrows(BadCredentialsException.class, () -> validator.validateTicket(ticket));
+            assertSame(failure, error.getCause().getCause());
+            verify(context).dispose();
+        }
+    }
 
     /**
      * Tests normalization of a file URI containing literal spaces in the path.

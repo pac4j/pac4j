@@ -40,7 +40,7 @@ public class KerberosAuthenticator implements Authenticator {
     @Override
     public Optional<Credentials> validate(final CallContext ctx, final Credentials cred) {
         val credentials = (KerberosCredentials) cred;
-        logger.trace("Try to validate Kerberos Token: {}", credentials.getKerberosTicketAsString());
+        logger.debug("Validating Kerberos ticket");
         val ticketValidation = this.ticketValidator.validateTicket(credentials.getKerberosTicket());
         logger.debug("Kerberos Token validated");
 

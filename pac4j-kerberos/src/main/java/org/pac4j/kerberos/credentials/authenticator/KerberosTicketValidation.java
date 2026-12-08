@@ -51,10 +51,10 @@ public class KerberosTicketValidation {
     /**
      * <p>responseToken.</p>
      *
-     * @return an array of {@code byte} objects
+     * @return a copy of the response token, or {@code null} if none was generated
      */
     public byte[] responseToken() {
-        return responseToken.clone();
+        return responseToken != null ? responseToken.clone() : null;
     }
 
     /**
