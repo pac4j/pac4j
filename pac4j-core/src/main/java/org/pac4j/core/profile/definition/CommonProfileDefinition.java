@@ -49,10 +49,10 @@ public class CommonProfileDefinition extends ProfileDefinition {
         primary(FIRST_NAME, Converters.STRING);
         primary(FAMILY_NAME, Converters.STRING);
         primary(DISPLAY_NAME, Converters.STRING);
-        primary(GENDER, new ChainingConverter(List.of(Converters.GENDER, Converters.STRING)));
+        primary(GENDER, Converters.GENDER);
         primary(LOCALE, new ChainingConverter(List.of(Converters.LOCALE, Converters.STRING)));
-        primary(PICTURE_URL, new ChainingConverter(List.of(Converters.URL, Converters.STRING)));
-        primary(PROFILE_URL, new ChainingConverter(List.of(Converters.URL, Converters.STRING)));
+        primary(PICTURE_URL, Converters.URL);
+        primary(PROFILE_URL, Converters.URL);
         primary(LOCATION, Converters.STRING);
         primary(Pac4jConstants.USERNAME, Converters.STRING);
     }

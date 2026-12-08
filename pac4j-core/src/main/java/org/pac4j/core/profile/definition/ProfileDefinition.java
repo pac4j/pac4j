@@ -85,7 +85,7 @@ public abstract class ProfileDefinition {
      * @return a {@link Object} object
      */
     protected Object getParameter(final Object[] parameters, final int num) {
-        if (parameters != null && parameters.length >= num) {
+        if (parameters != null && num >= 0 && num < parameters.length) {
             return parameters[num];
         } else {
             return null;
@@ -155,7 +155,9 @@ public abstract class ProfileDefinition {
      * @param converter converter
      */
     protected void primary(final String name, final AttributeConverter converter) {
-        primaryAttributes.add(name);
+        if (!primaryAttributes.contains(name)) {
+            primaryAttributes.add(name);
+        }
         converters.put(name, converter);
     }
 
@@ -166,7 +168,9 @@ public abstract class ProfileDefinition {
      * @param converter converter
      */
     protected void secondary(final String name, final AttributeConverter converter) {
-        secondaryAttributes.add(name);
+        if (!secondaryAttributes.contains(name)) {
+            secondaryAttributes.add(name);
+        }
         converters.put(name, converter);
     }
 }

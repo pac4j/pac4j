@@ -2,9 +2,15 @@ package org.pac4j.core.profile.definition;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.profile.AttributeLocation;
 import org.pac4j.core.profile.BasicUserProfile;
 import org.pac4j.core.profile.CommonProfile;
+import org.pac4j.core.profile.converter.AttributeConverter;
+
+import java.util.ArrayList;
+import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,6 +36,39 @@ public class CommonProfileDefinitionTest {
         val profile = definition.newProfile(BasicUserProfile.class.getName() + "#");
         assertFalse(profile instanceof CommonProfile);
         assertTrue(profile instanceof BasicUserProfile);
+    }
+
+    @Test
+    public void testRestoreWithoutTypedIdUsesConfiguredFactory() {
+        val expected = new BasicUserProfile();
+        val definition = new CommonProfileDefinition(parameters -> expected);
+        definition.setRestoreProfileFromTypedId(true);
+        assertSame(expected, definition.newProfile());
+    }
+
+    @Test
+    public void testMissingOptionalParameterAfterId() {
+        val definition = new CommonProfileDefinition();
+        assertNull(definition.getParameter(new Object[] {"sample-id"}, 1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void testRedefiningAttributeKeepsPositionAndUpdatesConverter(final boolean primary) {
+        val definition = new CommonProfileDefinition();
+        val names = primary ? definition.getPrimaryAttributes() : definition.getSecondaryAttributes();
+        val expected = new ArrayList<>(names);
+        expected.add("contact");
+        expected.add("address");
+        final BiConsumer<String, AttributeConverter> register = primary ? definition::primary : definition::secondary;
+        register.accept("contact", value -> "original");
+        register.accept("address", value -> value);
+        register.accept("contact", value -> "updated");
+
+        assertEquals(expected, names);
+        val profile = definition.newProfile();
+        definition.convertAndAdd(profile, AttributeLocation.PROFILE_ATTRIBUTE, "contact", "name");
+        assertEquals("updated", profile.getAttribute("contact"));
     }
 
     @Test
