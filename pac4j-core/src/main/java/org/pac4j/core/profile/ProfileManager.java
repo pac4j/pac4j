@@ -119,14 +119,14 @@ public class ProfileManager {
      * @param readFromSession a boolean
      */
     protected void removeOrRenewExpiredProfiles(final LinkedHashMap<String, UserProfile> profiles, final boolean readFromSession) {
-        var profilesUpdated = false;
+        val expiredKeys = new HashSet<String>();
         for (Iterator<Map.Entry<String, UserProfile>> profileIterator = profiles.entrySet().iterator(); profileIterator.hasNext(); ) {
             val entry= profileIterator.next();
             val key = entry.getKey();
             val profile = entry.getValue();
             if (profile.isExpired()) {
                 LOGGER.debug("Expired profile: {}", profile);
-                profilesUpdated = true;
+                expiredKeys.add(key);
                 boolean removeEntry = true;
                 if (config != null && profile.getClientName() != null) {
                     val client = config.getClients().findClient(profile.getClientName());
@@ -147,9 +147,26 @@ public class ProfileManager {
                     profileIterator.remove();
             }
         }
-        if (profilesUpdated) {
-            saveAll(profiles, readFromSession);
+        if (!expiredKeys.isEmpty()) {
+            saveUpdatedProfiles(profiles, expiredKeys, readFromSession);
         }
+    }
+
+    private void saveUpdatedProfiles(final LinkedHashMap<String, UserProfile> profiles,
+                                     final Set<String> expiredKeys, final boolean readFromSession) {
+        if (readFromSession) {
+            val stored = (Map<String, UserProfile>) sessionStore.get(context, Pac4jConstants.USER_PROFILES).orElse(null);
+            if (stored != null && !Collections.disjoint(stored.keySet(), expiredKeys)) {
+                if (stored.keySet().containsAll(profiles.keySet())) {
+                    saveAll(profiles, true);
+                    return;
+                }
+                val sessionProfiles = new LinkedHashMap<>(profiles);
+                sessionProfiles.keySet().retainAll(stored.keySet());
+                saveAll(sessionProfiles, true);
+            }
+        }
+        saveAll(profiles, false);
     }
 
     /**

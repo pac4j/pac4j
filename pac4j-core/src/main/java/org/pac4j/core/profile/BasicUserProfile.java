@@ -1,22 +1,14 @@
 package org.pac4j.core.profile;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.ToString;
+import lombok.*;
 import lombok.experimental.Accessors;
-import lombok.val;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.Pac4jConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.Externalizable;
-import java.io.IOException;
-import java.io.ObjectInput;
-import java.io.ObjectOutput;
-import java.io.Serial;
+import java.io.*;
 import java.security.Principal;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -376,9 +368,9 @@ public class BasicUserProfile implements UserProfile, Externalizable {
      *
      * @param roles a {@link Set} object
      */
-    public void setRoles(Set<String> roles) {
+    public void setRoles(final Set<String> roles) {
         CommonHelper.assertNotNull("roles", roles);
-        this.roles = roles;
+        this.roles = new LinkedHashSet<>(roles);
     }
 
     /** {@inheritDoc} */
@@ -400,7 +392,7 @@ public class BasicUserProfile implements UserProfile, Externalizable {
         this.attributes = (Map<String, Object>) in.readObject();
         this.authenticationAttributes = (Map<String, Object>) in.readObject();
         this.isRemembered = in.readBoolean();
-        this.roles = (Set<String>) in.readObject();
+        this.roles = new LinkedHashSet<>((Set<String>) in.readObject());
         this.clientName = (String) in.readObject();
         this.linkedId = (String) in.readObject();
     }

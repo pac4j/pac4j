@@ -102,6 +102,44 @@ public final class ProfileManagerTests {
     }
 
     @Test
+    public void testExpiredRequestProfileDoesNotCreateSession() {
+        val expired = Mockito.mock(CommonProfile.class);
+        Mockito.when(expired.isExpired()).thenReturn(true);
+        profileManager.save(false, expired, false);
+
+        assertTrue(profileManager.getProfiles().isEmpty());
+        assertTrue(sessionStore.getSessionId(context, false).isEmpty());
+    }
+
+    @Test
+    public void testExpiringSessionProfilePreservesRequestOnlyProfile() {
+        val expired = Mockito.mock(CommonProfile.class);
+        Mockito.when(expired.isExpired()).thenReturn(true);
+        Mockito.when(expired.getClientName()).thenReturn(CLIENT2);
+        profileManager.save(true, expired, false);
+        profileManager.save(false, profile1, false);
+
+        assertEquals(List.of(profile1), profileManager.getProfiles());
+        assertTrue(new ProfileManager(MockWebContext.create(), sessionStore).getProfiles().isEmpty());
+    }
+
+    @Test
+    public void testRenewedRequestProfileStaysInRequest() {
+        profileManager.save(true, profile2, false);
+        val expired = Mockito.mock(CommonProfile.class);
+        Mockito.when(expired.isExpired()).thenReturn(true);
+        Mockito.when(expired.getClientName()).thenReturn(CLIENT1);
+        val client = Mockito.mock(BaseClient.class);
+        Mockito.when(client.getName()).thenReturn(CLIENT1);
+        Mockito.when(client.renewUserProfile(any(), eq(expired))).thenReturn(Optional.of(profile1));
+        profileManager.setConfig(new Config(client));
+        profileManager.save(false, expired, false);
+
+        assertEquals(List.of(profile1, profile2), profileManager.getProfiles());
+        assertEquals(List.of(profile2), new ProfileManager(MockWebContext.create(), sessionStore).getProfiles());
+    }
+
+    @Test
     public void testGetOneExpiredProfileFromSession() {
         profile1 = Mockito.mock(CommonProfile.class);
         Mockito.when(profile1.getId()).thenReturn(ID1);

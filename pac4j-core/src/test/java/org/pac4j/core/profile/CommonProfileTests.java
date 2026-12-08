@@ -3,12 +3,15 @@ package org.pac4j.core.profile;
 import lombok.val;
 import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.definition.CommonProfileDefinition;
 import org.pac4j.core.util.Pac4jConstants;
+import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.test.util.TestsHelper;
 import org.pac4j.test.util.TestsConstants;
 
+import java.io.ObjectInput;
 import java.net.URISyntaxException;
 import java.util.*;
 
@@ -212,6 +215,37 @@ public final class CommonProfileTests implements TestsConstants {
         profile.addRole(ROLE1);
         assertEquals(1, profile.getRoles().size());
         assertTrue(profile.getRoles().contains(ROLE1));
+    }
+
+    @Test
+    public void testAddRolesAfterSettingImmutableRoles() {
+        val profile = new CommonProfile();
+        profile.setRoles(Set.of(ROLE1));
+        profile.addRole("role2");
+        profile.addRoles(List.of("role3"));
+        assertEquals(Set.of(ROLE1, "role2", "role3"), profile.getRoles());
+    }
+
+    @Test
+    public void testReadPreviouslyStoredImmutableRoles() throws Exception {
+        val savedRoles = Collections.unmodifiableSet(new LinkedHashSet<>(List.of("role2", ROLE1)));
+        val input = Mockito.mock(ObjectInput.class);
+        Mockito.when(input.readObject()).thenReturn(ID, new HashMap<>(), new HashMap<>(), savedRoles, null, null);
+        val profile = new CommonProfile();
+        profile.readExternal(input);
+
+        profile.addRole("role3");
+        assertEquals(List.of("role2", ROLE1, "role3"), List.copyOf(profile.getRoles()));
+    }
+
+    @Test
+    public void testDateAtEpochAfterJsonRoundTrip() {
+        val profile = new CommonProfile();
+        val date = new Date(0L);
+        profile.addAttribute(KEY, date);
+        val serializer = new JsonSerializer(CommonProfile.class);
+        val restored = (CommonProfile) serializer.deserializeFromString(serializer.serializeToString(profile));
+        assertEquals(date, restored.getAttributeAsDate(KEY));
     }
 
     @Test

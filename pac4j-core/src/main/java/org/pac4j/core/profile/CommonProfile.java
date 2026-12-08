@@ -191,15 +191,10 @@ public class CommonProfile extends BasicUserProfile {
      */
     protected Date getAttributeAsDate(final String name) {
         val value = getAttribute(name);
-        // it should be a Date, but in case it's a Long (Vertx issue with profiles serialized to JSON and restored)
-        if (value instanceof Long l) {
-            return new Date(l);
+        // JSON serializers can restore dates as numeric timestamps.
+        if (value instanceof Number timestamp) {
+            return new Date(timestamp.longValue());
         }
-        else if (value instanceof Double d) {
-            return new Date(d.longValue());
-        }
-        else {
-            return (Date) getAttribute(name);
-        }
+        return (Date) value;
     }
 }
