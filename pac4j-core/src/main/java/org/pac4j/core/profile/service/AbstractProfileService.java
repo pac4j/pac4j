@@ -149,7 +149,11 @@ public abstract class AbstractProfileService<U extends CommonProfile> extends Pr
             }
             storageAttributes.put(getPasswordAttribute(), encodedPassword);
         }
-        storageAttributes.put(SERIALIZED_PROFILE, serializer.serializeToString(profile));
+        val serializedProfile = serializer.serializeToString(profile);
+        if (serializedProfile == null) {
+            throw new TechnicalException("Could not serialize profile.");
+        }
+        storageAttributes.put(SERIALIZED_PROFILE, serializedProfile);
         return storageAttributes;
     }
 

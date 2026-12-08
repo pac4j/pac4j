@@ -4,12 +4,15 @@ import lombok.val;
 import org.apache.shiro.authc.credential.DefaultPasswordService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.UsernamePasswordCredentials;
 import org.pac4j.core.credentials.password.PasswordEncoder;
 import org.pac4j.core.credentials.password.ShiroPasswordEncoder;
 import org.pac4j.core.exception.AccountNotFoundException;
+import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.CommonProfile;
+import org.pac4j.core.util.serializer.Serializer;
 import org.pac4j.test.util.TestsConstants;
 
 import java.util.Arrays;
@@ -73,6 +76,45 @@ public final class InMemoryProfileServiceTests implements TestsConstants {
             val credentials = new UsernamePasswordCredentials(BAD_USERNAME, PASSWORD);
             inMemoryProfileService.validate(new CallContext(null, null), credentials);
         });
+    }
+
+    @Test
+    public void shouldUseConfiguredSerializerAcrossInitialization() {
+        val service = new InMemoryProfileService<CommonProfile>(x -> new CommonProfile());
+        service.setPasswordEncoder(PASSWORD_ENCODER);
+        val serializer = Mockito.mock(Serializer.class);
+        val profile = new CommonProfile();
+        profile.build(TEST_ID, Map.of(USERNAME, TEST_USER));
+        Mockito.when(serializer.serializeToString(profile)).thenReturn("stored-profile");
+        Mockito.when(serializer.deserializeFromString("stored-profile")).thenReturn(profile);
+        service.setSerializer(serializer);
+
+        service.create(profile, TEST_PASS);
+        assertEquals("stored-profile", service.profiles.get(TEST_ID).get(AbstractProfileService.SERIALIZED_PROFILE));
+        service.reinit();
+        assertSame(profile, service.findById(TEST_ID));
+    }
+
+    @Test
+    public void shouldRejectCreateWhenSerializationFails() {
+        val profile = new CommonProfile();
+        profile.build(TEST_ID, Map.of(USERNAME, TEST_USER));
+        inMemoryProfileService.setSerializer(Mockito.mock(Serializer.class));
+
+        assertThrows(TechnicalException.class, () -> inMemoryProfileService.create(profile, TEST_PASS));
+        assertNull(inMemoryProfileService.findById(TEST_ID));
+    }
+
+    @Test
+    public void shouldKeepStoredProfileWhenUpdateSerializationFails() {
+        val profile = inMemoryProfileService.findById(IDPERSON1);
+        profile.addAttribute(FIRSTNAME, "Updated");
+        val serializer = inMemoryProfileService.getSerializer();
+        inMemoryProfileService.setSerializer(Mockito.mock(Serializer.class));
+
+        assertThrows(TechnicalException.class, () -> inMemoryProfileService.update(profile, null));
+        inMemoryProfileService.setSerializer(serializer);
+        assertEquals(FIRSTNAME_VALUE, inMemoryProfileService.findById(IDPERSON1).getAttribute(FIRSTNAME));
     }
 
     @Test

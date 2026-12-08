@@ -44,6 +44,7 @@ public class InMemoryProfileService<U extends CommonProfile> extends AbstractPro
     public InMemoryProfileService(final Map<String,Map<String,Object>> profiles, final ProfileFactory profileFactory) {
         this.profiles = profiles;
         this.profileFactory = profileFactory;
+        super.setSerializer(new JsonSerializer(CommonProfile.class));
     }
 
     /** {@inheritDoc} */
@@ -52,8 +53,6 @@ public class InMemoryProfileService<U extends CommonProfile> extends AbstractPro
         assertNotNull("passwordEncoder", getPasswordEncoder());
 
         setProfileDefinitionIfUndefined(new CommonProfileDefinition(profileFactory));
-        setSerializer(new JsonSerializer(CommonProfile.class));
-
         super.internalInit(forceReinit);
     }
 
