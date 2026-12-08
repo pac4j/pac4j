@@ -65,6 +65,11 @@ public class DigestCredentials extends TokenCredentials {
         this.httpMethod = httpMethod;
     }
 
+    @EqualsAndHashCode.Include
+    private String response() {
+        return getToken();
+    }
+
     /**
      * This calculates the server digest value based on user stored password. If the server stores password in clear format
      * then passwordAlreadyEncoded should be false. If the server stores the password in ha1, digest then the
