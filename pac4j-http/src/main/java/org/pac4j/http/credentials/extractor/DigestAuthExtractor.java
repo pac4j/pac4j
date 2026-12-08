@@ -12,12 +12,12 @@ import org.pac4j.core.credentials.extractor.HeaderExtractor;
 import org.pac4j.core.exception.CredentialsException;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.http.credentials.DigestCredentials;
-import java.util.ArrayList;
 
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 
 /**
  * To extract digest auth header.
@@ -89,7 +89,7 @@ public class DigestAuthExtractor implements CredentialsExtractor {
         if (StringUtils.isNotBlank(qop) && !"auth".equals(qop)) {
             throw new CredentialsException("Bad format of the digest auth header");
         }
-        if (StringUtils.isNotBlank(nc) && !nc.matches("^[0-9a-fA-F]{8}$")) {
+        if (StringUtils.isNotBlank(nc) && (nc.length() != 8 || !StringUtils.containsOnly(nc, "0123456789abcdefABCDEF"))) {
             throw new CredentialsException("Bad format of the digest auth header");
         }
         val method = ctx.webContext().getRequestMethod();
@@ -98,7 +98,7 @@ public class DigestAuthExtractor implements CredentialsExtractor {
     }
     private Map<String, String> parseTokenValue(final String token) {
         val directives = splitTokenDirectives(token);
-        Map<String, String> map = new HashMap<>();
+        Map<String, String> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (val directive : directives) {
             val keyValueIndex = directive.indexOf('=');
             if (keyValueIndex <= 0) {
@@ -127,7 +127,6 @@ public class DigestAuthExtractor implements CredentialsExtractor {
                 continue;
             }
             if (character == '\\' && inQuotes) {
-                current.append(character);
                 escaping = true;
                 continue;
             }
@@ -161,11 +160,7 @@ public class DigestAuthExtractor implements CredentialsExtractor {
             if (!rawValue.endsWith("\"") || rawValue.length() < 2) {
                 throw new CredentialsException("Bad format of the digest auth header");
             }
-            val quotedValue = rawValue.substring(1, rawValue.length() - 1);
-            return quotedValue
-                .replace("\\\"", "\"")
-                .replace("\\\\", "\\")
-                .trim();
+            return rawValue.substring(1, rawValue.length() - 1);
         }
         return rawValue.replace("\\\"", Pac4jConstants.EMPTY_STRING).trim();
     }

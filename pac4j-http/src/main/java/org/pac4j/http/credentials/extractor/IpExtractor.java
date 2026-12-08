@@ -67,17 +67,10 @@ public class IpExtractor implements CredentialsExtractor {
         final Optional<String> ip;
         if (alternateIpHeaders.isEmpty()) {
             ip = Optional.ofNullable(webContext.getRemoteAddr());
+        } else if (proxyIp.isEmpty() || proxyIp.equals(webContext.getRemoteAddr())) {
+            ip = ipFromHeaders(webContext);
         } else {
-            val requestSourceIp = webContext.getRemoteAddr();
-            if (this.proxyIp.isEmpty()) {
-                ip = ipFromHeaders(webContext);
-            }
-            // if using proxy, check if the ip proxy is correct
-            else if (this.proxyIp.equals(requestSourceIp)) {
-                ip = ipFromHeaders(webContext);
-            } else {
-                ip = Optional.empty();
-            }
+            return Optional.empty();
         }
 
         if (ip.isEmpty()) {

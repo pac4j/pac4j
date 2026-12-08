@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  */
 public class HeaderExtractor implements CredentialsExtractor {
 
-    private static final Pattern AUTHENTICATION_SCHEME = Pattern.compile("(Basic|Bearer|DPoP) +", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AUTHENTICATION_SCHEME = Pattern.compile("(Basic|Bearer|Digest|DPoP) +", Pattern.CASE_INSENSITIVE);
 
     private String headerName;
 

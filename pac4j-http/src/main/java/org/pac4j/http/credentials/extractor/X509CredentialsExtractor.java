@@ -1,8 +1,8 @@
 package org.pac4j.http.credentials.extractor;
 
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
@@ -20,19 +20,33 @@ import java.util.Optional;
  * @since 3.3.0
  */
 @Slf4j
-@AllArgsConstructor
-@NoArgsConstructor
-@Getter
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class X509CredentialsExtractor implements CredentialsExtractor  {
 
     /** Constant <code>CERTIFICATE_REQUEST_ATTRIBUTE="jakarta.servlet.request.X509Certificate"</code> */
     public static final String CERTIFICATE_REQUEST_ATTRIBUTE = "jakarta.servlet.request.X509Certificate";
 
-    private String headerName = CERTIFICATE_REQUEST_ATTRIBUTE;
+    private static final String JAVA_EE_ATTRIBUTE = "javax.servlet.request.X509Certificate";
+
+    @Getter
+    private final String headerName;
+    private final boolean useJavaEeFallback;
+
+    public X509CredentialsExtractor() {
+        this(CERTIFICATE_REQUEST_ATTRIBUTE, true);
+    }
+
+    public X509CredentialsExtractor(final String headerName) {
+        this(headerName, false);
+    }
 
     @Override
     public Optional<Credentials> extract(final CallContext ctx) {
-        val certificates = (Optional<X509Certificate[]>) ctx.webContext().getRequestAttribute(headerName);
+        val context = ctx.webContext();
+        var certificates = context.getRequestAttribute(headerName, X509Certificate[].class);
+        if (certificates.isEmpty() && useJavaEeFallback) {
+            certificates = context.getRequestAttribute(JAVA_EE_ATTRIBUTE, X509Certificate[].class);
+        }
 
         if (certificates.isPresent() && certificates.get().length > 0) {
             val certificate = certificates.get()[0];

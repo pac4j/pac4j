@@ -2,6 +2,9 @@ package org.pac4j.http.credentials.extractor;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.credentials.extractor.CredentialsExtractor;
@@ -35,6 +38,38 @@ public class DigestExtractorTests implements TestsConstants {
         assertEquals(DIGEST_RESPONSE, credentials.getToken());
         assertEquals(USERNAME, credentials.getUsername());
     }
+
+    @Test
+    public void acceptsTheStandardDigestSchemeCaseInsensitively() {
+        val header = VALID_DIGEST_AUTHORIZATION_HEADER_VALUE.replace("Digest ", "digest   ");
+        assertEquals(USERNAME, extract(header).getUsername());
+    }
+
+    @Test
+    public void acceptsCaseInsensitiveDirectiveNames() {
+        val header = VALID_DIGEST_AUTHORIZATION_HEADER_VALUE.replace("username=", "UserName=").replace("realm=", "Realm=");
+        assertEquals(USERNAME, extract(header).getUsername());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"'Alex\\ Martin','Alex Martin'", "' Alex Martin ',' Alex Martin '", "'Alex\\\\Martin','Alex\\Martin'"})
+    public void preservesTheTextOfAQuotedUsername(final String quoted, final String username) {
+        val header = VALID_DIGEST_AUTHORIZATION_HEADER_VALUE.replace("username=\"" + USERNAME + "\"", "username=\"" + quoted + "\"");
+        assertEquals(username, extract(header).getUsername());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0000001", "0000000G", "000000001"})
+    public void rejectsInvalidNonceCounts(final String nonceCount) {
+        val header = VALID_DIGEST_AUTHORIZATION_HEADER_VALUE.replace("nc=\"" + NC + "\"", "nc=\"" + nonceCount + "\"");
+        assertThrows(CredentialsException.class, () -> extract(header));
+    }
+
+    private DigestCredentials extract(final String header) {
+        val context = MockWebContext.create().addRequestHeader(HttpConstants.AUTHORIZATION_HEADER, header);
+        return (DigestCredentials) digestExtractor.extract(new CallContext(context, new MockSessionStore())).orElseThrow();
+    }
+
     @Test
     public void testRetrieveDigestHeaderComponentsWithCommaAndEscapedQuote() {
         val context = MockWebContext.create();
