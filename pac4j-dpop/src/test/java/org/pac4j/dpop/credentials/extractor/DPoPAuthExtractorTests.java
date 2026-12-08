@@ -27,6 +27,7 @@ import org.pac4j.test.context.session.MockSessionStore;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -55,6 +56,16 @@ final class DPoPAuthExtractorTests {
         assertTrue(context.getRequestAttribute(ERROR_REQUEST_ATTRIBUTE).isEmpty());
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void reportsUnsupportedAlgorithmWithoutChangingSettings(final boolean mutable) {
+        val algorithms = Set.of(JWSAlgorithm.ES256, JWSAlgorithm.EdDSA);
+        extractor.setJwsAlgorithms(mutable ? new LinkedHashSet<>(algorithms) : algorithms);
+        val error = assertThrows(IllegalArgumentException.class, extractor::init);
+        assertEquals(algorithms, extractor.getJwsAlgorithms());
+        assertTrue(error.getMessage().contains(JWSAlgorithm.EdDSA.getName()));
+    }
+
     @Test
     void refusesAnotherAuthenticationScheme() throws Exception {
         val accessToken = accessToken(key, null);
@@ -67,11 +78,13 @@ final class DPoPAuthExtractorTests {
         assertTrue(context.getRequestAttribute(ERROR_REQUEST_ATTRIBUTE).isEmpty());
     }
 
-    @Test
-    void extractsTheAccessTokenWithAValidProof() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"DPoP", "dpop"})
+    void extractsTheAccessTokenWithAValidProof(final String scheme) throws Exception {
         val accessToken = accessToken(key, null);
         // the query string is not part of the URL of the proof (RFC 9449, section 4.2)
-        val context = request("GET", URL + "?a=b", accessToken, proof(key, "GET", URL, accessToken));
+        val context = request("GET", URL + "?a=b", null, proof(key, "GET", URL, accessToken))
+            .addRequestHeader(HttpConstants.AUTHORIZATION_HEADER, scheme + " " + accessToken);
 
         val credentials = (TokenCredentials) extract(context).orElseThrow();
 

@@ -110,6 +110,11 @@ public class DPoPAuthExtractor extends InitializableObject implements Credential
     @Override
     protected void internalInit(final boolean forceReinit) {
         CommonHelper.assertTrue(jwsAlgorithms != null && !jwsAlgorithms.isEmpty(), "jwsAlgorithms cannot be empty");
+        for (val algorithm : jwsAlgorithms) {
+            if (!DPoPProtectedResourceRequestVerifier.SUPPORTED_JWS_ALGORITHMS.contains(algorithm)) {
+                throw new IllegalArgumentException("Unsupported JWS algorithm: " + algorithm);
+            }
+        }
         CommonHelper.assertTrue(maxAgeSeconds >= clockSkewSeconds, "maxAgeSeconds cannot be less than clockSkewSeconds");
 
         tokenExtractor = new HeaderExtractor(HttpConstants.AUTHORIZATION_HEADER, HttpConstants.DPOP_HEADER_PREFIX);

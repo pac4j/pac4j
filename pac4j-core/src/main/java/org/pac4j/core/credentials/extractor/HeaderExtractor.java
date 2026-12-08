@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  */
 public class HeaderExtractor implements CredentialsExtractor {
 
-    private static final Pattern BASIC_OR_BEARER = Pattern.compile("(Basic|Bearer) +", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AUTHENTICATION_SCHEME = Pattern.compile("(Basic|Bearer|DPoP) +", Pattern.CASE_INSENSITIVE);
 
     private String headerName;
 
@@ -125,7 +125,7 @@ public class HeaderExtractor implements CredentialsExtractor {
 
     private int prefixLength(final String value) {
         if (HttpConstants.AUTHORIZATION_HEADER.equalsIgnoreCase(headerName)) {
-            val scheme = BASIC_OR_BEARER.matcher(value);
+            val scheme = AUTHENTICATION_SCHEME.matcher(value);
             if (scheme.lookingAt() && prefixHeader.equalsIgnoreCase(scheme.group(1) + ' ')) {
                 return scheme.end();
             }
