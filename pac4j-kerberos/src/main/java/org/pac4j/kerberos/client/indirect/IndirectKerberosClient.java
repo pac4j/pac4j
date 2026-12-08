@@ -92,7 +92,11 @@ public class IndirectKerberosClient extends IndirectClient {
         webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, "Negotiate");
 
         try {
-            return getAuthenticator().validate(ctx, credentials);
+            val validated = getAuthenticator().validate(ctx, credentials);
+            if (validated.isEmpty() && getProfileFactoryWhenNotAuthenticated() == null) {
+                throw HttpActionHelper.buildUnauthenticatedAction(webContext);
+            }
+            return validated;
         } catch (final CredentialsException e) {
             throw HttpActionHelper.buildUnauthenticatedAction(webContext);
         }
