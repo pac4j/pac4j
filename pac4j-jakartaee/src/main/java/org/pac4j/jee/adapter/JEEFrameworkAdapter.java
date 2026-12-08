@@ -19,23 +19,18 @@ public class JEEFrameworkAdapter extends DefaultFrameworkAdapter {
     /** {@inheritDoc} */
     @Override
     public int compareManagers(final Object obj1, final Object obj2) {
-        var p1 = 100;
-        var p2 = 100;
-        val p1a = obj1.getClass().getAnnotation(Priority.class);
-        if (p1a != null) {
-            p1 = p1a.value();
+        if (obj1 != null && obj2 != null) {
+            val order = Integer.compare(priority(obj1), priority(obj2));
+            if (order != 0) {
+                return order;
+            }
         }
-        val p2a = obj2.getClass().getAnnotation(Priority.class);
-        if (p2a != null) {
-            p2 = p2a.value();
-        }
-        if (p1 < p2) {
-            return -1;
-        } else if (p1 > p2) {
-            return 1;
-        } else {
-            return obj2.getClass().getSimpleName().compareTo(obj1.getClass().getSimpleName());
-        }
+        return super.compareManagers(obj1, obj2);
+    }
+
+    private static int priority(final Object manager) {
+        val annotation = manager.getClass().getAnnotation(Priority.class);
+        return annotation != null ? annotation.value() : 100;
     }
 
     /** {@inheritDoc} */
