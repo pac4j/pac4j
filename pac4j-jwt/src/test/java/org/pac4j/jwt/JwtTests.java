@@ -1,5 +1,6 @@
 package org.pac4j.jwt;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -26,6 +27,7 @@ import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.profile.jwt.JwtClaims;
 import org.pac4j.test.util.TestsHelper;
 import org.pac4j.core.util.generator.StaticValueGenerator;
+import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.jwt.config.encryption.ECEncryptionConfiguration;
 import org.pac4j.jwt.config.encryption.EncryptionConfiguration;
 import org.pac4j.jwt.config.encryption.RSAEncryptionConfiguration;
@@ -116,6 +118,70 @@ public final class JwtTests implements TestsConstants {
         val signature = new SecretSignatureConfiguration(MAC_SECRET);
         val token = new JwtGenerator(signature).generate(Map.of(JwtClaims.SUBJECT, ID, JwtClaims.EXPIRATION_TIME, yesterday()));
         assertNull(new JwtAuthenticator(signature).validateTokenAndGetClaims(token));
+    }
+
+    @Test
+    public void testOptionalGeneratorExpiration() {
+        val generator = new JwtGenerator();
+        assertNull(generator.getExpirationTime());
+        val expiration = tomorrow();
+        val expected = new Date(expiration.getTime());
+        generator.setExpirationTime(expiration);
+        expiration.setTime(0);
+        generator.getExpirationTime().setTime(0);
+        assertEquals(expected, generator.getExpirationTime());
+        generator.setExpirationTime(null);
+        assertNull(generator.getExpirationTime());
+    }
+
+    @Test
+    public void testConfiguredExpirationOverridesProfileAttribute() throws ParseException {
+        val generator = new JwtGenerator();
+        val attribute = new Date(1_900_000_000_000L);
+        val configured = new Date(1_900_000_100_000L);
+        val profile = createProfile();
+        profile.addAttribute(JwtClaims.EXPIRATION_TIME, attribute);
+        assertEquals(attribute, JWTParser.parse(generator.generate(profile)).getJWTClaimsSet().getExpirationTime());
+
+        generator.setExpirationTime(configured);
+        assertEquals(configured, JWTParser.parse(generator.generate(profile)).getJWTClaimsSet().getExpirationTime());
+        assertEquals(attribute, profile.getAttribute(JwtClaims.EXPIRATION_TIME));
+    }
+
+    @Test
+    public void testGenerateFromRestoredJwtProfileDates() throws ParseException {
+        val profile = new JwtProfile();
+        profile.setId(ID);
+        val issuedAt = new Date(1_900_000_000_000L);
+        val notBefore = new Date(1_900_000_010_000L);
+        val expiration = new Date(1_900_000_100_000L);
+        profile.addAttribute(JwtClaims.ISSUED_AT, issuedAt);
+        profile.addAttribute(JwtClaims.NOT_BEFORE, notBefore);
+        profile.addAttribute(JwtClaims.EXPIRATION_TIME, expiration);
+        val serializer = new JsonSerializer(JwtProfile.class);
+        val restored = (JwtProfile) serializer.deserializeFromString(serializer.serializeToString(profile));
+        val generator = new JwtGenerator();
+        val claims = JWTParser.parse(generator.generate(restored)).getJWTClaimsSet();
+
+        assertAll(
+            () -> assertEquals(issuedAt, claims.getIssueTime()),
+            () -> assertEquals(notBefore, claims.getNotBeforeTime()),
+            () -> assertEquals(expiration, claims.getExpirationTime()));
+        val numericClaims = Map.<String, Object>of(JwtClaims.EXPIRATION_TIME, expiration.getTime() / 1000);
+        assertEquals(expiration, JWTParser.parse(generator.generate(numericClaims)).getJWTClaimsSet().getExpirationTime());
+    }
+
+    @Test
+    public void testJwtProfileJsonRoundTrip() throws Exception {
+        val profile = new JwtProfile();
+        profile.setId(ID);
+        profile.addAttribute(JwtClaims.JWT_ID, VALUE);
+        val mapper = new ObjectMapper();
+        val json = mapper.writeValueAsString(profile);
+        assertEquals(VALUE, mapper.readTree(json).get("jwtId").textValue());
+        val restored = mapper.readValue(json, JwtProfile.class);
+        assertEquals(ID, restored.getSubject());
+        assertEquals(VALUE, restored.getJwtId());
     }
 
     @Test

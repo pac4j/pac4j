@@ -1,5 +1,6 @@
 package org.pac4j.jwt.profile;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.ToString;
 import org.pac4j.core.profile.jwt.AbstractJwtProfile;
 import org.pac4j.core.profile.jwt.JwtClaims;
@@ -13,6 +14,7 @@ import java.io.Serial;
  * @since 1.8.2
  */
 @ToString(callSuper = true)
+@JsonIgnoreProperties(value = "jwtId", allowGetters = true)
 public class JwtProfile extends AbstractJwtProfile {
 
     @Serial

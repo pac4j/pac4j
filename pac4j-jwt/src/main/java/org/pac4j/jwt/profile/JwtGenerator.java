@@ -9,12 +9,15 @@ import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.profile.UserProfile;
+import org.pac4j.core.profile.jwt.AbstractJwtProfile;
+import org.pac4j.core.profile.jwt.JwtClaims;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.jwt.config.encryption.EncryptionConfiguration;
 import org.pac4j.jwt.config.signature.SignatureConfiguration;
 
 import java.util.Date;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Generates a JWT token from a user profile.
@@ -32,6 +35,8 @@ public class JwtGenerator {
     public static final String INTERNAL_ROLES = "$int_roles";
     /** Constant <code>INTERNAL_LINKEDID="$int_linkid"</code> */
     public static final String INTERNAL_LINKEDID = "$int_linkid";
+
+    private static final Set<String> DATE_CLAIMS = Set.of(JwtClaims.ISSUED_AT, JwtClaims.NOT_BEFORE, JwtClaims.EXPIRATION_TIME);
 
     private SignatureConfiguration signatureConfiguration;
 
@@ -141,19 +146,24 @@ public class JwtGenerator {
         val builder = new JWTClaimsSet.Builder()
                 .issueTime(new Date());
 
-        if (this.expirationTime != null) {
-            builder.expirationTime(this.expirationTime);
-        }
-
         // add attributes
         val attributes = profile.getAttributes();
         for (val entry : attributes.entrySet()) {
-            builder.claim(entry.getKey(), entry.getValue());
+            val name = entry.getKey();
+            var value = entry.getValue();
+            if (profile instanceof AbstractJwtProfile && value instanceof Number timestamp && DATE_CLAIMS.contains(name)) {
+                // JSON-restored profile dates are in milliseconds. Nimbus writes Date claims in seconds.
+                value = new Date(timestamp.longValue());
+            }
+            builder.claim(name, value);
         }
         builder.claim(INTERNAL_ROLES, profile.getRoles());
         builder.claim(INTERNAL_LINKEDID, profile.getLinkedId());
 
         builder.subject(profile.getTypedId());
+        if (this.expirationTime != null) {
+            builder.expirationTime(this.expirationTime);
+        }
 
         // claims
         return builder.build();
@@ -165,7 +175,7 @@ public class JwtGenerator {
      * @return a {@link Date} object
      */
     public Date getExpirationTime() {
-        return new Date(expirationTime.getTime());
+        return expirationTime == null ? null : new Date(expirationTime.getTime());
     }
 
     /**
@@ -174,6 +184,6 @@ public class JwtGenerator {
      * @param expirationTime a {@link Date} object
      */
     public void setExpirationTime(final Date expirationTime) {
-        this.expirationTime = new Date(expirationTime.getTime());
+        this.expirationTime = expirationTime == null ? null : new Date(expirationTime.getTime());
     }
 }
