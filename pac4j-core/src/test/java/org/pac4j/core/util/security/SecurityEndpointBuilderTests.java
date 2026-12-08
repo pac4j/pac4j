@@ -9,6 +9,7 @@ import org.pac4j.core.client.Client;
 import org.pac4j.core.client.MockDirectClient;
 import org.pac4j.core.config.Config;
 import org.pac4j.core.exception.TechnicalException;
+import org.pac4j.core.logout.handler.DefaultSessionLogoutHandler;
 import org.pac4j.core.matching.matcher.HttpMethodMatcher;
 import org.pac4j.core.matching.matcher.Matcher;
 import org.pac4j.core.matching.matcher.PathMatcher;
@@ -78,6 +79,53 @@ public final class SecurityEndpointBuilderTests implements TestsConstants {
         assertEquals(CLIENT1, endpoint.getClients());
         assertEquals(AUTHORIZER1, endpoint.getAuthorizers());
         assertEquals(MATCHER1, endpoint.getMatchers());
+    }
+
+    @Test
+    public void buildStringWithConfigInList() {
+        SecurityEndpointBuilder.buildConfig(endpoint, List.of(CLIENT1, config));
+        assertSame(config, endpoint.getConfig());
+        assertEquals(CLIENT1, endpoint.getClients());
+    }
+
+    @Test
+    public void rejectSecondConfigInArray() {
+        var exception = assertThrows(TechnicalException.class,
+            () -> SecurityEndpointBuilder.buildConfig(endpoint, config, new Object[] {new Config()}));
+        assertEquals("Only one Config can be used", exception.getMessage());
+    }
+
+    @Test
+    public void keepObjectSelectionsAlongsidePositionalNames() {
+        var client = new MockDirectClient(KEY);
+        var authorizer = new CheckHttpMethodAuthorizer();
+        var matcher = new HttpMethodMatcher();
+        SecurityEndpointBuilder.buildConfig(endpoint, config, client, authorizer, matcher, CLIENT1, "+" + AUTHORIZER1, MATCHER1);
+
+        assertEquals(CLIENT1 + "," + KEY, endpoint.getClients());
+        assertEquals("+" + AUTHORIZER1 + "," + config.getAuthorizers().keySet().iterator().next(), endpoint.getAuthorizers());
+        assertEquals(MATCHER1 + "," + config.getMatchers().keySet().iterator().next(), endpoint.getMatchers());
+    }
+
+    @Test
+    public void appendObjectsToDefaultRules() {
+        var authorizer = new CheckHttpMethodAuthorizer();
+        var matcher = new HttpMethodMatcher();
+        SecurityEndpointBuilder.buildConfig(endpoint, config, CLIENT1, "+", authorizer, matcher, "+");
+        assertEquals("+" + config.getAuthorizers().keySet().iterator().next(), endpoint.getAuthorizers());
+        assertEquals("+" + config.getMatchers().keySet().iterator().next(), endpoint.getMatchers());
+    }
+
+    @Test
+    public void attachOnlyNewClientToEndpointConfig() {
+        var existing = new MockDirectClient(KEY);
+        config.addClient(existing);
+        var endpointConfig = config.withSessionLogoutHandler(new DefaultSessionLogoutHandler());
+        var added = new MockDirectClient(VALUE);
+        SecurityEndpointBuilder.buildConfig(endpoint, endpointConfig, added);
+        assertSame(endpointConfig.getSessionLogoutHandler(), added.findSessionLogoutHandler());
+        assertSame(config, existing.getConfig());
+        assertSame(added, endpointConfig.getClients().findClient(VALUE).orElseThrow());
     }
 
     @Test

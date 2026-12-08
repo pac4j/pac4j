@@ -3,6 +3,7 @@ package org.pac4j.core.util.security;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.authorization.authorizer.Authorizer;
+import org.pac4j.core.client.BaseClient;
 import org.pac4j.core.client.Client;
 import org.pac4j.core.config.Config;
 import org.pac4j.core.exception.TechnicalException;
@@ -31,49 +32,43 @@ public class SecurityEndpointBuilder {
      * @param parameters a {@link Object} object
      */
     public static void buildConfig(final SecurityEndpoint endpoint, Object... parameters) {
-        Config config = null;
-        var configProvided = false;
+        val paramList = new ArrayList<>();
         for (val parameter : parameters) {
-            if (parameter instanceof Config) {
-                if (config != null) {
-                    throw new TechnicalException("Only one Config can be used");
-                } else {
-                    config = (Config) parameter;
-                    configProvided = true;
-                }
+            if (parameter instanceof Collection<?> collection) {
+                paramList.addAll(collection);
+            } else if (parameter instanceof Object[] objects) {
+                paramList.addAll(Arrays.asList(objects));
+            } else {
+                paramList.add(parameter);
             }
         }
-        if (config == null) {
-            config = new Config();
+        Config providedConfig = null;
+        for (val parameter : paramList) {
+            if (parameter instanceof Config supplied) {
+                if (providedConfig != null) {
+                    throw new TechnicalException("Only one Config can be used");
+                }
+                providedConfig = supplied;
+            }
         }
+        val config = providedConfig == null ? new Config() : providedConfig;
 
         var clients = Pac4jConstants.EMPTY_STRING;
         var authorizers = Pac4jConstants.EMPTY_STRING;
         var matchers = Pac4jConstants.EMPTY_STRING;
 
-        val paramList = new ArrayList<>();
-        for (val parameter : parameters) {
-            if (parameter instanceof Collection<?> collection) {
-                collection.forEach(element -> paramList.add(element));
-            } else if (parameter instanceof Object[] objects) {
-                Arrays.stream(objects).forEach(element -> paramList.add(element));
-            } else {
-                paramList.add(parameter);
-            }
-        }
-
         int numString = 0;
         for (val parameter : paramList) {
             if (parameter instanceof String s) {
-                if (!configProvided) {
+                if (providedConfig == null) {
                     throw new TechnicalException("Cannot accept strings without a provided Config");
                 }
                 if (numString == 0) {
-                    clients = s;
+                    clients = addElement(s, clients);
                 } else if (numString == 1) {
-                    authorizers = s;
+                    authorizers = addRule(s, authorizers);
                 } else if (numString == 2) {
-                    matchers = s;
+                    matchers = addRule(s, matchers);
                 } else {
                     throw new TechnicalException("Too many strings used in constructor");
                 }
@@ -83,16 +78,19 @@ public class SecurityEndpointBuilder {
                 val configClients = config.getClients();
                 if (configClients.findClient(clientName).isEmpty()) {
                     configClients.addClient(client);
+                    if (client instanceof BaseClient baseClient) {
+                        baseClient.setConfig(config);
+                    }
                 }
                 clients = addElement(clients, clientName);
             } else if (parameter instanceof Authorizer authorizer) {
                 var internalName = "$int_authorizer" + internalNumber.getAndIncrement();
                 config.addAuthorizer(internalName, authorizer);
-                authorizers = addElement(authorizers, internalName);
+                authorizers = addRule(authorizers, internalName);
             } else if (parameter instanceof Matcher matcher) {
                 var internalName = "$int_matcher" + internalNumber.getAndIncrement();
                 config.addMatcher(internalName, matcher);
-                matchers = addElement(matchers, internalName);
+                matchers = addRule(matchers, internalName);
             } else if (!(parameter instanceof Config)) {
                 throw new TechnicalException("Unsupported parameter type: " + parameter);
             }
@@ -110,7 +108,14 @@ public class SecurityEndpointBuilder {
         }
     }
 
+    private static String addRule(final String rules, final String additionalRules) {
+        return Pac4jConstants.ADD_ELEMENT.equals(rules.trim()) ? rules + additionalRules : addElement(rules, additionalRules);
+    }
+
     private static String addElement(final String elements, final String element) {
+        if (StringUtils.isBlank(element)) {
+            return elements;
+        }
         if (StringUtils.isNotBlank(elements)) {
             return elements + Pac4jConstants.ELEMENT_SEPARATOR + element;
         } else {
