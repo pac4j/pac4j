@@ -206,14 +206,12 @@ public class DefaultMatchingChecker implements MatchingChecker {
      * @return a boolean
      */
     protected boolean matches(final CallContext ctx, final Collection<Matcher> matchers) {
-        if (!matchers.isEmpty()) {
-            // check matching using matchers: all must be satisfied
-            for (val matcher : matchers) {
-                val matches = matcher.matches(ctx);
-                LOGGER.debug("Checking matcher: {} -> {}", matcher, matches);
-                if (!matches) {
-                    return false;
-                }
+        // check matching using matchers: all must be satisfied
+        for (val matcher : matchers) {
+            val matches = matcher.matches(ctx);
+            LOGGER.debug("Checking matcher: {} -> {}", matcher, matches);
+            if (!matches) {
+                return false;
             }
         }
         return true;

@@ -62,8 +62,6 @@ public class HeaderMatcher implements Matcher {
      */
     public void setExpectedValue(final String expectedValue) {
         this.expectedValue = expectedValue;
-        if (expectedValue != null) {
-            pattern = Pattern.compile(expectedValue);
-        }
+        pattern = expectedValue == null ? null : Pattern.compile(expectedValue);
     }
 }

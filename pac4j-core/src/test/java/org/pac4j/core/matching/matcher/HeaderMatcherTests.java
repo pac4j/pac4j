@@ -42,6 +42,14 @@ public final class HeaderMatcherTests implements TestsConstants {
     }
 
     @Test
+    public void testClearExpectedValue() {
+        val matcher = new HeaderMatcher(NAME, VALUE);
+        matcher.setExpectedValue(null);
+        val context = MockWebContext.create().addRequestHeader(NAME, VALUE);
+        assertFalse(matcher.matches(new CallContext(context, new MockSessionStore())));
+    }
+
+    @Test
     public void testRegexExpectedRightValueHeader() {
         Matcher matcher = new HeaderMatcher(NAME, ".*A.*");
         val context = MockWebContext.create().addRequestHeader(NAME, "BAC");

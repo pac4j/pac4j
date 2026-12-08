@@ -34,9 +34,6 @@ public class PathMatcher implements Matcher {
     @Getter
     private final Set<Pattern> excludedPatterns = new HashSet<>();
 
-    private static boolean warnedRegexp;
-    private static boolean warnedInclude;
-
     /**
      * <p>Constructor for PathMatcher.</p>
      */
@@ -61,7 +58,7 @@ public class PathMatcher implements Matcher {
      * @return a {@link PathMatcher} object
      */
     public PathMatcher excludePaths(final String... paths) {
-        if (paths != null && paths.length > 0) {
+        if (paths != null) {
             for (val path : paths) {
                 excludePath(path);
             }
@@ -89,7 +86,7 @@ public class PathMatcher implements Matcher {
      * @return a {@link PathMatcher} object
      */
     public PathMatcher includePaths(final String... paths) {
-        if (paths != null && paths.length > 0) {
+        if (paths != null) {
             for (val path : paths) {
                 includePath(path);
             }
