@@ -44,4 +44,14 @@ public final class LocaleConverterTests {
     public void testBadLocale() {
         assertNull(this.converter.convert("1_2_3"));
     }
+
+    @Test
+    public void testLanguageTagWithScript() {
+        assertEquals(Locale.forLanguageTag("zh-Hant"), converter.convert("zh-Hant"));
+    }
+
+    @Test
+    public void testLanguageTagWithScriptAndRegion() {
+        assertEquals(Locale.forLanguageTag("zh-Hant-TW"), converter.convert("zh-Hant-TW"));
+    }
 }

@@ -2,6 +2,7 @@ package org.pac4j.core.profile.converter;
 
 import lombok.val;
 
+import java.util.IllformedLocaleException;
 import java.util.Locale;
 
 /**
@@ -23,7 +24,14 @@ public final class LocaleConverter extends AbstractAttributeConverter {
     @Override
     protected Locale internalConvert(final Object attribute) {
         if (attribute instanceof String str) {
-            val s = str.replaceAll("-", "_");
+            if (str.indexOf('-') >= 0) {
+                try {
+                    return new Locale.Builder().setLanguageTag(str).build();
+                } catch (final IllformedLocaleException ignored) {
+                    // Fall back to the historical language/country syntax.
+                }
+            }
+            val s = str.replace('-', '_');
             val parts = s.split("_");
             val length = parts.length;
             if (length == 2) {

@@ -4,7 +4,9 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.time.format.DateTimeFormatter;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.Date;
 import java.util.Locale;
 
@@ -25,7 +27,7 @@ public class DateConverter extends AbstractAttributeConverter {
      * <p>Constructor for DateConverter.</p>
      */
     public DateConverter() {
-        this(DateTimeFormatter.ISO_LOCAL_DATE_TIME.toString());
+        super(Date.class);
     }
 
     /**
@@ -53,15 +55,13 @@ public class DateConverter extends AbstractAttributeConverter {
     @Override
     protected Date internalConvert(final Object attribute) {
         if (attribute instanceof String s) {
-            SimpleDateFormat simpleDateFormat;
-            if (this.locale == null) {
-                simpleDateFormat = new SimpleDateFormat(this.format);
-            } else {
-                simpleDateFormat = new SimpleDateFormat(this.format, this.locale);
-            }
             try {
+                if (format == null) {
+                    return Date.from(LocalDateTime.parse(s).atZone(ZoneId.systemDefault()).toInstant());
+                }
+                final var simpleDateFormat = locale == null ? new SimpleDateFormat(format) : new SimpleDateFormat(format, locale);
                 return simpleDateFormat.parse(s);
-            } catch (final ParseException e) {
+            } catch (final ParseException | DateTimeParseException e) {
                 LOGGER.error("parse exception on {} with format: {} and locale: {}", s, this.format, this.locale, e);
             }
         }

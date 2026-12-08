@@ -6,13 +6,13 @@ import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.Gender;
 import org.pac4j.core.profile.ProfileHelper;
-import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.test.run.RunClient;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oauth.client.YahooClient;
 import org.pac4j.oauth.profile.yahoo.YahooProfile;
 
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -75,7 +75,7 @@ public final class RunYahooClient extends RunClient {
         assertEquals("HOME", address.getType());
         assertEquals(1976, profile.getBirthYear().intValue());
         assertEquals("03/10", new SimpleDateFormat("MM/dd").format(profile.getBirthdate()));
-        assertEquals("2012-02-06T12:46:43Z", new SimpleDateFormat(Converters.DATE_TZ_RFC822_FORMAT).format(profile.getCreated()));
+        assertEquals(Instant.parse("2012-02-06T12:46:43Z"), profile.getCreated().toInstant());
         assertEquals(41, profile.getDisplayAge().intValue());
         val disclosures = profile.getDisclosures();
         assertEquals(2, disclosures.size());
@@ -102,9 +102,9 @@ public final class RunYahooClient extends RunClient {
         assertEquals("basic interest", interest.getDeclaredInterests().get(0));
         assertEquals("prfFavHobbies", interest.getInterestCategory());
         assertTrue(profile.getIsConnected());
-        assertEquals("2012-02-06T12:46:36Z", new SimpleDateFormat(Converters.DATE_TZ_RFC822_FORMAT).format(profile.getMemberSince()));
+        assertEquals(Instant.parse("2012-02-06T12:46:36Z"), profile.getMemberSince().toInstant());
         assertEquals("Europe/Paris", profile.getTimeZone());
-        assertEquals("2017-09-19T03:20:28Z", new SimpleDateFormat(Converters.DATE_TZ_RFC822_FORMAT).format(profile.getUpdated()));
+        assertEquals(Instant.parse("2017-09-19T03:20:28Z"), profile.getUpdated().toInstant());
         assertEquals("https://social.yahooapis.com/v1/user/PCSXZCYSWC6XUJNMZKRGWVPHNU/profile", profile.getUri());
         assertNotNull(profile.getAccessSecret());
         assertEquals("A", profile.getAgeCategory());

@@ -2,6 +2,7 @@ package org.pac4j.core.profile.converter;
 
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -54,5 +55,17 @@ public final class BooleanConverterTests {
     @Test
     public void testOneNumber() {
         assertEquals(Boolean.TRUE, this.converter.convert(1));
+    }
+
+    @Test
+    public void testOneLong() {
+        assertEquals(Boolean.TRUE, converter.convert(1L));
+    }
+
+    @Test
+    public void testDecimalMustBeExactlyOne() {
+        assertEquals(Boolean.FALSE, converter.convert(1.5));
+        assertEquals(Boolean.FALSE, converter.convert(new BigDecimal("1.0000000000000000001")));
+        assertEquals(Boolean.TRUE, converter.convert(new BigDecimal("1.00")));
     }
 }

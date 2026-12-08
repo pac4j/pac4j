@@ -2,9 +2,15 @@ package org.pac4j.core.profile.converter;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
 import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Date;
+import java.util.TimeZone;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,5 +50,26 @@ public final class DateConverterTests {
     @Test
     public void testBadDate() {
         assertNull(this.converter.convert(BAD_DATE));
+    }
+
+    @Test
+    @ResourceLock(Resources.TIME_ZONE)
+    public void testDefaultIsoLocalDateTime() {
+        val text = "2024-06-05T12:34:56.123";
+        val expected = LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toInstant();
+        assertEquals(Date.from(expected), new DateConverter().convert(text));
+    }
+
+    @Test
+    @ResourceLock(Resources.TIME_ZONE)
+    public void testUtcTimestampOutsideUtc() {
+        val previous = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+            val text = "2024-06-05T12:34:56Z";
+            assertEquals(Date.from(Instant.parse(text)), Converters.DATE_TZ_RFC822.convert(text));
+        } finally {
+            TimeZone.setDefault(previous);
+        }
     }
 }

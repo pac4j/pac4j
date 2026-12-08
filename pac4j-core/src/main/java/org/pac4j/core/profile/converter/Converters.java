@@ -34,8 +34,8 @@ public final class Converters {
     /** Constant <code>DATE_TZ_GENERAL</code> */
     public final static AttributeConverter DATE_TZ_GENERAL = new DateConverter(DATE_TZ_GENERAL_FORMAT);
 
-    /** Constant <code>DATE_TZ_RFC822_FORMAT="yyyy-MM-dd'T'HH:mm:ss'Z'"</code> */
-    public final static String DATE_TZ_RFC822_FORMAT = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+    /** Constant <code>DATE_TZ_RFC822_FORMAT="yyyy-MM-dd'T'HH:mm:ssXXX"</code> */
+    public final static String DATE_TZ_RFC822_FORMAT = "yyyy-MM-dd'T'HH:mm:ssXXX";
     /** Constant <code>DATE_TZ_RFC822</code> */
     public final static AttributeConverter DATE_TZ_RFC822 = new DateConverter(DATE_TZ_RFC822_FORMAT);
 
