@@ -7,6 +7,7 @@ import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.profile.creator.ProfileCreator;
+import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.kerberos.credentials.extractor.KerberosExtractor;
 
 import java.util.Optional;
@@ -58,8 +59,22 @@ public class DirectKerberosClient extends DirectClient {
     public Optional<Credentials> getCredentials(final CallContext ctx) {
         // Set the WWW-Authenticate: Negotiate header in case no credentials are found
         // to trigger the SPNEGO process by replying with 401 Unauthorized
+        addNegotiateHeader(ctx);
+        return super.getCredentials(ctx);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected void checkCredentials(final CallContext ctx, final Credentials credentials) {
+        if (credentials != null) {
+            super.checkCredentials(ctx, credentials);
+        } else if (ctx.webContext().getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).orElse(Pac4jConstants.EMPTY_STRING).isEmpty()) {
+            addNegotiateHeader(ctx);
+        }
+    }
+
+    private void addNegotiateHeader(final CallContext ctx) {
         LOGGER.debug("Adding authenticate negotiate header");
         ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, "Negotiate");
-        return super.getCredentials(ctx);
     }
 }

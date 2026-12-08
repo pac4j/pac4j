@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.context.WebContext;
+import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.test.util.TestsHelper;
@@ -19,9 +20,9 @@ import org.pac4j.test.util.TestsConstants;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
@@ -88,6 +89,32 @@ public class KerberosClientTests implements TestsConstants {
         val credentials = client.getCredentials(new CallContext(context, new MockSessionStore()));
         assertFalse(credentials.isPresent());
         assertEquals("Negotiate", context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).get());
+    }
+
+    @Test
+    public void testNegotiateChallengeWhenValidationReturnsNoCredentials() {
+        val client = new DirectKerberosClient(Authenticator.NEVER_VALIDATE);
+        val context = MockWebContext.create()
+            .addRequestHeader(HttpConstants.AUTHORIZATION_HEADER, "Negotiate " + new String(KERBEROS_TICKET, StandardCharsets.UTF_8));
+        val ctx = new CallContext(context, new MockSessionStore());
+        val credentials = client.getCredentials(ctx).orElseThrow();
+
+        assertTrue(client.validateCredentials(ctx, credentials).isEmpty());
+        assertEquals("Negotiate", context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).orElseThrow());
+    }
+
+    @Test
+    public void testKeepsChallengeFromAuthenticator() {
+        val challenge = "Negotiate " + new String(KERBEROS_TICKET, StandardCharsets.UTF_8);
+        val client = new DirectKerberosClient((ctx, credentials) -> {
+            ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, challenge);
+            return Optional.empty();
+        });
+        val context = MockWebContext.create().addRequestHeader(HttpConstants.AUTHORIZATION_HEADER, challenge);
+        val ctx = new CallContext(context, new MockSessionStore());
+
+        assertTrue(client.validateCredentials(ctx, client.getCredentials(ctx).orElseThrow()).isEmpty());
+        assertEquals(challenge, context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).orElseThrow());
     }
 
     @Test
