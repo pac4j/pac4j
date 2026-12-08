@@ -17,8 +17,7 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests {@link SecretSignatureConfiguration}.
@@ -32,6 +31,27 @@ public final class SecretSignatureConfigurationTests implements TestsConstants {
     public void testMissingSecret() {
         val config = new SecretSignatureConfiguration();
         TestsHelper.expectException(config::init, TechnicalException.class, "secret cannot be null");
+    }
+
+    @Test
+    public void testUnsetAndClearedSecret() {
+        val config = new SecretSignatureConfiguration();
+        assertNull(config.getSecret());
+        config.setSecret(MAC_SECRET);
+        assertEquals(MAC_SECRET, config.getSecret());
+        config.setSecret(null);
+        assertNull(config.getSecret());
+        TestsHelper.expectException(config::init, TechnicalException.class, "secret cannot be null");
+    }
+
+    @Test
+    public void testTextConstructorsValidateMissingSecretAtInitialization() {
+        val defaultConfig = new SecretSignatureConfiguration((String) null);
+        val configured = new SecretSignatureConfiguration((String) null, JWSAlgorithm.HS512);
+        assertEquals(JWSAlgorithm.HS256, defaultConfig.getAlgorithm());
+        assertEquals(JWSAlgorithm.HS512, configured.getAlgorithm());
+        TestsHelper.expectException(defaultConfig::init, TechnicalException.class, "secret cannot be null");
+        TestsHelper.expectException(configured::init, TechnicalException.class, "secret cannot be null");
     }
 
     @Test

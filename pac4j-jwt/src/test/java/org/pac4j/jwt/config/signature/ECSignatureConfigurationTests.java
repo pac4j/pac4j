@@ -61,7 +61,7 @@ public final class ECSignatureConfigurationTests extends AbstractKeyEncryptionCo
     public void testBadAlgorithm() {
         val config = new ECSignatureConfiguration(buildKeyPair(), JWSAlgorithm.HS256);
         TestsHelper.expectException(config::init, TechnicalException.class,
-            "Only the ES256, ES384 and ES512 algorithms are supported for elliptic curve signature");
+            "Only the ES256, ES256K, ES384 and ES512 algorithms are supported for elliptic curve signature");
     }
 
     @Test

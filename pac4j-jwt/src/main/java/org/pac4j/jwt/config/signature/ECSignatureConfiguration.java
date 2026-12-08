@@ -70,7 +70,7 @@ public class ECSignatureConfiguration extends AbstractSignatureConfiguration {
         CommonHelper.assertNotNull("algorithm", algorithm);
 
         if (!supports(this.algorithm)) {
-            throw new TechnicalException("Only the ES256, ES384 and ES512 algorithms are supported for elliptic curve signature");
+            throw new TechnicalException("Only the ES256, ES256K, ES384 and ES512 algorithms are supported for elliptic curve signature");
         }
     }
 

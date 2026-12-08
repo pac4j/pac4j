@@ -32,7 +32,6 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
      * <p>Constructor for SecretSignatureConfiguration.</p>
      */
     public SecretSignatureConfiguration() {
-        algorithm = JWSAlgorithm.HS256;
     }
 
     /**
@@ -41,7 +40,7 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
      * @param secret a {@link String} object
      */
     public SecretSignatureConfiguration(final String secret) {
-        this(secret.getBytes(UTF_8));
+        this.secret = encodeSecret(secret);
     }
 
     /**
@@ -50,7 +49,6 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
      * @param secret an array of {@code byte} objects
      */
     public SecretSignatureConfiguration(final byte[] secret) {
-        this();
         this.secret = Arrays.copyOf(secret,secret.length);
     }
 
@@ -61,7 +59,8 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
      * @param algorithm a {@link JWSAlgorithm} object
      */
     public SecretSignatureConfiguration(final String secret, final JWSAlgorithm algorithm) {
-        this(secret.getBytes(UTF_8),algorithm);
+        this(secret);
+        this.algorithm = algorithm;
     }
 
     /**
@@ -122,7 +121,7 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
      * @return a {@link String} object
      */
     public String getSecret() {
-        return new String(secret,UTF_8);
+        return secret == null ? null : new String(secret, UTF_8);
     }
 
     /**
@@ -131,7 +130,11 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
      * @param secret a {@link String} object
      */
     public void setSecret(final String secret) {
-        this.secret = secret.getBytes(UTF_8);
+        this.secret = encodeSecret(secret);
+    }
+
+    private static byte[] encodeSecret(final String secret) {
+        return secret == null ? null : secret.getBytes(UTF_8);
     }
 
     /**
