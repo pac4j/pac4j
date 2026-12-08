@@ -75,6 +75,6 @@ public class DirectKerberosClient extends DirectClient {
 
     private void addNegotiateHeader(final CallContext ctx) {
         LOGGER.debug("Adding authenticate negotiate header");
-        ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, "Negotiate");
+        ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, HttpConstants.NEGOTIATE_SCHEME);
     }
 }

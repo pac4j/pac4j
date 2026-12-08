@@ -77,6 +77,12 @@ public interface HttpConstants {
     /** The prefix of the authorization header carrying a DPoP-bound access token (RFC 9449, section 7.1). */
     String DPOP_HEADER_PREFIX = DPOP_SCHEME + " ";
 
+    /** The HTTP Negotiate authentication scheme. */
+    String NEGOTIATE_SCHEME = "Negotiate";
+
+    /** The Kerberos authentication scheme accepted by the Kerberos clients. */
+    String KERBEROS_SCHEME = "Kerberos";
+
     /** Constant <code>DIGEST_HEADER_PREFIX="Digest "</code> */
     String DIGEST_HEADER_PREFIX = "Digest ";
 

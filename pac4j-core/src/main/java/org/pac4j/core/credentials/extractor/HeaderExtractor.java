@@ -1,6 +1,8 @@
 package org.pac4j.core.credentials.extractor;
 
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.credentials.Credentials;
@@ -10,7 +12,6 @@ import org.pac4j.core.util.CommonHelper;
 
 import java.util.Locale;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 /**
  * To extract header value.
@@ -20,7 +21,9 @@ import java.util.regex.Pattern;
  */
 public class HeaderExtractor implements CredentialsExtractor {
 
-    private static final Pattern AUTHENTICATION_SCHEME = Pattern.compile("(Basic|Bearer|Digest|DPoP) +", Pattern.CASE_INSENSITIVE);
+    private static final String[] AUTHENTICATION_PREFIXES = {HttpConstants.BASIC_HEADER_PREFIX,
+        HttpConstants.BEARER_HEADER_PREFIX, HttpConstants.DIGEST_HEADER_PREFIX, HttpConstants.DPOP_HEADER_PREFIX,
+        HttpConstants.NEGOTIATE_SCHEME + ' ', HttpConstants.KERBEROS_SCHEME + ' '};
 
     private String headerName;
 
@@ -106,32 +109,54 @@ public class HeaderExtractor implements CredentialsExtractor {
         CommonHelper.assertNotBlank("headerName", this.headerName);
         CommonHelper.assertNotNull("prefixHeader", this.prefixHeader);
 
-        var header = ctx.webContext().getRequestHeader(this.headerName);
-        if (header.isEmpty()) {
-            header = ctx.webContext().getRequestHeader(this.headerName.toLowerCase(Locale.ROOT));
-            if (header.isEmpty()) {
-                return Optional.empty();
-            }
-        }
-
-        val value = header.get();
-        var headerWithoutPrefix = value.substring(prefixLength(value));
-
-        if (trimValue) {
-            headerWithoutPrefix = headerWithoutPrefix.trim();
-        }
-        return Optional.of(new TokenCredentials(headerWithoutPrefix));
+        return readHeader(ctx, headerName).map(value -> {
+            val token = removePrefix(value);
+            return new TokenCredentials(trimValue ? token.trim() : token);
+        });
     }
 
-    private int prefixLength(final String value) {
-        if (HttpConstants.AUTHORIZATION_HEADER.equalsIgnoreCase(headerName)) {
-            val scheme = AUTHENTICATION_SCHEME.matcher(value);
-            if (scheme.lookingAt() && prefixHeader.equalsIgnoreCase(scheme.group(1) + ' ')) {
-                return scheme.end();
+    /**
+     * Reads a request header, also checking its lowercase name for contexts with normalized keys.
+     *
+     * @param ctx the call context
+     * @param headerName the header name
+     * @return the header value, if present
+     */
+    public static Optional<String> readHeader(final CallContext ctx, final String headerName) {
+        val webContext = ctx.webContext();
+        return webContext.getRequestHeader(headerName)
+            .or(() -> webContext.getRequestHeader(headerName.toLowerCase(Locale.ROOT)));
+    }
+
+    /**
+     * Matches the authentication scheme and skips the spaces that separate it from the token.
+     *
+     * @param value the Authorization header value
+     * @param schemes accepted scheme names, without a trailing space
+     * @return the remaining text if a scheme matches, which may be an empty string
+     */
+    public static Optional<String> tokenAfterScheme(final String value, final String... schemes) {
+        val separator = value.indexOf(' ');
+        if (separator < 0) {
+            return Optional.empty();
+        }
+        val actualScheme = value.substring(0, separator);
+        if (StringUtils.isAsciiPrintable(actualScheme) && Strings.CI.equalsAny(actualScheme, schemes)) {
+            return Optional.of(StringUtils.stripStart(value.substring(separator + 1), " "));
+        }
+        return Optional.empty();
+    }
+
+    private String removePrefix(final String value) {
+        if (HttpConstants.AUTHORIZATION_HEADER.equalsIgnoreCase(headerName)
+            && Strings.CI.equalsAny(prefixHeader, AUTHENTICATION_PREFIXES)) {
+            val token = tokenAfterScheme(value, prefixHeader.trim());
+            if (token.isPresent()) {
+                return token.get();
             }
         }
         if (value.startsWith(prefixHeader)) {
-            return prefixHeader.length();
+            return value.substring(prefixHeader.length());
         }
         throw new CredentialsException("Wrong prefix for header: " + headerName);
     }

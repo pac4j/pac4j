@@ -67,7 +67,7 @@ public class IndirectKerberosClient extends IndirectClient {
 
         val webContext = ctx.webContext();
         // set the www-authenticate in case of error
-        webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, "Negotiate");
+        webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, HttpConstants.NEGOTIATE_SCHEME);
 
         final Optional<Credentials> credentials;
         try {
@@ -89,7 +89,7 @@ public class IndirectKerberosClient extends IndirectClient {
 
         val webContext = ctx.webContext();
         // set the www-authenticate in case of error
-        webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, "Negotiate");
+        webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, HttpConstants.NEGOTIATE_SCHEME);
 
         try {
             val validated = getAuthenticator().validate(ctx, credentials);

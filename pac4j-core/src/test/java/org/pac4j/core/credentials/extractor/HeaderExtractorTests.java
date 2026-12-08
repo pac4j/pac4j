@@ -66,6 +66,16 @@ public final class HeaderExtractorTests implements TestsConstants {
         assertEquals("ExampleToken", credentials.getToken());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {HttpConstants.NEGOTIATE_SCHEME, HttpConstants.KERBEROS_SCHEME})
+    public void extractsKerberosSchemesUsingConfiguredPrefix(String scheme) {
+        val context = MockWebContext.create().addRequestHeader(HttpConstants.AUTHORIZATION_HEADER,
+            scheme.toLowerCase(Locale.ROOT) + "   " + VALUE);
+        val extractor = new HeaderExtractor(HttpConstants.AUTHORIZATION_HEADER, scheme + ' ');
+        val credentials = assertInstanceOf(TokenCredentials.class, extractor.extract(new CallContext(context, null)).orElseThrow());
+        assertEquals(VALUE, credentials.getToken());
+    }
+
     @Test
     public void preservesLiteralCustomAuthorizationPrefix() {
         val custom = new HeaderExtractor(HttpConstants.AUTHORIZATION_HEADER, GOOD_PREFIX);
