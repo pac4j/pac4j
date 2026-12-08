@@ -34,43 +34,38 @@ public class JEEHttpActionAdapter implements HttpActionAdapter {
     /** {@inheritDoc} */
     @Override
     public Object adapt(final HttpAction action, final WebContext context) {
-        if (action != null) {
-            var code = action.getCode();
-            val jeeContext = (JEEContext) context;
-            val response = jeeContext.getNativeResponse();
+        if (action == null) {
+            throw new TechnicalException("No action provided");
+        }
+        val code = action.getCode();
+        val jeeContext = (JEEContext) context;
+        val response = jeeContext.getNativeResponse();
 
-            if (code < 400) {
-                response.setStatus(code);
-            } else {
+        String content = null;
+        if (action instanceof WithLocationAction withLocationAction) {
+            context.setResponseHeader(HttpConstants.LOCATION_HEADER, withLocationAction.getLocation());
+        } else if (action instanceof WithContentAction withContentAction) {
+            content = withContentAction.getContent();
+        }
+
+        try {
+            if (code >= 400) {
                 val savedAuthHeader = jeeContext.getSavedAuthenticateHeader();
                 if (savedAuthHeader != null) {
                     response.setHeader(HttpConstants.AUTHENTICATE_HEADER, savedAuthHeader);
                 }
-                try {
+                if (content == null || content.isEmpty()) {
                     response.sendError(code);
-                } catch (final IOException e) {
-                    throw new TechnicalException(e);
+                    return null;
                 }
             }
-
-            if (action instanceof WithLocationAction withLocationAction) {
-                context.setResponseHeader(HttpConstants.LOCATION_HEADER, withLocationAction.getLocation());
-
-            } else if (action instanceof WithContentAction withContentAction) {
-                val content = withContentAction.getContent();
-
-                if (content != null) {
-                    try {
-                        response.getWriter().write(content);
-                    } catch (final IOException e) {
-                        throw new TechnicalException(e);
-                    }
-                }
+            response.setStatus(code);
+            if (content != null) {
+                response.getWriter().write(content);
             }
-
-            return null;
+        } catch (final IOException e) {
+            throw new TechnicalException(e);
         }
-
-        throw new TechnicalException("No action provided");
+        return null;
     }
 }

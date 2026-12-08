@@ -8,6 +8,7 @@ import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.exception.http.OkAction;
 import org.pac4j.core.exception.http.StatusAction;
+import org.pac4j.core.exception.http.UnauthorizedAction;
 import org.pac4j.jee.context.JEEContext;
 import org.pac4j.test.util.TestsConstants;
 
@@ -58,6 +59,26 @@ public final class JEEHttpActionAdapterTest implements TestsConstants {
     public void testError500() throws IOException {
         JEEHttpActionAdapter.INSTANCE.adapt(new StatusAction(500), context);
         verify(response).sendError(500);
+        verify(response, never()).getWriter();
+    }
+
+    @Test
+    public void testErrorWithContent() throws IOException {
+        when(context.getSavedAuthenticateHeader()).thenReturn("Basic realm=\"example\"");
+        JEEHttpActionAdapter.INSTANCE.adapt(new UnauthorizedAction().setContent(VALUE), context);
+        verify(response).setStatus(401);
+        verify(response).setHeader(HttpConstants.AUTHENTICATE_HEADER, "Basic realm=\"example\"");
+        verify(writer).write(VALUE);
+        verify(response, never()).sendError(401);
+    }
+
+    @Test
+    public void testErrorWithNullContent() throws IOException {
+        when(context.getSavedAuthenticateHeader()).thenReturn("Basic realm=\"example\"");
+        JEEHttpActionAdapter.INSTANCE.adapt(new UnauthorizedAction().setContent(null), context);
+        verify(response).setHeader(HttpConstants.AUTHENTICATE_HEADER, "Basic realm=\"example\"");
+        verify(response).sendError(401);
+        verify(response, never()).getWriter();
     }
 
     @Test
