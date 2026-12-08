@@ -49,6 +49,20 @@ public class LocalCachingProfileCreatorTests {
     }
 
     @Test
+    public void testInspectCacheBeforeFirstCreation() {
+        val creator = new LocalCachingProfileCreator(SimpleProfileCreator.INSTANCE, 10, 10, TimeUnit.SECONDS);
+        assertFalse(creator.isCached(new TokenCredentials("T1")));
+    }
+
+    @Test
+    public void testRemoveFromCacheBeforeFirstCreation() {
+        val creator = new LocalCachingProfileCreator(SimpleProfileCreator.INSTANCE, 10, 10, TimeUnit.SECONDS);
+        val credentials = new TokenCredentials("T1");
+        creator.removeFromCache(credentials);
+        assertFalse(creator.isCached(credentials));
+    }
+
+    @Test
     public void testCachingNoProfile() {
         val c1 = new TokenCredentials("T1");
         val pc = new LocalCachingProfileCreator(NoProfileCreator.INSTANCE, 10, 10, TimeUnit.SECONDS);

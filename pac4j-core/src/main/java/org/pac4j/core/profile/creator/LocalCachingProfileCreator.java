@@ -108,7 +108,7 @@ public class LocalCachingProfileCreator extends InitializableObject implements P
      * @param credentials a {@link Credentials} object
      */
     public void removeFromCache(final Credentials credentials) {
-        this.store.remove(credentials);
+        storeForCacheOperations().remove(credentials);
     }
 
     /**
@@ -118,6 +118,13 @@ public class LocalCachingProfileCreator extends InitializableObject implements P
      * @return a boolean
      */
     public boolean isCached(final Credentials credentials) {
-        return this.store.get(credentials).isPresent();
+        return storeForCacheOperations().get(credentials).isPresent();
+    }
+
+    private Store<Credentials, UserProfile> storeForCacheOperations() {
+        if (store == null) {
+            init();
+        }
+        return store;
     }
 }
