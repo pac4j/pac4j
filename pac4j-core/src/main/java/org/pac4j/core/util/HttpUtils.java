@@ -35,23 +35,27 @@ public final class HttpUtils {
      * @throws IOException an IO exception
      */
     public static String buildHttpErrorMessage(final HttpURLConnection connection) throws IOException {
-        val messageBuilder = new StringBuilder("(").append(connection.getResponseCode()).append(")");
-        if (connection.getResponseMessage() != null) {
-            messageBuilder.append(" ");
-            messageBuilder.append(connection.getResponseMessage());
-        }
-        try (var isr = new InputStreamReader(connection.getErrorStream(), StandardCharsets.UTF_8);
-             var br = new BufferedReader(isr)) {
-            String output;
-            messageBuilder.append("[");
-            while ((output = br.readLine()) != null) {
-                messageBuilder.append(output);
+        try {
+            val messageBuilder = new StringBuilder("(").append(connection.getResponseCode()).append(")");
+            val message = connection.getResponseMessage();
+            if (message != null) {
+                messageBuilder.append(" ").append(message);
             }
-            messageBuilder.append("]");
+            val stream = connection.getErrorStream();
+            if (stream != null) {
+                try (val reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String output;
+                    messageBuilder.append("[");
+                    while ((output = reader.readLine()) != null) {
+                        messageBuilder.append(output);
+                    }
+                    messageBuilder.append("]");
+                }
+            }
+            return messageBuilder.toString();
         } finally {
             connection.disconnect();
         }
-        return messageBuilder.toString();
     }
 
     /**

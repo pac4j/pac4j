@@ -18,6 +18,14 @@ import java.nio.charset.StandardCharsets;
  */
 public class HttpUtilsTest {
 
+    @Test
+    public void testBuildHttpErrorMessageWithoutErrorStream() throws IOException {
+        var connection = Mockito.mock(HttpURLConnection.class);
+        Mockito.when(connection.getResponseCode()).thenReturn(404);
+        Mockito.when(connection.getResponseMessage()).thenReturn("Not Found");
+        assertEquals("(404) Not Found", HttpUtils.buildHttpErrorMessage(connection));
+        Mockito.verify(connection).disconnect();
+    }
 
     @Test
     public void testBuildHttpErrorMessage() throws IOException {

@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public abstract class InitializableObject {
 
     private static final String UNKNOWN = "unknown";
+    private static final ThreadLocal<Boolean> INITIALIZING_ON_THIS_THREAD = ThreadLocal.withInitial(() -> false);
 
     private final AtomicBoolean initialized = new AtomicBoolean(false);
     private volatile boolean initializing;
@@ -70,37 +71,51 @@ public abstract class InitializableObject {
 
     /**
      * (Re)-initialize the object.
+     * A caller waits for another thread to finish the first initialization. If the caller is
+     * itself initializing an object, it skips an initialization already in progress so cyclic
+     * dependencies can complete.
      *
      * @param caller the caller
      * @param forceReinit whether the object should be re-initialized
      */
     public void init(final String caller, final boolean forceReinit) {
-        if (initializing) {
-            LOGGER.info("Initializing: {}, ignoring caller: {}",
-                this.getClass().getSimpleName(), caller);
+        final boolean alreadyInitializing = initializing;
+        if (alreadyInitializing) {
+            // Nested calls must not wait on one another. A reloading object is already usable.
+            if (isInitialized() || INITIALIZING_ON_THIS_THREAD.get()) {
+                LOGGER.info("Initializing: {}, ignoring caller: {}", this.getClass().getSimpleName(), caller);
+                return;
+            }
+        } else if (isInitialized() && !shouldInitialize(forceReinit)) {
             return;
         }
-        if (shouldInitialize(forceReinit)) {
-            synchronized (this) {
-                if (initializing) {
-                    LOGGER.info("Initializing: {}, ignoring caller: {}",
-                        this.getClass().getSimpleName(), caller);
-                    return;
-                }
-                if (shouldInitialize(forceReinit)) {
-                    LOGGER.debug("Initializing: {} (nb: {}, last: {})", this.getClass().getSimpleName(), nbAttempts, lastAttempt);
-                    initializing = true;
-                    nbAttempts.incrementAndGet();
-                    lastAttempt = System.currentTimeMillis();
-                    try {
-                        beforeInternalInit(forceReinit);
-                        internalInit(forceReinit);
-                        afterInternalInit(forceReinit);
-                        initialized.set(true);
-                    } finally {
-                        initializing = false;
-                    }
-                }
+
+        synchronized (this) {
+            // Acquiring this lock also lets a first caller wait for an initialization already in progress.
+            if (!alreadyInitializing && shouldInitialize(forceReinit)) {
+                initialize(forceReinit);
+            }
+        }
+    }
+
+    private void initialize(final boolean forceReinit) {
+        LOGGER.debug("Initializing: {} (nb: {}, last: {})", this.getClass().getSimpleName(), nbAttempts, lastAttempt);
+        final boolean outermost = !INITIALIZING_ON_THIS_THREAD.get();
+        if (outermost) {
+            INITIALIZING_ON_THIS_THREAD.set(true);
+        }
+        initializing = true;
+        nbAttempts.incrementAndGet();
+        lastAttempt = System.currentTimeMillis();
+        try {
+            beforeInternalInit(forceReinit);
+            internalInit(forceReinit);
+            afterInternalInit(forceReinit);
+            initialized.set(true);
+        } finally {
+            initializing = false;
+            if (outermost) {
+                INITIALIZING_ON_THIS_THREAD.remove();
             }
         }
     }

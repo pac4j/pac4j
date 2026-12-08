@@ -116,9 +116,11 @@ public final class HttpActionHelper {
         if (parameters != null) {
             for (val entry : parameters.entrySet()) {
                 val values = entry.getValue();
-                if (values != null && values.length > 0) {
-                    buffer.append("<input type='hidden' name=\"" + escapeHtml4(entry.getKey())
-                        + "\" value=\"" + escapeHtml4(values[0]) + "\" />\n");
+                if (values != null) {
+                    for (val value : values) {
+                        buffer.append("<input type='hidden' name=\"" + escapeHtml4(entry.getKey())
+                            + "\" value=\"" + escapeHtml4(value) + "\" />\n");
+                    }
                 }
             }
         }

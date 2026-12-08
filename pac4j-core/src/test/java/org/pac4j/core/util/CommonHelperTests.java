@@ -86,6 +86,15 @@ public final class CommonHelperTests {
     }
 
     @Test
+    public void testAddParameterBeforeFragment() {
+        val fragment = "#section?tab=overview";
+        assertEquals(URL_WITHOUT_PARAMETER + "?" + NAME + "=" + ENCODED_VALUE + fragment,
+            CommonHelper.addParameter(URL_WITHOUT_PARAMETER + fragment, NAME, VALUE));
+        assertEquals(URL_WITH_PARAMETER + "&" + NAME + "=" + ENCODED_VALUE + fragment,
+            CommonHelper.addParameter(URL_WITH_PARAMETER + fragment, NAME, VALUE));
+    }
+
+    @Test
     public void testAreEqualsIgnoreCaseAndTrimOk() {
         assertTrue(CommonHelper.areEqualsIgnoreCaseAndTrim(null, null));
         assertTrue(CommonHelper.areEqualsIgnoreCaseAndTrim(" " + VALUE.toUpperCase(), VALUE + "                "));

@@ -3,7 +3,12 @@ package org.pac4j.core.util;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.exception.TechnicalException;
+import org.pac4j.core.store.GuavaStore;
 import org.pac4j.test.util.TestsHelper;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -107,6 +112,60 @@ public final class InitializableObjectTests {
         assertEquals(1, io.getNbAttempts());
         assertNotNull(io.getLastAttempt());
         assertTrue(io.isInitialized());
+    }
+
+    @Test
+    public void testConcurrentFirstReadWaitsForInitializedStore() throws Exception {
+        var initializing = new CompletableFuture<Void>();
+        var proceed = new CompletableFuture<Void>();
+        var store = new GuavaStore<String, String>(10, 1, TimeUnit.MINUTES) {
+            @Override
+            protected void beforeInternalInit(final boolean forceReinit) {
+                initializing.complete(null);
+                proceed.join();
+            }
+        };
+        var first = CompletableFuture.runAsync(() -> store.init(), Thread.ofPlatform().daemon()::start);
+        initializing.get(5, TimeUnit.SECONDS);
+        var reading = new CompletableFuture<Void>();
+        var second = CompletableFuture.supplyAsync(() -> {
+            reading.complete(null);
+            return store.get("missing");
+        }, Thread.ofPlatform().daemon()::start);
+        try {
+            reading.get(5, TimeUnit.SECONDS);
+            assertThrows(TimeoutException.class, () -> second.get(100, TimeUnit.MILLISECONDS));
+        } finally {
+            proceed.complete(null);
+        }
+        first.get(5, TimeUnit.SECONDS);
+        assertTrue(second.get(5, TimeUnit.SECONDS).isEmpty());
+        assertEquals(1, store.getNbAttempts());
+    }
+
+    @Test
+    public void testConcurrentCyclicInitializationCompletes() throws Exception {
+        class LinkedObject extends InitializableObject {
+            private final CompletableFuture<Void> entered = new CompletableFuture<>();
+            private LinkedObject peer;
+
+            @Override
+            protected void internalInit(final boolean forceReinit) {
+                entered.complete(null);
+                peer.entered.join();
+                peer.init();
+            }
+        }
+        var first = new LinkedObject();
+        var second = new LinkedObject();
+        first.peer = second;
+        second.peer = first;
+        CompletableFuture.allOf(
+            CompletableFuture.runAsync(() -> first.init(), Thread.ofPlatform().daemon()::start),
+            CompletableFuture.runAsync(() -> second.init(), Thread.ofPlatform().daemon()::start)
+        ).get(5, TimeUnit.SECONDS);
+        assertTrue(first.isInitialized());
+        assertTrue(second.isInitialized());
     }
 
     private static final class CustomInitializableObject extends InitializableObject {

@@ -1,9 +1,9 @@
 package org.pac4j.core.util;
 
-import lombok.AccessLevel;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.pac4j.core.util.Pac4jConstants.EMPTY_STRING;
 
@@ -26,8 +26,7 @@ import static org.pac4j.core.util.Pac4jConstants.EMPTY_STRING;
 @RequiredArgsConstructor
 public final class Announcement {
 
-    @Getter(AccessLevel.PACKAGE)
-    private boolean announced;
+    private final AtomicBoolean announced = new AtomicBoolean();
 
     private final String version;
 
@@ -39,8 +38,12 @@ public final class Announcement {
         this(null, message, false);
     }
 
+    boolean isAnnounced() {
+        return announced.get();
+    }
+
     public Announcement announce() {
-        if (!announced) {
+        if (announced.compareAndSet(false, true)) {
             var contact = " (\u2709 contact `pac4j-dev@googlegroups.com` for discussions)";
             if (!mailing) {
                 contact = EMPTY_STRING;
@@ -50,7 +53,6 @@ public final class Announcement {
                 inversion = "In version " + version + ", ";
             }
             LOGGER.warn("\u26A0 {}{}{}", inversion, message, contact);
-            announced = true;
         }
         return this;
     }

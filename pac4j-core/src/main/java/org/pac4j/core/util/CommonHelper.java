@@ -4,7 +4,6 @@ import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.exception.TechnicalException;
 
-import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Constructor;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -107,24 +106,13 @@ public final class CommonHelper {
      * @return the new url with the parameter appended
      */
     public static String addParameter(final String url, final String name, final String value) {
-        if (url != null) {
-            val sb = new StringBuilder();
-            sb.append(url);
-            if (name != null) {
-                if (url.indexOf("?") >= 0) {
-                    sb.append("&");
-                } else {
-                    sb.append("?");
-                }
-                sb.append(name);
-                sb.append("=");
-                if (value != null) {
-                    sb.append(urlEncode(value));
-                }
-            }
-            return sb.toString();
+        if (url == null || name == null) {
+            return url;
         }
-        return null;
+        val base = StringUtils.substringBefore(url, '#');
+        val fragment = url.substring(base.length());
+        val separator = base.indexOf('?') >= 0 ? '&' : '?';
+        return base + separator + name + "=" + (value == null ? Pac4jConstants.EMPTY_STRING : urlEncode(value)) + fragment;
     }
 
     /**
@@ -134,12 +122,7 @@ public final class CommonHelper {
      * @return the encoded text
      */
     public static String urlEncode(final String text) {
-        try {
-            return URLEncoder.encode(text, StandardCharsets.UTF_8.name());
-        } catch (final UnsupportedEncodingException e) {
-            val message = "Unable to encode text : " + text;
-            throw new TechnicalException(message, e);
-        }
+        return URLEncoder.encode(text, StandardCharsets.UTF_8);
     }
 
     /**

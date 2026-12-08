@@ -18,7 +18,7 @@ import org.pac4j.core.keystore.loading.KeyStoreUtils;
 
 import javax.crypto.SecretKey;
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -119,7 +119,7 @@ public class JwkHelper {
             }
         }
         LOGGER.debug("Reading signingKey from: {}", jwksResource);
-        JWKSet jwkSet = null;
+        final JWKSet jwkSet;
         try (val is = jwksResource.getInputStream()) {
             jwkSet = JWKSet.load(is);
         } catch (final IOException | ParseException e) {
@@ -129,7 +129,7 @@ public class JwkHelper {
         JWK signingJwk;
         if (kid != null) {
             signingJwk = jwkSet.getKeys().stream()
-                .filter(k -> k.getKeyID().equals(kid))
+                .filter(k -> kid.equals(k.getKeyID()))
                 .filter(k -> KeyUse.SIGNATURE.equals(k.getKeyUse()))
                 .filter(JWK::isPrivate)
                 .findFirst()
@@ -488,8 +488,8 @@ public class JwkHelper {
 
         try {
             val octetSequenceKey = OctetSequenceKey.parse(json);
-            return new String(octetSequenceKey.toByteArray(), "UTF-8");
-        } catch (final UnsupportedEncodingException | ParseException e) {
+            return new String(octetSequenceKey.toByteArray(), StandardCharsets.UTF_8);
+        } catch (final ParseException e) {
             throw new TechnicalException(e);
         }
     }

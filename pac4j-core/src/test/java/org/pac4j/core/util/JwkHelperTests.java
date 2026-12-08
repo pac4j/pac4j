@@ -69,7 +69,7 @@ public final class JwkHelperTests {
         val jwksPath = Files.createTempDirectory("jwks-helper-tests").resolve("existing.jwks");
         Files.deleteIfExists(jwksPath);
 
-        val key1 = new RSAKeyGenerator(2048).keyUse(KeyUse.SIGNATURE).keyID("kid-1").generate();
+        val key1 = new RSAKeyGenerator(2048).keyUse(KeyUse.SIGNATURE).generate();
         val key2 = new RSAKeyGenerator(2048).keyUse(KeyUse.SIGNATURE).keyID("kid-2").generate();
         val jwkSet = new JWKSet(List.of(key1, key2));
         Files.writeString(jwksPath, jwkSet.toString(false));

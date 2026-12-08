@@ -3,11 +3,14 @@ package org.pac4j.core.util;
 import lombok.val;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.exception.http.*;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.util.TestsConstants;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -66,6 +69,15 @@ public final class HttpActionHelperTest implements TestsConstants {
             + "<input value='POST' type='submit' />\n</form>\n" +
             "<script type='text/javascript'>document.forms['f'].submit();</script>\n" +
             "</body>\n</html>\n", content);
+    }
+
+    @Test
+    public void testBuildFormPostContentKeepsRepeatedParameters() {
+        val context = Mockito.spy(MockWebContext.create().setFullRequestURL(CALLBACK_URL));
+        Mockito.when(context.getRequestParameters()).thenReturn(Map.of("color", new String[] {"blue", "green"}));
+        val content = HttpActionHelper.buildFormPostContent(context);
+        assertTrue(content.contains("<input type='hidden' name=\"color\" value=\"blue\" />\n"
+            + "<input type='hidden' name=\"color\" value=\"green\" />"));
     }
 
     @Test
