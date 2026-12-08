@@ -6,7 +6,6 @@ import com.nimbusds.jose.crypto.AESEncrypter;
 import com.nimbusds.jose.crypto.DirectDecrypter;
 import com.nimbusds.jose.crypto.DirectEncrypter;
 import com.nimbusds.jose.util.Base64;
-import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
 
@@ -78,14 +77,15 @@ public class SecretEncryptionConfiguration extends AbstractEncryptionConfigurati
     /** {@inheritDoc} */
     @Override
     public boolean supports(final JWEAlgorithm algorithm, final EncryptionMethod method) {
-        if (algorithm != null && method != null) {
-            val isDirect = DirectDecrypter.SUPPORTED_ALGORITHMS.contains(algorithm)
-                && DirectDecrypter.SUPPORTED_ENCRYPTION_METHODS.contains(method);
-            val isAes = AESDecrypter.SUPPORTED_ALGORITHMS.contains(algorithm)
-                && AESDecrypter.SUPPORTED_ENCRYPTION_METHODS.contains(method);
-            return isDirect || isAes;
+        if (algorithm == null || method == null) {
+            return false;
         }
-        return false;
+        if (JWEAlgorithm.DIR.equals(this.algorithm)) {
+            return JWEAlgorithm.DIR.equals(algorithm) && DirectDecrypter.SUPPORTED_ENCRYPTION_METHODS.contains(method);
+        }
+        return AESDecrypter.SUPPORTED_ALGORITHMS.contains(this.algorithm)
+            && AESDecrypter.SUPPORTED_ALGORITHMS.contains(algorithm)
+            && AESDecrypter.SUPPORTED_ENCRYPTION_METHODS.contains(method);
     }
 
     /** {@inheritDoc} */
@@ -134,7 +134,7 @@ public class SecretEncryptionConfiguration extends AbstractEncryptionConfigurati
      * @return a {@link String} object
      */
     public String getSecret() {
-        return new String(secret,UTF_8);
+        return secret == null ? null : new String(secret, UTF_8);
     }
 
     /**
@@ -143,7 +143,7 @@ public class SecretEncryptionConfiguration extends AbstractEncryptionConfigurati
      * @param secret a {@link String} object
      */
     public void setSecret(final String secret) {
-        this.secret = secret.getBytes(UTF_8);
+        this.secret = secret == null ? null : secret.getBytes(UTF_8);
     }
 
     /**

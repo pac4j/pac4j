@@ -26,10 +26,8 @@ import java.security.interfaces.ECPublicKey;
 @Accessors(chain = true)
 public class ECEncryptionConfiguration extends AbstractEncryptionConfiguration {
 
-    @Getter @Setter
     private ECPublicKey publicKey;
 
-    @Getter @Setter
     private ECPrivateKey privateKey;
 
     /**

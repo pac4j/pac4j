@@ -15,7 +15,7 @@ import org.pac4j.test.util.TestsConstants;
 
 import java.text.ParseException;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests {@link SecretEncryptionConfiguration}.
@@ -33,6 +33,29 @@ public final class SecretEncryptionConfigurationTests implements TestsConstants 
     public void testMissingSecret() {
         val config = new SecretEncryptionConfiguration();
         TestsHelper.expectException(config::init, TechnicalException.class, "secret cannot be null");
+    }
+
+    @Test
+    public void testUnsetAndClearedSecret() {
+        val config = new SecretEncryptionConfiguration();
+        assertNull(config.getSecret());
+        config.setSecret(MAC_SECRET);
+        assertEquals(MAC_SECRET, config.getSecret());
+        config.setSecret(null);
+        assertNull(config.getSecret());
+        TestsHelper.expectException(config::init, TechnicalException.class, "secret cannot be null");
+    }
+
+    @Test
+    public void testSupportsConfiguredEncryptionFamily() {
+        val config = new SecretEncryptionConfiguration(MAC_SECRET);
+        assertTrue(config.supports(JWEAlgorithm.DIR, EncryptionMethod.A256GCM));
+        assertFalse(config.supports(JWEAlgorithm.A256KW, EncryptionMethod.A256GCM));
+
+        config.setAlgorithm(JWEAlgorithm.A256KW);
+        assertFalse(config.supports(JWEAlgorithm.DIR, EncryptionMethod.A256GCM));
+        assertTrue(config.supports(JWEAlgorithm.A256KW, EncryptionMethod.A256GCM));
+        assertTrue(config.supports(JWEAlgorithm.A256GCMKW, EncryptionMethod.A128GCM));
     }
 
     @Test
