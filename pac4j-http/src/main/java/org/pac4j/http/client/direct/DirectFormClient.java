@@ -1,9 +1,11 @@
 package org.pac4j.http.client.direct;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
+import lombok.val;
 import org.pac4j.core.client.DirectClient;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.credentials.extractor.FormExtractor;
@@ -23,6 +25,11 @@ import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 @ToString(callSuper = true)
 @Accessors(chain = true)
 public class DirectFormClient extends DirectClient {
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    private FormExtractor defaultExtractor;
 
     private String usernameParameter = Pac4jConstants.USERNAME;
 
@@ -74,6 +81,13 @@ public class DirectFormClient extends DirectClient {
         assertNotBlank("usernameParameter", usernameParameter);
         assertNotBlank("passwordParameter", passwordParameter);
 
-        setCredentialsExtractorIfUndefined(new FormExtractor(usernameParameter, passwordParameter));
+        if (getCredentialsExtractor() == null) {
+            defaultExtractor = new FormExtractor(usernameParameter, passwordParameter);
+            setCredentialsExtractorIfUndefined(defaultExtractor);
+        } else if (getCredentialsExtractor() == defaultExtractor) {
+            val mode = defaultExtractor.getExtractionMode();
+            defaultExtractor = new FormExtractor(usernameParameter, passwordParameter).setExtractionMode(mode);
+            setCredentialsExtractor(defaultExtractor);
+        }
     }
 }

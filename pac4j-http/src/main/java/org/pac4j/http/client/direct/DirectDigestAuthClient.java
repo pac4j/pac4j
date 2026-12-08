@@ -73,8 +73,8 @@ public class DirectDigestAuthClient extends DirectClient {
         if (credentials == null) {
             // set the www-authenticate in case of error
             val nonce = calculateNonce();
-            ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, "Digest realm=\"" + realm + "\", qop=\"auth\", nonce=\""
-                + nonce + "\"");
+            val challenge = HttpAuthenticationChallenge.withRealm(HttpConstants.DIGEST_HEADER_PREFIX, realm);
+            ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, challenge + ", qop=\"auth\", nonce=\"" + nonce + "\"");
         } else {
             ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, Pac4jConstants.EMPTY_STRING);
         }

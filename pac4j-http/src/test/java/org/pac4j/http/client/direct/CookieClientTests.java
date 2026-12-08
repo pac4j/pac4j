@@ -59,6 +59,18 @@ public final class CookieClientTests implements TestsConstants {
     }
 
     @Test
+    public void usesTheNewCookieNameAfterReinitialization() {
+        val client = new CookieClient("oldCookie", new SimpleTestTokenAuthenticator());
+        client.init();
+        client.setCookieName("newCookie").reinit();
+
+        val context = MockWebContext.create();
+        context.getRequestCookies().add(new Cookie("newCookie", TOKEN));
+        val credentials = (TokenCredentials) client.getCredentials(new CallContext(context, new MockSessionStore())).orElseThrow();
+        assertEquals(TOKEN, credentials.getToken());
+    }
+
+    @Test
     public void testAuthentication() {
         Client client = new CookieClient(USERNAME, new SimpleTestTokenAuthenticator());
         val context = MockWebContext.create();

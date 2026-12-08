@@ -94,6 +94,19 @@ public final class DirectBearerAuthClientTests implements TestsConstants {
     }
 
     @Test
+    public void challengesWhenTheValidatingProfileCreatorReturnsEmpty() {
+        val client = new DirectBearerAuthClient((ProfileCreator) (ctx, credentials) -> Optional.empty());
+        val context = MockWebContext.create().addRequestHeader(HttpConstants.AUTHORIZATION_HEADER,
+            HttpConstants.BEARER_HEADER_PREFIX + TOKEN);
+        val ctx = new CallContext(context, new MockSessionStore());
+        val credentials = client.validateCredentials(ctx, client.getCredentials(ctx).orElseThrow()).orElseThrow();
+
+        assertTrue(client.getUserProfile(ctx, credentials).isEmpty());
+        assertEquals("Bearer realm=\"authentication required\", error=\"invalid_token\"",
+            context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).orElseThrow());
+    }
+
+    @Test
     public void rejectsBindingDiscoveredByIntrospectionDuringProfileCreation() {
         val client = new DirectBearerAuthClient((ProfileCreator) (ctx, credentials) -> {
             ((TokenCredentials) credentials).setTokenConfirmation(Map.of("jkt", "key-thumbprint"));

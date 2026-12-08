@@ -1,5 +1,6 @@
 package org.pac4j.http.client.direct;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -27,6 +28,11 @@ public class HeaderClient extends DirectClient {
     private static final Announcement ANNOUNCE_TOKEN_VALIDATION = new Announcement(
         "HeaderClient uses Authenticator.ALWAYS_VALIDATE, which accepts every extracted token. "
             + "The ProfileCreator must validate the token before returning a profile.");
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    private HeaderExtractor defaultExtractor;
 
     private String headerName = Pac4jConstants.EMPTY_STRING;
 
@@ -121,11 +127,17 @@ public class HeaderClient extends DirectClient {
     /** {@inheritDoc} */
     @Override
     protected void internalInit(final boolean forceReinit) {
-        if (getCredentialsExtractor() == null) {
+        if (getCredentialsExtractor() == null || getCredentialsExtractor() == defaultExtractor) {
             CommonHelper.assertNotBlank("headerName", this.headerName);
             CommonHelper.assertNotNull("prefixHeader", this.prefixHeader);
 
-            setCredentialsExtractorIfUndefined(new HeaderExtractor(this.headerName, this.prefixHeader));
+            if (getCredentialsExtractor() == null) {
+                defaultExtractor = new HeaderExtractor(headerName, prefixHeader);
+                setCredentialsExtractorIfUndefined(defaultExtractor);
+            } else {
+                defaultExtractor.setHeaderName(headerName);
+                defaultExtractor.setPrefixHeader(prefixHeader);
+            }
         }
         if (getAuthenticator() == Authenticator.ALWAYS_VALIDATE) {
             ANNOUNCE_TOKEN_VALIDATION.announce();

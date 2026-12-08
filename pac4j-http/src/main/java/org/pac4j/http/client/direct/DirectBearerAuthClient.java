@@ -103,20 +103,30 @@ public class DirectBearerAuthClient extends DirectClient {
 
     /** {@inheritDoc} */
     @Override
-    protected Optional<UserProfile> createProfile(final CallContext ctx, final Credentials credentials) {
-        val profile = super.createProfile(ctx, credentials);
+    protected Optional<UserProfile> postProfileCreation(final CallContext ctx, final Credentials credentials,
+                                                        final Optional<UserProfile> profile) {
         // A ProfileCreator can validate the token itself and discover its binding during introspection.
-        return acceptsToken(ctx, credentials) ? profile : Optional.empty();
+        if (!acceptsToken(ctx, credentials)) {
+            return Optional.empty();
+        }
+        if (rejectedByProfileCreator(profile)) {
+            challengeInvalidToken(ctx);
+        }
+        return profile;
     }
 
     private boolean acceptsToken(final CallContext ctx, final Credentials credentials) {
         if (credentials instanceof TokenCredentials token && isDPoPBound(token)) {
             LOGGER.error("Rejected a DPoP-bound access token presented with the Bearer authentication scheme");
-            ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
-                HttpConstants.BEARER_HEADER_PREFIX + "realm=\"" + realmName + "\", error=\"invalid_token\"");
+            challengeInvalidToken(ctx);
             return false;
         }
         return true;
+    }
+
+    private void challengeInvalidToken(final CallContext ctx) {
+        ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
+            HttpAuthenticationChallenge.withRealm(HttpConstants.BEARER_HEADER_PREFIX, realmName) + ", error=\"invalid_token\"");
     }
 
     private boolean isDPoPBound(final TokenCredentials credentials) {
@@ -148,7 +158,7 @@ public class DirectBearerAuthClient extends DirectClient {
             LOGGER.debug("Adding authenticate bearer header");
             // set the www-authenticate in case of error
             ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
-                HttpConstants.BEARER_HEADER_PREFIX + "realm=\"" + realmName + "\"");
+                HttpAuthenticationChallenge.withRealm(HttpConstants.BEARER_HEADER_PREFIX, realmName));
         } else {
             LOGGER.debug("Remove authenticate header");
             ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, Pac4jConstants.EMPTY_STRING);

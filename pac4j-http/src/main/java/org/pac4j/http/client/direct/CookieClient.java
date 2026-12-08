@@ -17,6 +17,8 @@ import org.pac4j.http.credentials.extractor.CookieExtractor;
 @Accessors(chain = true)
 public class CookieClient extends DirectClient {
 
+    private CookieExtractor defaultExtractor;
+
     @Getter
     @Setter
     private String cookieName;
@@ -42,6 +44,12 @@ public class CookieClient extends DirectClient {
     protected void internalInit(final boolean forceReinit) {
         CommonHelper.assertNotBlank("cookieName", this.cookieName);
 
-        setCredentialsExtractorIfUndefined(new CookieExtractor(this.cookieName));
+        if (getCredentialsExtractor() == null) {
+            defaultExtractor = new CookieExtractor(cookieName);
+            setCredentialsExtractorIfUndefined(defaultExtractor);
+        } else if (getCredentialsExtractor() == defaultExtractor) {
+            defaultExtractor = new CookieExtractor(cookieName);
+            setCredentialsExtractor(defaultExtractor);
+        }
     }
 }

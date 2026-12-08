@@ -71,6 +71,18 @@ public final class ParameterClientTests implements TestsConstants {
     }
 
     @Test
+    public void usesTheNewParameterAndRequestMethodAfterReinitialization() {
+        val client = new ParameterClient("oldParameter", new SimpleTestTokenAuthenticator());
+        client.init();
+        client.setParameterName("newParameter").setSupportGetRequest(true).reinit();
+
+        val context = MockWebContext.create().addRequestParameter("newParameter", TOKEN);
+        context.setRequestMethod(HttpConstants.HTTP_METHOD.GET.name());
+        val credentials = (TokenCredentials) client.getCredentials(new CallContext(context, new MockSessionStore())).orElseThrow();
+        assertEquals(TOKEN, credentials.getToken());
+    }
+
+    @Test
     public void testAuthentication() {
         val client = new ParameterClient(PARAMETER_NAME, new SimpleTestTokenAuthenticator());
         client.setSupportGetRequest(true);

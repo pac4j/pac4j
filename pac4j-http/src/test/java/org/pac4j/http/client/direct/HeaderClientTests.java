@@ -7,6 +7,7 @@ import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
+import org.pac4j.core.credentials.extractor.HeaderExtractor;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.UserProfile;
@@ -20,6 +21,7 @@ import org.pac4j.test.util.TestsHelper;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
  * This class tests the {@link HeaderClient} class.
@@ -54,6 +56,32 @@ public final class HeaderClientTests implements TestsConstants {
     public void testMissingHeaderName() {
         val client = new HeaderClient(null, new SimpleTestTokenAuthenticator());
         TestsHelper.initShouldFail(client, "headerName cannot be blank");
+    }
+
+    @Test
+    public void usesTheNewHeaderAndPrefixAfterReinitialization() {
+        val client = new HeaderClient("X-Old", new SimpleTestTokenAuthenticator());
+        client.init();
+        ((HeaderExtractor) client.getCredentialsExtractor()).setTrimValue(true);
+        client.setHeaderName("X-New").setPrefixHeader("Token ").reinit();
+
+        val context = MockWebContext.create().addRequestHeader("X-New", "Token  " + TOKEN + " ");
+        val credentials = (TokenCredentials) client.getCredentials(new CallContext(context, new MockSessionStore())).orElseThrow();
+        assertEquals(TOKEN, credentials.getToken());
+    }
+
+    @Test
+    public void preservesAnExplicitHeaderExtractorOnReinitialization() {
+        val client = new HeaderClient("X-Old", new SimpleTestTokenAuthenticator());
+        client.init();
+        val supplied = new HeaderExtractor("X-Application", "App ");
+        client.setCredentialsExtractor(supplied);
+        client.setHeaderName("X-New").reinit();
+
+        assertSame(supplied, client.getCredentialsExtractor());
+        val context = MockWebContext.create().addRequestHeader("X-Application", "App " + TOKEN);
+        val credentials = (TokenCredentials) client.getCredentials(new CallContext(context, new MockSessionStore())).orElseThrow();
+        assertEquals(TOKEN, credentials.getToken());
     }
 
     @Test

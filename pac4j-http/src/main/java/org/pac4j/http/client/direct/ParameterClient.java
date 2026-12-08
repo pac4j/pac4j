@@ -1,5 +1,6 @@
 package org.pac4j.http.client.direct;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -28,6 +29,11 @@ public class ParameterClient extends DirectClient {
     private static final Announcement ANNOUNCE_TOKEN_VALIDATION = new Announcement(
         "ParameterClient uses Authenticator.ALWAYS_VALIDATE, which accepts every extracted token. "
             + "The ProfileCreator must validate the token before returning a profile.");
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    private ParameterExtractor defaultExtractor;
 
     private String parameterName = Pac4jConstants.EMPTY_STRING;
 
@@ -88,6 +94,12 @@ public class ParameterClient extends DirectClient {
         if (getAuthenticator() == Authenticator.ALWAYS_VALIDATE) {
             ANNOUNCE_TOKEN_VALIDATION.announce();
         }
-        setCredentialsExtractorIfUndefined(new ParameterExtractor(this.parameterName, this.supportGetRequest, this.supportPostRequest));
+        if (getCredentialsExtractor() == null) {
+            defaultExtractor = new ParameterExtractor(parameterName, supportGetRequest, supportPostRequest);
+            setCredentialsExtractorIfUndefined(defaultExtractor);
+        } else if (getCredentialsExtractor() == defaultExtractor) {
+            defaultExtractor = new ParameterExtractor(parameterName, supportGetRequest, supportPostRequest);
+            setCredentialsExtractor(defaultExtractor);
+        }
     }
 }

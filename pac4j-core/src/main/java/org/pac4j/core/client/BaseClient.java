@@ -151,7 +151,7 @@ public abstract class BaseClient extends InitializableObject implements Client {
             }
         }
 
-        val created = createProfile(ctx, credentials);
+        val created = postProfileCreation(ctx, credentials, createProfile(ctx, credentials));
         logger.debug("profile: {}", created);
         if (created.isEmpty()) {
             return created;
@@ -182,6 +182,29 @@ public abstract class BaseClient extends InitializableObject implements Client {
      */
     protected Optional<UserProfile> createProfile(final CallContext ctx, final Credentials credentials) {
         return this.profileCreator.create(ctx, credentials);
+    }
+
+    /**
+     * Inspect the result of profile creation before applying authorization generators.
+     *
+     * @param ctx the call context
+     * @param credentials the credentials used to create the profile
+     * @param profile the result of profile creation
+     * @return the profile to use, or empty to reject it
+     */
+    protected Optional<UserProfile> postProfileCreation(final CallContext ctx, final Credentials credentials,
+                                                        final Optional<UserProfile> profile) {
+        return profile;
+    }
+
+    /**
+     * Whether validation was delegated to the profile creator and it returned no profile.
+     *
+     * @param profile the result of profile creation
+     * @return whether the profile creator rejected the credentials
+     */
+    protected boolean rejectedByProfileCreator(final Optional<UserProfile> profile) {
+        return profile.isEmpty() && getAuthenticator() == Authenticator.ALWAYS_VALIDATE;
     }
 
     /** {@inheritDoc} */

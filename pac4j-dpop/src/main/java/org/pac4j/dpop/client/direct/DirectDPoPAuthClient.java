@@ -107,9 +107,9 @@ public class DirectDPoPAuthClient extends DirectClient {
     }
 
     @Override
-    protected Optional<UserProfile> createProfile(final CallContext ctx, final Credentials credentials) {
-        val profile = super.createProfile(ctx, credentials);
-        if (profile.isEmpty() && getAuthenticator() == Authenticator.ALWAYS_VALIDATE) {
+    protected Optional<UserProfile> postProfileCreation(final CallContext ctx, final Credentials credentials,
+                                                        final Optional<UserProfile> profile) {
+        if (rejectedByProfileCreator(profile)) {
             challengeInvalidToken(ctx);
         }
         return profile;

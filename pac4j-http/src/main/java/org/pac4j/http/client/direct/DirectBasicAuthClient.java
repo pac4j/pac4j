@@ -74,7 +74,8 @@ public class DirectBasicAuthClient extends DirectClient {
         if (credentials == null) {
             LOGGER.debug("Adding authenticate basic header");
             // set the www-authenticate in case of error
-            webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, "Basic realm=\"" + realmName + "\"");
+            webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
+                HttpAuthenticationChallenge.withRealm(HttpConstants.BASIC_HEADER_PREFIX, realmName));
         } else {
             LOGGER.debug("Remove authenticate header");
             webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, Pac4jConstants.EMPTY_STRING);

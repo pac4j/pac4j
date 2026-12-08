@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.UsernamePasswordCredentials;
 import org.pac4j.core.credentials.authenticator.LocalCachingAuthenticator;
+import org.pac4j.core.credentials.extractor.FormExtractor;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.ProfileHelper;
@@ -89,6 +90,22 @@ public final class DirectFormClientTests implements TestsConstants {
                 .addRequestParameter(formClient.getPasswordParameter(), USERNAME), new MockSessionStore())).get();
         assertEquals(USERNAME, credentials.getUsername());
         assertEquals(USERNAME, credentials.getPassword());
+    }
+
+    @Test
+    public void usesTheNewFormParametersAfterReinitialization() {
+        val client = getFormClient();
+        client.init();
+        ((FormExtractor) client.getCredentialsExtractor()).setExtractionMode(FormExtractor.ExtractionMode.REQUEST_BODY);
+        client.setUsernameParameter("login").setPasswordParameter("passcode").reinit();
+
+        val context = MockWebContext.create().addRequestParameter("login", USERNAME).addRequestParameter("passcode", PASSWORD);
+        context.setRequestMethod("POST");
+        val ctx = new CallContext(context, new MockSessionStore());
+        val credentials = (UsernamePasswordCredentials) client.getCredentials(ctx).orElseThrow();
+        assertEquals(USERNAME, credentials.getUsername());
+        assertEquals(PASSWORD, credentials.getPassword());
+        assertEquals(FormExtractor.ExtractionMode.REQUEST_BODY, ((FormExtractor) client.getCredentialsExtractor()).getExtractionMode());
     }
 
     @Test
