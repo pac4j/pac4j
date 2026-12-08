@@ -12,6 +12,9 @@ import org.pac4j.core.matching.matcher.PathMatcher;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.util.TestsConstants;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -59,6 +62,32 @@ public final class JEEContextTest implements TestsConstants {
         when(request.getHeader(KEY)).thenReturn(VALUE);
         WebContext context = new JEEContext(request, response);
         assertEquals(VALUE, context.getRequestHeader(key).get());
+    }
+
+    @Test
+    public void testReadHeaderWithoutEnumeration() {
+        when(request.getHeaderNames()).thenReturn(null);
+        when(request.getHeader(KEY)).thenReturn(VALUE);
+        val context = new JEEContext(request, response);
+        assertEquals(VALUE, context.getRequestHeader(KEY).orElseThrow());
+    }
+
+    @Test
+    public void testAuthenticateHeaderCase() {
+        val context = new JEEContext(request, response);
+        context.setResponseHeader("www-authenticate", VALUE);
+        assertEquals(VALUE, context.getSavedAuthenticateHeader());
+        assertEquals(VALUE, context.getResponseHeader("WWW-Authenticate").orElseThrow());
+        assertEquals(VALUE, context.getResponseHeader("www-authenticate").orElseThrow());
+    }
+
+    @Test
+    public void testReadMultilineBodyTwice() throws IOException {
+        val body = "first\r\n\nsecond\n";
+        when(request.getReader()).thenReturn(new BufferedReader(new StringReader(body)));
+        val context = new JEEContext(request, response);
+        assertEquals(body, context.getRequestContent());
+        assertEquals(body, context.getRequestContent());
     }
 
     @Test

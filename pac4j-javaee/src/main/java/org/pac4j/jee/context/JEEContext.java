@@ -14,6 +14,7 @@ import org.pac4j.core.util.PathNormalizer;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.StringWriter;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -37,7 +38,7 @@ public class JEEContext implements WebContext {
     private String body;
 
     @Getter
-    private String savedAuthenticateHeader = null;
+    private String savedAuthenticateHeader;
 
     /**
      * Build a JEE context from the current HTTP request and response.
@@ -80,12 +81,13 @@ public class JEEContext implements WebContext {
     @Override
     public Optional<String> getRequestHeader(final String name) {
         val names = request.getHeaderNames();
-        if (names != null) {
-            while (names.hasMoreElements()) {
-                val headerName = names.nextElement();
-                if (headerName != null && headerName.equalsIgnoreCase(name)) {
-                    return Optional.ofNullable(this.request.getHeader(headerName));
-                }
+        if (names == null) {
+            return Optional.ofNullable(request.getHeader(name));
+        }
+        while (names.hasMoreElements()) {
+            val headerName = names.nextElement();
+            if (headerName != null && headerName.equalsIgnoreCase(name)) {
+                return Optional.ofNullable(this.request.getHeader(headerName));
             }
         }
         return Optional.empty();
@@ -124,7 +126,7 @@ public class JEEContext implements WebContext {
     /** {@inheritDoc} */
     @Override
     public void setResponseHeader(final String name, final String value) {
-        if (HttpConstants.AUTHENTICATE_HEADER.equals(name)) {
+        if (HttpConstants.AUTHENTICATE_HEADER.equalsIgnoreCase(name)) {
             savedAuthenticateHeader = value;
         } else {
             this.response.setHeader(name, value);
@@ -134,7 +136,7 @@ public class JEEContext implements WebContext {
     /** {@inheritDoc} */
     @Override
     public Optional<String> getResponseHeader(final String name) {
-        if (HttpConstants.AUTHENTICATE_HEADER.equals(name)) {
+        if (HttpConstants.AUTHENTICATE_HEADER.equalsIgnoreCase(name)) {
             return Optional.ofNullable(savedAuthenticateHeader);
         }
         return Optional.ofNullable(this.response.getHeader(name));
@@ -258,9 +260,9 @@ public class JEEContext implements WebContext {
     public String getRequestContent() {
         if (body == null) {
             try {
-                body = request.getReader()
-                    .lines()
-                    .reduce(Pac4jConstants.EMPTY_STRING, String::concat);
+                val writer = new StringWriter();
+                request.getReader().transferTo(writer);
+                body = writer.toString();
             } catch (final IOException e) {
                 throw new TechnicalException(e);
             }

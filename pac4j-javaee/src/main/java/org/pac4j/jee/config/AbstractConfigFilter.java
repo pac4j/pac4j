@@ -26,8 +26,9 @@ import java.io.IOException;
 @Deprecated
 public abstract class AbstractConfigFilter implements Filter {
 
-    private static final Announcement ANNOUNCEMENT =
+    static {
         new Announcement("8.0.0", "the `pac4j-javaee` module will be removed", true).announce();
+    }
 
     protected final Logger logger = LoggerFactory.getLogger(getClass());
 
