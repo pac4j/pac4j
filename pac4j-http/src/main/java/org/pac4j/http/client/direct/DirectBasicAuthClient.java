@@ -16,6 +16,7 @@ import org.pac4j.core.profile.creator.ProfileCreator;
 import org.pac4j.core.util.Pac4jConstants;
 
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
+import static org.pac4j.core.util.CommonHelper.buildAuthenticationChallenge;
 
 /**
  * <p>This class is the client to authenticate users directly through HTTP basic auth.</p>
@@ -75,7 +76,7 @@ public class DirectBasicAuthClient extends DirectClient {
             LOGGER.debug("Adding authenticate basic header");
             // set the www-authenticate in case of error
             webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
-                HttpAuthenticationChallenge.withRealm(HttpConstants.BASIC_HEADER_PREFIX, realmName));
+                buildAuthenticationChallenge(HttpConstants.BASIC_HEADER_PREFIX, realmName));
         } else {
             LOGGER.debug("Remove authenticate header");
             webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, Pac4jConstants.EMPTY_STRING);

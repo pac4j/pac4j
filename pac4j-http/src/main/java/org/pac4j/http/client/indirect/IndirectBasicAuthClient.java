@@ -8,6 +8,7 @@ import lombok.val;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
+import org.pac4j.core.context.WebContext;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.credentials.extractor.BasicAuthExtractor;
@@ -20,6 +21,7 @@ import java.util.Optional;
 
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
+import static org.pac4j.core.util.CommonHelper.buildAuthenticationChallenge;
 
 /**
  * <p>This class is the client to authenticate users through HTTP basic auth.</p>
@@ -93,8 +95,7 @@ public class IndirectBasicAuthClient extends IndirectClient {
         assertNotNull("credentialsExtractor", getCredentialsExtractor());
 
         val webContext = ctx.webContext();
-        // set the www-authenticate in case of error
-        webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, HttpConstants.BASIC_HEADER_PREFIX + "realm=\"" + realmName + "\"");
+        setAuthenticationChallenge(webContext);
 
         final Optional<Credentials> credentials;
         try {
@@ -117,14 +118,17 @@ public class IndirectBasicAuthClient extends IndirectClient {
         assertNotNull("authenticator", getAuthenticator());
 
         val webContext = ctx.webContext();
-        // set the www-authenticate in case of error
-        webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
-            HttpConstants.BASIC_HEADER_PREFIX + "realm=\"" + realmName + "\"");
+        setAuthenticationChallenge(webContext);
 
         try {
             return getAuthenticator().validate(ctx, credentials);
         } catch (final CredentialsException e) {
             throw HttpActionHelper.buildUnauthenticatedAction(webContext);
         }
+    }
+
+    private void setAuthenticationChallenge(final WebContext context) {
+        context.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
+            buildAuthenticationChallenge(HttpConstants.BASIC_HEADER_PREFIX, realmName));
     }
 }

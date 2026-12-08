@@ -35,6 +35,7 @@ import java.util.*;
 
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
+import static org.pac4j.core.util.CommonHelper.buildAuthenticationChallenge;
 
 /**
  * Authenticator for JWT. It creates the user profile and stores it in the credentials
@@ -200,7 +201,8 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
             val webContext = ctx.webContext();
             if (webContext != null) {
                 // set the www-authenticate in case of error
-                webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, "Bearer realm=\"" + realmName + "\"");
+                webContext.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
+                    buildAuthenticationChallenge(HttpConstants.BEARER_HEADER_PREFIX, realmName));
             }
         }
 

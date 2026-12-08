@@ -23,6 +23,7 @@ import java.text.ParseException;
 import java.util.Optional;
 
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
+import static org.pac4j.core.util.CommonHelper.buildAuthenticationChallenge;
 
 /**
  * <p>This class is the client to authenticate users directly through RFC 6750 HTTP bearer authentication.</p>
@@ -126,7 +127,7 @@ public class DirectBearerAuthClient extends DirectClient {
 
     private void challengeInvalidToken(final CallContext ctx) {
         ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
-            HttpAuthenticationChallenge.withRealm(HttpConstants.BEARER_HEADER_PREFIX, realmName) + ", error=\"invalid_token\"");
+            buildAuthenticationChallenge(HttpConstants.BEARER_HEADER_PREFIX, realmName) + ", error=\"invalid_token\"");
     }
 
     private boolean isDPoPBound(final TokenCredentials credentials) {
@@ -158,7 +159,7 @@ public class DirectBearerAuthClient extends DirectClient {
             LOGGER.debug("Adding authenticate bearer header");
             // set the www-authenticate in case of error
             ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
-                HttpAuthenticationChallenge.withRealm(HttpConstants.BEARER_HEADER_PREFIX, realmName));
+                buildAuthenticationChallenge(HttpConstants.BEARER_HEADER_PREFIX, realmName));
         } else {
             LOGGER.debug("Remove authenticate header");
             ctx.webContext().setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, Pac4jConstants.EMPTY_STRING);

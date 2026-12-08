@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
@@ -29,6 +30,9 @@ import static org.junit.jupiter.api.Assertions.fail;
  * @since 1.4.0
  */
 public final class IndirectBasicAuthClientTests implements TestsConstants {
+
+    private static final String TEAM_REALM = "Team \"North\"\\Projects";
+    private static final String TEAM_CHALLENGE = "Basic realm=\"Team \\\"North\\\"\\\\Projects\"";
 
     @Test
     public void testMissingUsernamePasswordAuthenticator() {
@@ -89,6 +93,26 @@ public final class IndirectBasicAuthClientTests implements TestsConstants {
         val basicAuthClient = getBasicAuthClient();
         val context = MockWebContext.create();
         verifyGetCredentialsFailsWithAuthenticationRequired(basicAuthClient, context);
+    }
+
+    @Test
+    public void quotesTheRealmWhenRequestingCredentials() {
+        val client = getBasicAuthClient().setRealmName(TEAM_REALM);
+        val context = MockWebContext.create();
+        val ctx = new CallContext(context, new MockSessionStore());
+
+        assertEquals(401, assertThrows(HttpAction.class, () -> client.getCredentials(ctx)).getCode());
+        assertEquals(TEAM_CHALLENGE, context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).orElseThrow());
+    }
+
+    @Test
+    public void quotesTheRealmWhenValidatingCredentials() {
+        val client = getBasicAuthClient().setRealmName(TEAM_REALM);
+        val context = MockWebContext.create();
+        val ctx = new CallContext(context, new MockSessionStore());
+
+        client.validateCredentials(ctx, new UsernamePasswordCredentials(USERNAME, USERNAME)).orElseThrow();
+        assertEquals(TEAM_CHALLENGE, context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).orElseThrow());
     }
 
     @Test

@@ -4,7 +4,10 @@ import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.CredentialSource;
+import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.credentials.UsernamePasswordCredentials;
+import org.pac4j.core.credentials.extractor.FormExtractor;
+import org.pac4j.core.credentials.extractor.ParameterExtractor;
 import org.pac4j.core.exception.CredentialsException;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.exception.http.FoundAction;
@@ -21,8 +24,7 @@ import org.pac4j.test.util.TestsConstants;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * This class tests the {@link FormClient} class.
@@ -75,6 +77,72 @@ public final class FormClientTests implements TestsConstants {
         var context = MockWebContext.create();
         WithLocationAction action = (FoundAction) formClient.getRedirectionAction(new CallContext(context, new MockSessionStore())).get();
         assertEquals(LOGIN_URL, action.getLocation());
+    }
+
+    @Test
+    public void resolvesTheLoginUrlWhenReturningToTheForm() {
+        val client = getFormClient().setLoginUrl("/login");
+        client.setUrlResolver((url, context) -> "https://portal.example" + url);
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+
+        val action = assertThrows(FoundAction.class, () -> client.getCredentials(ctx));
+        assertEquals("https://portal.example/login?username=&error=missing_field", action.getLocation());
+    }
+
+    @Test
+    public void encodesTheUsernameFieldNameOnTheReturnUrl() {
+        val client = getFormClient().setUsernameParameter("user+name");
+        val ctx = new CallContext(MockWebContext.create().addRequestParameter("user+name", USERNAME), new MockSessionStore());
+
+        val action = assertThrows(FoundAction.class, () -> client.getCredentials(ctx));
+        assertEquals(LOGIN_URL + "?user%2Bname=" + USERNAME + "&error=missing_field", action.getLocation());
+    }
+
+    @Test
+    public void readsRenamedFormFieldsAfterReinitialization() {
+        val client = getFormClient();
+        client.init();
+        ((FormExtractor) client.getCredentialsExtractor()).setExtractionMode(FormExtractor.ExtractionMode.REQUEST_BODY);
+        client.setUsernameParameter("login").setPasswordParameter("passcode").reinit();
+
+        val context = MockWebContext.create().addRequestParameter("login", USERNAME).addRequestParameter("passcode", PASSWORD);
+        context.setRequestMethod("POST");
+        val ctx = new CallContext(context, new MockSessionStore());
+        val credentials = (UsernamePasswordCredentials) client.getCredentials(ctx).orElseThrow();
+        assertEquals(USERNAME, credentials.getUsername());
+        assertEquals(PASSWORD, credentials.getPassword());
+        assertEquals(FormExtractor.ExtractionMode.REQUEST_BODY, ((FormExtractor) client.getCredentialsExtractor()).getExtractionMode());
+    }
+
+    @Test
+    public void validatesCredentialsFromTheConfiguredFormExtractor() {
+        val client = getFormClient();
+        client.init();
+        val extractor = new ParameterExtractor("ticket");
+        client.setCredentialsExtractor(extractor);
+        client.setAuthenticator((context, credentials) -> Optional.of(credentials));
+        client.reinit();
+        val context = MockWebContext.create().addRequestParameter("ticket", TOKEN);
+        context.setRequestMethod("POST");
+        val ctx = new CallContext(context, new MockSessionStore());
+
+        assertSame(extractor, client.getCredentialsExtractor());
+        val credentials = (TokenCredentials) client.getCredentials(ctx).orElseThrow();
+        assertEquals(TOKEN, credentials.getToken());
+        assertSame(credentials, client.validateCredentials(ctx, credentials).orElseThrow());
+    }
+
+    @Test
+    public void returnsToTheFormWhenTheCustomAuthenticatorRefusesTokenCredentials() {
+        val client = getFormClient();
+        client.setAuthenticator((context, credentials) -> {
+            throw new CredentialsException("Ticket expired");
+        });
+        val context = MockWebContext.create().addRequestParameter(client.getUsernameParameter(), USERNAME);
+        val ctx = new CallContext(context, new MockSessionStore());
+
+        val action = assertThrows(FoundAction.class, () -> client.validateCredentials(ctx, new TokenCredentials(TOKEN)));
+        assertEquals(LOGIN_URL + "?username=" + USERNAME + "&error=CredentialsException", action.getLocation());
     }
 
     @Test

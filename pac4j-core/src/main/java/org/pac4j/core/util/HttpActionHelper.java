@@ -35,7 +35,8 @@ public final class HttpActionHelper {
         if (alwaysUse401ForUnauthenticated) {
             // add the WWW-Authenticate header to be compliant with the HTTP spec if it does not already exist
             if (!hasHeader) {
-                context.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, HttpConstants.BEARER_HEADER_PREFIX + "realm=\"pac4j\"");
+                context.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
+                    CommonHelper.buildAuthenticationChallenge(HttpConstants.BEARER_HEADER_PREFIX, "pac4j"));
             }
             return new UnauthorizedAction();
         } else {

@@ -14,6 +14,8 @@ import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.pac4j.core.context.CallContext;
+import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.exception.CredentialsException;
@@ -38,6 +40,7 @@ import org.pac4j.oauth.profile.facebook.FacebookProfile;
 import org.pac4j.oauth.profile.facebook.FacebookProfileDefinition;
 import org.pac4j.oauth.profile.twitter.TwitterProfile;
 import org.pac4j.oauth.profile.twitter.TwitterProfileDefinition;
+import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.util.TestsConstants;
 import org.slf4j.LoggerFactory;
 
@@ -59,6 +62,18 @@ public final class JwtTests implements TestsConstants {
     private static final String KEY2 = "02ez4f7dsq==drrdz54z---++-6ef78=";
 
     private static final Collection<String> ROLES = new HashSet<>(Arrays.asList(new String[]{"role1", "role2"}));
+
+    @Test
+    public void quotesTheRealmInTheBearerChallenge() {
+        val authenticator = new JwtAuthenticator().setRealmName("Team \"North\"\\Projects");
+        val context = MockWebContext.create();
+        val token = new JwtGenerator().generate(Map.of(JwtClaims.SUBJECT, ID));
+
+        authenticator.validate(new CallContext(context, null), new TokenCredentials(token));
+
+        assertEquals("Bearer realm=\"Team \\\"North\\\"\\\\Projects\"",
+            context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).orElseThrow());
+    }
 
     @Test
     public void testGenericJwt() {

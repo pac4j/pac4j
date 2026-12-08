@@ -1,5 +1,6 @@
 package org.pac4j.http.client.indirect;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -47,6 +48,11 @@ public class FormClient extends IndirectClient {
     private String usernameParameter = Pac4jConstants.USERNAME;
 
     private String passwordParameter = Pac4jConstants.PASSWORD;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    private FormExtractor defaultExtractor;
 
     /**
      * <p>Constructor for FormClient.</p>
@@ -107,7 +113,14 @@ public class FormClient extends IndirectClient {
             val finalLoginUrl = getUrlResolver().compute(this.loginUrl, webContext);
             return Optional.of(HttpActionHelper.buildRedirectUrlAction(webContext, finalLoginUrl));
         });
-        setCredentialsExtractorIfUndefined(new FormExtractor(usernameParameter, passwordParameter));
+        if (getCredentialsExtractor() == null) {
+            defaultExtractor = new FormExtractor(usernameParameter, passwordParameter);
+            setCredentialsExtractorIfUndefined(defaultExtractor);
+        } else if (getCredentialsExtractor() == defaultExtractor) {
+            val mode = defaultExtractor.getExtractionMode();
+            defaultExtractor = new FormExtractor(usernameParameter, passwordParameter).setExtractionMode(mode);
+            setCredentialsExtractor(defaultExtractor);
+        }
     }
 
     /** {@inheritDoc} */
@@ -137,10 +150,11 @@ public class FormClient extends IndirectClient {
     protected Optional<Credentials> internalValidateCredentials(final CallContext ctx, final Credentials credentials) {
         assertNotNull("authenticator", getAuthenticator());
 
-        val username = ((UsernamePasswordCredentials) credentials).getUsername();
         try {
             return getAuthenticator().validate(ctx, credentials);
         } catch (final CredentialsException e) {
+            val username = credentials instanceof UsernamePasswordCredentials form ? form.getUsername()
+                : ctx.webContext().getRequestParameter(usernameParameter).orElse(null);
             throw handleInvalidCredentials(ctx, username,
                 "Credentials validation fails -> return to the form with error", computeErrorMessage(e));
         }
@@ -163,7 +177,8 @@ public class FormClient extends IndirectClient {
             logger.info("AJAX request detected -> returning 401");
             return HttpActionHelper.buildUnauthenticatedAction(webContext);
         } else {
-            var redirectionUrl = addParameter(this.loginUrl, this.usernameParameter, username);
+            val finalLoginUrl = getUrlResolver().compute(loginUrl, webContext);
+            var redirectionUrl = addParameter(finalLoginUrl, urlEncode(usernameParameter), username);
             redirectionUrl = addParameter(redirectionUrl, ERROR_PARAMETER, errorMessage);
             logger.debug("redirectionUrl: {}", redirectionUrl);
             return HttpActionHelper.buildRedirectUrlAction(webContext, redirectionUrl);

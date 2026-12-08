@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
+import static org.pac4j.core.util.CommonHelper.buildAuthenticationChallenge;
 import static org.pac4j.dpop.util.DPoPConstants.ERROR_REQUEST_ATTRIBUTE;
 import static org.pac4j.dpop.util.DPoPConstants.INVALID_TOKEN_ERROR;
 
@@ -128,8 +129,7 @@ public class DirectDPoPAuthClient extends DirectClient {
         val webContext = ctx.webContext();
         if (credentials == null) {
             LOGGER.debug("Adding authenticate DPoP header");
-            val quotedRealm = realmName.replace("\\", "\\\\").replace("\"", "\\\"");
-            val challenge = new StringBuilder(HttpConstants.DPOP_HEADER_PREFIX).append("realm=\"").append(quotedRealm).append('"');
+            val challenge = new StringBuilder(buildAuthenticationChallenge(HttpConstants.DPOP_HEADER_PREFIX, realmName));
             webContext.getRequestAttribute(ERROR_REQUEST_ATTRIBUTE)
                 .ifPresent(error -> challenge.append(", error=\"").append(error).append('"'));
             if (getCredentialsExtractor() instanceof DPoPAuthExtractor extractor) {

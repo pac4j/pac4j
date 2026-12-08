@@ -98,6 +98,18 @@ public final class CommonHelper {
     }
 
     /**
+     * Format an HTTP authentication scheme and its quoted realm for WWW-Authenticate.
+     *
+     * @param schemePrefix the scheme followed by a space
+     * @param realm the unescaped realm
+     * @return the challenge with its realm parameter
+     */
+    public static String buildAuthenticationChallenge(final String schemePrefix, final String realm) {
+        val escapedRealm = String.valueOf(realm).replace("\\", "\\\\").replace("\"", "\\\"");
+        return schemePrefix + "realm=\"" + escapedRealm + "\"";
+    }
+
+    /**
      * Add a new parameter to an url.
      *
      * @param url   url
