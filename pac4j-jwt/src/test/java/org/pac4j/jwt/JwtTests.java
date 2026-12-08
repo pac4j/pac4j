@@ -76,6 +76,49 @@ public final class JwtTests implements TestsConstants {
     }
 
     @Test
+    public void testAppendToConfigurationsProvidedAsLists() {
+        val signature = new SecretSignatureConfiguration(MAC_SECRET);
+        val encryption = new SecretEncryptionConfiguration(MAC_SECRET);
+        val signatures = List.<SignatureConfiguration>of(signature);
+        val encryptions = List.<EncryptionConfiguration>of(encryption);
+        val fromSetter = new JwtAuthenticator();
+        fromSetter.setSignatureConfigurations(signatures);
+        fromSetter.setEncryptionConfigurations(encryptions);
+        val fromSignatureList = new JwtAuthenticator(signatures);
+        fromSignatureList.setEncryptionConfigurations(encryptions);
+
+        val nextSignature = new SecretSignatureConfiguration(MAC_SECRET);
+        val nextEncryption = new SecretEncryptionConfiguration(MAC_SECRET);
+        for (val authenticator : List.of(fromSetter, fromSignatureList, new JwtAuthenticator(signatures, encryptions))) {
+            authenticator.addSignatureConfiguration(nextSignature);
+            authenticator.addEncryptionConfiguration(nextEncryption);
+            assertEquals(List.of(signature, nextSignature), authenticator.getSignatureConfigurations());
+            assertEquals(List.of(encryption, nextEncryption), authenticator.getEncryptionConfigurations());
+        }
+    }
+
+    @Test
+    public void testOptionalAuthenticatorExpirationLimit() {
+        val authenticator = new JwtAuthenticator();
+        assertNull(authenticator.getExpirationTime());
+        val limit = tomorrow();
+        val expected = new Date(limit.getTime());
+        authenticator.setExpirationTime(limit);
+        limit.setTime(0);
+        authenticator.getExpirationTime().setTime(0);
+        assertEquals(expected, authenticator.getExpirationTime());
+        authenticator.setExpirationTime(null);
+        assertNull(authenticator.getExpirationTime());
+    }
+
+    @Test
+    public void testExpiredTokenHasNoClaims() {
+        val signature = new SecretSignatureConfiguration(MAC_SECRET);
+        val token = new JwtGenerator(signature).generate(Map.of(JwtClaims.SUBJECT, ID, JwtClaims.EXPIRATION_TIME, yesterday()));
+        assertNull(new JwtAuthenticator(signature).validateTokenAndGetClaims(token));
+    }
+
+    @Test
     public void testGenericJwt() {
         val token = """
             eyJjdHkiOiJKV1QiLCJlbmMiOiJBMjU2R0NNIiwiYWxnIjoiZGlyIn0..NTvhJXwZ_sN4zYBK.exyLJWkOclCVcffz58CE-

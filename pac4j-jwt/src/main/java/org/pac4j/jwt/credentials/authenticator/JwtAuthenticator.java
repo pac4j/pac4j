@@ -93,7 +93,7 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
      * @param signatureConfigurations a {@link List} object
      */
     public JwtAuthenticator(final List<SignatureConfiguration> signatureConfigurations) {
-        this.signatureConfigurations = signatureConfigurations;
+        this.signatureConfigurations = new ArrayList<>(signatureConfigurations);
     }
 
     /**
@@ -104,8 +104,8 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
      */
     public JwtAuthenticator(final List<SignatureConfiguration> signatureConfigurations,
         final List<EncryptionConfiguration> encryptionConfigurations) {
-        this.signatureConfigurations = signatureConfigurations;
-        this.encryptionConfigurations = encryptionConfigurations;
+        this(signatureConfigurations);
+        this.encryptionConfigurations = new ArrayList<>(encryptionConfigurations);
     }
 
     /**
@@ -153,13 +153,16 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
     }
 
     /**
-     * Validates the token and returns the corresponding user profile.
+     * Validates the token and returns the corresponding claims.
      *
      * @param token the JWT
-     * @return the corresponding user profile
+     * @return the corresponding claims, or null if validation returns no profile
      */
     public Map<String, Object> validateTokenAndGetClaims(final String token) {
         val profile = validateToken(token);
+        if (profile == null) {
+            return null;
+        }
 
         final Map<String, Object> claims = new HashMap<>(profile.getAttributes());
         claims.put(JwtClaims.SUBJECT, profile.getId());
@@ -232,7 +235,6 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
                 if (jwt instanceof EncryptedJWT encryptedJWT) {
                     LOGGER.debug("JWT is encrypted");
 
-                    var found = false;
                     EncryptionConfiguration usedEncryptionConfiguration = null;
                     val header = encryptedJWT.getHeader();
                     val algorithm = header.getAlgorithm();
@@ -246,7 +248,6 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
                                 if (signedJWT != null) {
                                     jwt = signedJWT;
                                 }
-                                found = true;
                                 usedEncryptionConfiguration = config;
                                 break;
                             } catch (final JOSEException e) {
@@ -254,7 +255,7 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
                             }
                         }
                     }
-                    if (!found) {
+                    if (usedEncryptionConfiguration == null) {
                         throw invalidJwt("No encryption algorithm found for JWT", token);
                     }
                     // Even when other (e.g. symmetric) encryption configurations are also defined, a token that
@@ -359,10 +360,8 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
         val attributes = new HashMap<>(claimSet.getClaims());
         attributes.remove(JwtClaims.SUBJECT);
 
-        Collection<String> roles = (List<String>) attributes.get(JwtGenerator.INTERNAL_ROLES);
-        attributes.remove(JwtGenerator.INTERNAL_ROLES);
-        val linkedId = (String) attributes.get(JwtGenerator.INTERNAL_LINKEDID);
-        attributes.remove(JwtGenerator.INTERNAL_LINKEDID);
+        Collection<String> roles = (List<String>) attributes.remove(JwtGenerator.INTERNAL_ROLES);
+        val linkedId = (String) attributes.remove(JwtGenerator.INTERNAL_LINKEDID);
 
         val profile = getProfileDefinition().newProfile(subject);
         profile.setId(ProfileHelper.sanitizeIdentifier(subject));
@@ -403,7 +402,7 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
      */
     public void setSignatureConfigurations(final List<SignatureConfiguration> signatureConfigurations) {
         assertNotNull("signatureConfigurations", signatureConfigurations);
-        this.signatureConfigurations = signatureConfigurations;
+        this.signatureConfigurations = new ArrayList<>(signatureConfigurations);
     }
 
     /**
@@ -432,7 +431,7 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
      */
     public void setEncryptionConfigurations(final List<EncryptionConfiguration> encryptionConfigurations) {
         assertNotNull("encryptionConfigurations", encryptionConfigurations);
-        this.encryptionConfigurations = encryptionConfigurations;
+        this.encryptionConfigurations = new ArrayList<>(encryptionConfigurations);
     }
 
     /**
@@ -441,7 +440,7 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
      * @param expirationTime a {@link Date} object
      */
     public void setExpirationTime(final Date expirationTime) {
-        this.expirationTime = new Date(expirationTime.getTime());
+        this.expirationTime = expirationTime == null ? null : new Date(expirationTime.getTime());
     }
 
     /**
@@ -450,6 +449,6 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
      * @return a {@link Date} object
      */
     public Date getExpirationTime() {
-        return new Date(expirationTime.getTime());
+        return expirationTime == null ? null : new Date(expirationTime.getTime());
     }
 }
