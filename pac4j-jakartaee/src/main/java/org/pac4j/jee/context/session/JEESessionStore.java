@@ -55,8 +55,7 @@ public class JEESessionStore extends PrefixedSessionStore {
         } else {
             val jeeContext = (JEEContext) context;
             val session = jeeContext.getNativeRequest().getSession(createSession);
-            LOGGER.debug("createSession: {}, retrieved session: {}", createSession,
-                createSession, session != null ? session.getId() : null);
+            LOGGER.debug("createSession: {}, session present: {}", createSession, session != null);
             return Optional.ofNullable(session);
         }
     }
@@ -122,7 +121,11 @@ public class JEESessionStore extends PrefixedSessionStore {
         if (httpSession.isPresent()) {
             val session = httpSession.get();
             LOGGER.debug("Invalidate session: {}", session);
-            session.invalidate();
+            try {
+                session.invalidate();
+            } catch (IllegalStateException e) {
+                LOGGER.debug("Session has already been invalidated.");
+            }
         }
         return true;
     }
@@ -158,9 +161,12 @@ public class JEESessionStore extends PrefixedSessionStore {
     /** {@inheritDoc} */
     @Override
     public boolean renewSession(final WebContext context) {
-        Map<String, Object> attributes = new HashMap<>();
         val request = ((JEEContext) context).getNativeRequest();
         val session = request.getSession(false);
+        if (httpSession != null && (session == null || !httpSession.getId().equals(session.getId()))) {
+            return false;
+        }
+        Map<String, Object> attributes = new HashMap<>();
         if (session != null) {
             LOGGER.debug("Discard old session: {}", session.getId());
             attributes = Collections.list(session.getAttributeNames())
@@ -171,6 +177,9 @@ public class JEESessionStore extends PrefixedSessionStore {
         val newSession = request.getSession(true);
         LOGGER.debug("And copy all data to the new one: {}", newSession.getId());
         attributes.forEach(newSession::setAttribute);
+        if (httpSession != null) {
+            httpSession = newSession;
+        }
         return true;
     }
 }
