@@ -5,6 +5,7 @@ import org.pac4j.core.credentials.Credentials;
 
 import java.io.Serial;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /**
  * Credentials containing the kerberos ticket.
@@ -36,31 +37,30 @@ public class KerberosCredentials extends Credentials {
      * @return a {@link String} object
      */
     public String getKerberosTicketAsString() {
-        return getTicketAsString(kerberosTicket);
+        return new String(kerberosTicket, StandardCharsets.UTF_8);
     }
 
     /** {@inheritDoc} */
     @Override
-    public boolean equals(Object o) {
-        if (this == o)
+    public boolean equals(final Object o) {
+        if (this == o) {
             return true;
-        if (o == null || getClass() != o.getClass())
+        }
+        if (o == null || getClass() != o.getClass()) {
             return false;
+        }
+        return Arrays.equals(kerberosTicket, ((KerberosCredentials) o).kerberosTicket);
+    }
 
-        var that = (KerberosCredentials) o;
-
-        return !(kerberosTicket != null ? !getTicketAsString(kerberosTicket).equals(getTicketAsString(that.kerberosTicket))
-            : that.kerberosTicket != null);
+    @Override
+    protected boolean canEqual(final Object other) {
+        return other != null && getClass() == other.getClass();
     }
 
     /** {@inheritDoc} */
     @Override
     public int hashCode() {
-        return kerberosTicket != null ? getTicketAsString(kerberosTicket).hashCode() : 0;
-    }
-
-    private String getTicketAsString(byte[] kerberosTicket) {
-        return new String(kerberosTicket, StandardCharsets.UTF_8);
+        return Arrays.hashCode(kerberosTicket);
     }
 
     /**
