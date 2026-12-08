@@ -31,7 +31,6 @@ public class JsonSerializer extends AbstractSerializer {
     public JsonSerializer() {
         this(Object.class);
         objectMapper.enableDefaultTyping(ObjectMapper.DefaultTyping.NON_FINAL);
-        objectMapper.registerModule(new JavaTimeModule());
     }
 
     /**
@@ -44,6 +43,7 @@ public class JsonSerializer extends AbstractSerializer {
         this.clazz = clazz;
 
         objectMapper = new ObjectMapper();
+        objectMapper.registerModule(new JavaTimeModule());
         objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.NONE);
         objectMapper.setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
     }

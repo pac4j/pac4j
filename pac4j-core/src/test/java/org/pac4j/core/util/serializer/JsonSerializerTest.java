@@ -6,6 +6,7 @@ import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.test.util.TestsConstants;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 
@@ -30,8 +31,8 @@ public class JsonSerializerTest implements TestsConstants {
         UserProfile decoded = (CommonProfile) serializer.deserializeFromString(encoded);
 
         assertEquals(decoded.getId(), profile.getId());
-        assertEquals(1, profile.getAttributes().size());
-        assertEquals(VALUE, profile.getAttribute(KEY));
+        assertEquals(1, decoded.getAttributes().size());
+        assertEquals(VALUE, decoded.getAttribute(KEY));
     }
 
     @Test
@@ -45,8 +46,49 @@ public class JsonSerializerTest implements TestsConstants {
         UserProfile decoded = (CommonProfile) serializer.deserializeFromBytes(encoded);
 
         assertEquals(decoded.getId(), profile.getId());
-        assertEquals(1, profile.getAttributes().size());
-        assertEquals(VALUE, profile.getAttribute(KEY));
+        assertEquals(1, decoded.getAttributes().size());
+        assertEquals(VALUE, decoded.getAttribute(KEY));
+    }
+
+    @Test
+    public void failedJsonSerializationAlsoReturnsNullForBytes() {
+        val serializer = new JsonSerializer(CommonProfile.class);
+        val profile = new CommonProfile();
+        profile.addAttribute(KEY, new Object());
+        assertNull(serializer.serializeToString(profile));
+        assertNull(serializer.serializeToBytes(profile));
+    }
+
+    @Test
+    public void failedBinarySerializationAlsoReturnsNullForString() {
+        val serializer = new AbstractSerializer() {
+            @Override
+            protected byte[] internalSerializeToBytes(final Object obj) {
+                return null;
+            }
+        };
+        assertNull(serializer.serializeToString(VALUE));
+    }
+
+    @Test
+    public void typedSerializerRoundTripsDeclaredInstant() {
+        record Validity(Instant expiresAt) {}
+        val validity = new Validity(Instant.parse("2025-03-01T10:15:30.123456789Z"));
+        val serializer = new JsonSerializer(Validity.class);
+        val encoded = serializer.serializeToString(validity);
+        assertNotNull(encoded);
+        assertEquals(validity, serializer.deserializeFromString(encoded));
+    }
+
+    @Test
+    public void typedSerializerReadsStoredUtf8Profile() {
+        val serializer = new JsonSerializer(CommonProfile.class);
+        val json = """
+            {"class":"org.pac4j.core.profile.CommonProfile","id":"sample","attributes":{"displayName":"Renée"}}
+            """;
+        val profile = (CommonProfile) serializer.deserializeFromBytes(json.getBytes(StandardCharsets.UTF_8));
+        assertEquals("sample", profile.getId());
+        assertEquals("Renée", profile.getAttribute("displayName"));
     }
 
     @Test

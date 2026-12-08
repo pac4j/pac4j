@@ -7,6 +7,7 @@ import java.util.Base64;
 
 /**
  * The abstract implementation for all serializers: check for nulls and convert strings from or to bytes arrays.
+ * Subclasses implement serialization and deserialization in their native representation (strings or bytes).
  *
  * @author Jerome LELEU
  * @since 5.0.0
@@ -30,7 +31,8 @@ public abstract class AbstractSerializer implements Serializer {
      * @return a {@link String} object
      */
     protected String internalSerializeToString(final Object obj) {
-        return Base64.getEncoder().encodeToString(internalSerializeToBytes(obj));
+        val bytes = internalSerializeToBytes(obj);
+        return bytes == null ? null : Base64.getEncoder().encodeToString(bytes);
     }
 
     /** {@inheritDoc} */
@@ -50,7 +52,8 @@ public abstract class AbstractSerializer implements Serializer {
      * @return an array of {@code byte} objects
      */
     protected byte[] internalSerializeToBytes(final Object obj) {
-        return internalSerializeToString(obj).getBytes(StandardCharsets.UTF_8);
+        val text = internalSerializeToString(obj);
+        return text == null ? null : text.getBytes(StandardCharsets.UTF_8);
     }
 
     /** {@inheritDoc} */
