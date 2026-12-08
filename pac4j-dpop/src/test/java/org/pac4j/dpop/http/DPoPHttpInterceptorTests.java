@@ -236,6 +236,23 @@ class DPoPHttpInterceptorTests {
     }
 
     @Test
+    void keepsRotatedNonceWithoutRetryingSuccessfulOAuthResponse() throws Exception {
+        val oauth = oauthRequest("GET", PROFILE_URL, null);
+        assertFalse(interceptor.handleResponse(oauth, oauthResponse(200, "oauth-next", null, NONCE_ERROR_BODY), ctx));
+        assertEquals("oauth-next", configuredProof(ctx).getJWTClaimsSet().getStringClaim("nonce"));
+    }
+
+    @Test
+    void keepsRotatedNonceWithoutRetryingSuccessfulNimbusResponse() throws Exception {
+        val nimbus = new HTTPRequest(HTTPRequest.Method.GET, new URI(PROFILE_URL));
+        val response = new HTTPResponse(200);
+        response.setDPoPNonce(new Nonce("nimbus-next"));
+        response.setBody(NONCE_ERROR_BODY);
+        assertFalse(interceptor.handleResponse(nimbus, response, ctx));
+        assertEquals("nimbus-next", configuredProof(ctx).getJWTClaimsSet().getStringClaim("nonce"));
+    }
+
+    @Test
     void sendsAgainANimbusRequestWithTheRequiredNonce() throws Exception {
         val request = new HTTPRequest(HTTPRequest.Method.POST, new URI(TOKEN_URL));
         interceptor.configureRequest(request, ctx);

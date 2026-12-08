@@ -72,12 +72,12 @@ public class DPoPHttpInterceptor implements HttpInterceptor {
     public boolean handleResponse(final Object request, final Object response, final CallContext context) {
         if (request instanceof OAuthHttpRequest oauthRequest && response instanceof OAuthHttpResponse oauthResponse) {
             val headers = oauthResponse.headers();
-            return retrieveNonce(oauthRequest.url(), headers.get(DPOP_NONCE_HEADER), headers.get(HttpConstants.AUTHENTICATE_HEADER),
-                oauthResponse.body(), context);
+            return retrieveNonce(oauthResponse.code(), oauthRequest.url(), headers.get(DPOP_NONCE_HEADER),
+                headers.get(HttpConstants.AUTHENTICATE_HEADER), oauthResponse.body(), context);
         } else if (request instanceof HTTPRequest nimbusRequest && response instanceof HTTPResponse nimbusResponse) {
             val nonce = nimbusResponse.getDPoPNonce();
-            return retrieveNonce(nimbusRequest.getURI().toString(), nonce == null ? null : nonce.getValue(),
-                nimbusResponse.getWWWAuthenticate(), nimbusResponse.getBody(), context);
+            return retrieveNonce(nimbusResponse.getStatusCode(), nimbusRequest.getURI().toString(),
+                nonce == null ? null : nonce.getValue(), nimbusResponse.getWWWAuthenticate(), nimbusResponse.getBody(), context);
         } else {
             throw new TechnicalException("Unsupported request and response types: "
                 + (request == null ? null : request.getClass()) + ", " + (response == null ? null : response.getClass()));
@@ -88,6 +88,7 @@ public class DPoPHttpInterceptor implements HttpInterceptor {
      * Save the nonce provided by the server, if any, for the next proofs sent to it: a server may provide a new one
      * in any response (RFC 9449, section 8.2).
      *
+     * @param status the HTTP response status code
      * @param url the URL of the request
      * @param nonce the value of the DPoP-Nonce header of the response (can be null)
      * @param wwwAuthenticate the value of the WWW-Authenticate header of the response (can be null)
@@ -95,15 +96,15 @@ public class DPoPHttpInterceptor implements HttpInterceptor {
      * @param context the call context
      * @return whether the server refused the request to require this nonce, in which case it must be sent again
      */
-    protected boolean retrieveNonce(final String url, final String nonce, final String wwwAuthenticate, final String body,
-                                    final CallContext context) {
+    protected boolean retrieveNonce(final int status, final String url, final String nonce, final String wwwAuthenticate,
+                                    final String body, final CallContext context) {
         if (StringUtils.isBlank(nonce)) {
             return false;
         }
         assertSession(context);
         val sessionAttribute = nonceSessionAttribute(url);
         context.sessionStore().set(context.webContext(), sessionAttribute, nonce);
-        val required = isNonceRequired(wwwAuthenticate, body);
+        val required = status >= 400 && isNonceRequired(wwwAuthenticate, body);
         DPoPProtocolMessages.receivedNonce(sessionAttribute.substring(NONCE_SESSION_ATTRIBUTE_PREFIX.length()), nonce, required);
         return required;
     }
