@@ -218,6 +218,41 @@ final class DirectDPoPAuthClientTests implements TestsConstants {
     }
 
     @Test
+    void quotesTheConfiguredRealmInTheChallenge() {
+        val client = new DirectDPoPAuthClient(TOKEN_AUTHENTICATOR);
+        client.setRealmName("Studio \"Atlas\" \\ Paris");
+        val context = MockWebContext.create();
+        assertTrue(client.getCredentials(new CallContext(context, new MockSessionStore())).isEmpty());
+        assertEquals("DPoP realm=\"Studio \\\"Atlas\\\" \\\\ Paris\", " + ALGS,
+            context.getResponseHeaders().get(HttpConstants.AUTHENTICATE_HEADER));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void challengesOnEmptyProfileOnlyWhenTheCreatorValidatesTheToken(final boolean creatorValidates) {
+        final ProfileCreator noProfile = (ctx, credentials) -> Optional.empty();
+        val client = creatorValidates ? new DirectDPoPAuthClient(noProfile) : new DirectDPoPAuthClient(TOKEN_AUTHENTICATOR, noProfile);
+        val context = MockWebContext.create();
+        val ctx = new CallContext(context, new MockSessionStore());
+        val credentials = client.validateCredentials(ctx, new TokenCredentials(TOKEN)).orElseThrow();
+        assertTrue(client.getUserProfile(ctx, credentials).isEmpty());
+        val expected = creatorValidates
+            ? "DPoP realm=\"authentication required\", error=\"invalid_token\", " + ALGS : Pac4jConstants.EMPTY_STRING;
+        assertEquals(expected, context.getResponseHeaders().get(HttpConstants.AUTHENTICATE_HEADER));
+    }
+
+    @Test
+    void emptyResultFromAuthorizationGeneratorKeepsTheTokenAccepted() {
+        val client = new DirectDPoPAuthClient((ProfileCreator) (ctx, credentials) -> Optional.of(new CommonProfile()));
+        client.addAuthorizationGenerator((ctx, profile) -> Optional.empty());
+        val context = MockWebContext.create();
+        val ctx = new CallContext(context, new MockSessionStore());
+        val credentials = client.validateCredentials(ctx, new TokenCredentials(TOKEN)).orElseThrow();
+        assertTrue(client.getUserProfile(ctx, credentials).isEmpty());
+        assertEquals(Pac4jConstants.EMPTY_STRING, context.getResponseHeaders().get(HttpConstants.AUTHENTICATE_HEADER));
+    }
+
+    @Test
     void challengesWithTheErrorOfARefusedProof() throws Exception {
         val client = new DirectDPoPAuthClient(TOKEN_AUTHENTICATOR);
         val accessToken = accessToken(key, null);

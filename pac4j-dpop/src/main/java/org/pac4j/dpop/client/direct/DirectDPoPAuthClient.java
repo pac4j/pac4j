@@ -11,6 +11,7 @@ import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
+import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.profile.creator.ProfileCreator;
 import org.pac4j.core.util.Announcement;
 import org.pac4j.core.util.Pac4jConstants;
@@ -100,10 +101,23 @@ public class DirectDPoPAuthClient extends DirectClient {
         val validatedCredentials = super.internalValidateCredentials(ctx, credentials);
         if (validatedCredentials.isEmpty()) {
             // the proof has been accepted: the access token is what the authenticator refuses (RFC 9449, section 7.1)
-            ctx.webContext().setRequestAttribute(ERROR_REQUEST_ATTRIBUTE, INVALID_TOKEN_ERROR);
-            checkCredentials(ctx, null);
+            challengeInvalidToken(ctx);
         }
         return validatedCredentials;
+    }
+
+    @Override
+    protected Optional<UserProfile> createProfile(final CallContext ctx, final Credentials credentials) {
+        val profile = super.createProfile(ctx, credentials);
+        if (profile.isEmpty() && getAuthenticator() == Authenticator.ALWAYS_VALIDATE) {
+            challengeInvalidToken(ctx);
+        }
+        return profile;
+    }
+
+    private void challengeInvalidToken(final CallContext ctx) {
+        ctx.webContext().setRequestAttribute(ERROR_REQUEST_ATTRIBUTE, INVALID_TOKEN_ERROR);
+        checkCredentials(ctx, null);
     }
 
     /**
@@ -114,7 +128,8 @@ public class DirectDPoPAuthClient extends DirectClient {
         val webContext = ctx.webContext();
         if (credentials == null) {
             LOGGER.debug("Adding authenticate DPoP header");
-            val challenge = new StringBuilder(HttpConstants.DPOP_HEADER_PREFIX).append("realm=\"").append(realmName).append('"');
+            val quotedRealm = realmName.replace("\\", "\\\\").replace("\"", "\\\"");
+            val challenge = new StringBuilder(HttpConstants.DPOP_HEADER_PREFIX).append("realm=\"").append(quotedRealm).append('"');
             webContext.getRequestAttribute(ERROR_REQUEST_ATTRIBUTE)
                 .ifPresent(error -> challenge.append(", error=\"").append(error).append('"'));
             if (getCredentialsExtractor() instanceof DPoPAuthExtractor extractor) {
