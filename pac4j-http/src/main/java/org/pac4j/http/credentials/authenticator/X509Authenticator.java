@@ -10,11 +10,16 @@ import org.pac4j.core.profile.definition.CommonProfileDefinition;
 import org.pac4j.http.credentials.X509Credentials;
 import org.pac4j.http.profile.X509Profile;
 
+import javax.naming.NamingException;
+import javax.naming.ldap.LdapName;
+import javax.naming.ldap.Rdn;
 import javax.security.auth.x500.X500Principal;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Authenticates {@link X509Credentials}. Like the SubjectDnX509PrincipalExtractor in Spring Security.
@@ -24,8 +29,16 @@ import java.util.Optional;
  */
 public class X509Authenticator extends AbstractRegexpAuthenticator implements Authenticator {
 
+    private static final String DEFAULT_REGEXP = "CN=(.*?)(?:,|$)";
+
+    // Keep the installed instance so an explicit setRegexpPattern uses the configured expression verbatim.
+    private Pattern defaultPattern;
+
     public X509Authenticator() {
-        setRegexpPattern("CN=(.*?)(?:,|$)");
+        this(DEFAULT_REGEXP);
+        if (pattern != null && DEFAULT_REGEXP.equals(pattern.pattern())) {
+            defaultPattern = pattern;
+        }
     }
 
     public X509Authenticator(final String regexpPattern) {
@@ -54,16 +67,7 @@ public class X509Authenticator extends AbstractRegexpAuthenticator implements Au
         val subjectDN = principal.getName(X500Principal.RFC2253);
         logger.debug("subjectDN: {}", subjectDN);
 
-        if (subjectDN == null) {
-            throw new CredentialsException("No X509 subjectDN");
-        }
-
-        val matcher = this.pattern.matcher(subjectDN);
-
-        val matches = new ArrayList<String>();
-        while (matcher.find()) {
-            matches.add(matcher.group(1));
-        }
+        val matches = findSubjectIdentifiers(subjectDN);
 
         if (matches.isEmpty()) {
             throw new CredentialsException("No matching for pattern: " +  regexpPattern + " in subjectDN: " + subjectDN);
@@ -92,7 +96,7 @@ public class X509Authenticator extends AbstractRegexpAuthenticator implements Au
         extractExtensionFromCertificate(profile, certificate, "x509-sanURI", 6);
         extractExtensionFromCertificate(profile, certificate, "x509-sanIP", 7);
         extractExtensionFromCertificate(profile, certificate, "x509-sanRegisteredID", 8);
-        extractExtensionFromCertificate(profile, certificate, "x509-sanDirectory", 9);
+        extractExtensionFromCertificate(profile, certificate, "x509-sanDirectory", 4);
 
         val issuerDN = certificate.getIssuerDN();
         if (issuerDN != null) {
@@ -108,6 +112,31 @@ public class X509Authenticator extends AbstractRegexpAuthenticator implements Au
         credentials.setUserProfile(profile);
 
         return Optional.of(credentials);
+    }
+
+    private List<String> findSubjectIdentifiers(final String subjectDN) {
+        val matches = new ArrayList<String>();
+        if (pattern == defaultPattern) {
+            try {
+                for (val rdn : new LdapName(subjectDN).getRdns()) {
+                    val commonNames = rdn.toAttributes().get("CN");
+                    if (commonNames != null) {
+                        for (var i = 0; i < commonNames.size(); i++) {
+                            val name = commonNames.get(i);
+                            matches.add(name instanceof String text ? text : Rdn.escapeValue(name));
+                        }
+                    }
+                }
+            } catch (final NamingException e) {
+                throw new CredentialsException("Unable to read X509 subjectDN", e);
+            }
+        } else {
+            val matcher = pattern.matcher(subjectDN);
+            while (matcher.find()) {
+                matches.add(matcher.group(1));
+            }
+        }
+        return matches;
     }
 
     protected void extractExtensionFromCertificate(UserProfile profile, final X509Certificate certificate,

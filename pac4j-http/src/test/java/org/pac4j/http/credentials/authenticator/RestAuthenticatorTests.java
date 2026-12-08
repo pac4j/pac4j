@@ -8,6 +8,7 @@ import org.pac4j.core.credentials.UsernamePasswordCredentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.UserProfile;
+import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.http.profile.RestProfile;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
@@ -54,9 +55,17 @@ public final class RestAuthenticatorTests implements TestsConstants {
     public void testNotFound() {
         Authenticator authenticator = new RestAuthenticator("http://localhost:" + PORT + "?r=notfound");
         val credentials = new UsernamePasswordCredentials(GOOD_USERNAME, PASSWORD);
-        authenticator.validate(new CallContext(MockWebContext.create(), new MockSessionStore()), credentials);
+        assertTrue(authenticator.validate(new CallContext(MockWebContext.create(), new MockSessionStore()), credentials).isEmpty());
         val profile = (RestProfile) credentials.getUserProfile();
         assertNull(profile);
+    }
+
+    @Test
+    public void returnsEmptyForAnIncompleteForm() {
+        val authenticator = new RestAuthenticator("http://localhost:" + PORT + "?r=ok");
+        val credentials = new UsernamePasswordCredentials(GOOD_USERNAME, Pac4jConstants.EMPTY_STRING);
+
+        assertTrue(authenticator.validate(new CallContext(MockWebContext.create(), new MockSessionStore()), credentials).isEmpty());
     }
 
     @Test

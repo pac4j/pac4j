@@ -31,7 +31,7 @@ public abstract class AbstractRegexpAuthenticator extends ProfileDefinitionAware
      */
     public void setRegexpPattern(final String regexpPattern) {
         CommonHelper.assertNotNull("regexpPattern", regexpPattern);
-        this.regexpPattern = regexpPattern;
         this.pattern = Pattern.compile(regexpPattern);
+        this.regexpPattern = regexpPattern;
     }
 }

@@ -86,15 +86,16 @@ public class RestAuthenticator extends ProfileDefinitionAware implements Authent
         val password = credentials.getPassword();
         if (StringUtils.isBlank(username) || StringUtils.isBlank(password)) {
             LOGGER.info("Empty username or password");
-            return Optional.of(credentials);
+            return Optional.empty();
         }
 
         val body = callRestApi(username, password);
         LOGGER.debug("REST authentication response received, bodyPresent={}", body != null);
-        if (body != null) {
-            buildProfile(credentials, body);
+        if (body == null) {
+            return Optional.empty();
         }
 
+        buildProfile(credentials, body);
         return Optional.of(credentials);
     }
 
