@@ -34,8 +34,8 @@ public class AzureAdOpMetadataResolver extends OidcOpMetadataResolver {
     }
 
     @Override
-    protected TokenValidator createTokenValidator() {
-        return new AzureAdTokenValidator(configuration, this.loaded);
+    protected TokenValidator createTokenValidator(final OIDCProviderMetadata metadata) {
+        return new AzureAdTokenValidator(configuration, metadata);
     }
     
     @Override

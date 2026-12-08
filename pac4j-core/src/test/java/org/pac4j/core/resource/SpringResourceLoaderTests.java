@@ -4,11 +4,18 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.util.TestsConstants;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -85,6 +92,33 @@ public class SpringResourceLoaderTests implements TestsConstants {
         loader.setFailInternalLoad(false);
         assertEquals("0", loader.load());
         assertFalse(loader.hasChanged());
+    }
+
+    @Test
+    public void testRetryUnchangedResourceAfterFirstFailure() {
+        val loader = new MockSpringResourceLoader(new ByteArrayResource(new byte[] {1}));
+        loader.setFailInternalLoad(true);
+        assertThrows(TechnicalException.class, loader::load);
+        loader.setFailInternalLoad(false);
+        loader.setForceShouldCheckForChanges(true);
+        assertEquals("0", loader.load());
+    }
+
+    @Test
+    public void testRetryFileReloadWithoutAnotherModification(@TempDir final Path directory) throws Exception {
+        val file = Files.createFile(directory.resolve("metadata.xml"));
+        val loader = new MockSpringResourceLoader(new FileSystemResource(file));
+        loader.setForceShouldCheckForChanges(true);
+        assertEquals("0", loader.load());
+        val originalTimestamp = loader.getLastModified();
+        Files.setLastModifiedTime(file, FileTime.fromMillis(originalTimestamp + 10_000));
+        loader.setFailInternalLoad(true);
+        assertEquals("0", loader.load());
+        assertEquals(originalTimestamp, loader.getLastModified());
+
+        loader.setFailInternalLoad(false);
+        assertEquals("1", loader.load());
+        assertEquals(Files.getLastModifiedTime(file).toMillis(), loader.getLastModified());
     }
 
     @Test

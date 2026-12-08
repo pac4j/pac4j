@@ -2,6 +2,7 @@ package org.pac4j.oidc.metadata;
 
 import com.nimbusds.oauth2.sdk.auth.ClientAuthentication;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
+import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pac4j.core.config.properties.JwksProperties;
@@ -11,6 +12,7 @@ import org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig;
 
 import java.net.URISyntaxException;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Set;
 
@@ -21,6 +23,30 @@ import static org.junit.jupiter.api.Assertions.*;
  * @since 6.0.0
  */
 public class OidcOpMetadataResolverTest extends OidcOpMetadataResolverTestBase {
+
+    @Test
+    public void shouldKeepPreviousConfigurationWhenValidatorCreationFails() throws URISyntaxException {
+        var configuration = getOidcConfiguration(null, null);
+        var initial = getOidcProviderMetadata(List.of(ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
+        var replacement = getOidcProviderMetadata(List.of(ClientAuthenticationMethod.CLIENT_SECRET_POST));
+        replacement.setIDTokenJWSAlgs(List.of());
+        var responses = new ArrayDeque<>(List.of(initial, replacement));
+        var resolver = new OidcOpMetadataResolver(configuration) {
+            @Override
+            protected OIDCProviderMetadata retrieveMetadata() {
+                return responses.remove();
+            }
+        };
+        resolver.init();
+        var validator = resolver.getTokenValidator();
+
+        assertThrows(TechnicalException.class, resolver::reinit);
+        assertAll(
+            () -> assertSame(initial, resolver.load()),
+            () -> assertSame(validator, resolver.getTokenValidator()),
+            () -> assertEquals(ClientAuthenticationMethod.CLIENT_SECRET_BASIC, resolver.getClientAuthenticationTokenEndpoint().getMethod()),
+            () -> assertEquals(ClientAuthenticationMethod.CLIENT_SECRET_BASIC, resolver.getClientAuthenticationPAREndpoint().getMethod()));
+    }
 
     @Test
     public void shouldUseFirstServerSupportedAuthMethod() throws URISyntaxException {

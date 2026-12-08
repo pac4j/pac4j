@@ -65,16 +65,17 @@ public class OidcOpMetadataResolver extends SpringResourceLoader<OIDCProviderMet
 
     @Override
     protected void internalLoad() {
-        this.loaded = retrieveMetadata();
+        val metadata = retrieveMetadata();
+        val tokenAuth = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        tokenAuth.buildClientAuthentication();
+        val parAuth = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getPushedAuthorizationRequestEndpointURI());
+        parAuth.buildClientAuthentication();
+        val validator = createTokenValidator(metadata);
 
-        this.clientAuthToken = new DefaultClientAuthenticationBuilder(configuration, loaded, loaded.getTokenEndpointURI());
-        this.clientAuthToken.buildClientAuthentication();
-
-        this.clientAuthPar = new DefaultClientAuthenticationBuilder(configuration, loaded,
-            loaded.getPushedAuthorizationRequestEndpointURI());
-        this.clientAuthPar.buildClientAuthentication();
-
-        this.tokenValidator = createTokenValidator();
+        this.clientAuthToken = tokenAuth;
+        this.clientAuthPar = parAuth;
+        this.tokenValidator = validator;
+        this.loaded = metadata;
     }
 
     /**
@@ -99,8 +100,8 @@ public class OidcOpMetadataResolver extends SpringResourceLoader<OIDCProviderMet
         }
     }
 
-    protected TokenValidator createTokenValidator() {
-        return new TokenValidator(configuration, this.loaded);
+    protected TokenValidator createTokenValidator(final OIDCProviderMetadata metadata) {
+        return new TokenValidator(configuration, metadata);
     }
 
     public ClientAuthentication getClientAuthenticationTokenEndpoint() {

@@ -7,13 +7,13 @@ import org.pac4j.core.util.InitializableObject;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * A loader based on a Spring Resource.
+ * Caches a value loaded from a Spring resource. If a reload fails, callers can keep using
+ * the previous value until the next check. Subclasses must follow the publication contract
+ * of {@link #internalLoad()}.
  *
  * @author Jerome LELEU
  * @since 6.0.0
@@ -26,36 +26,42 @@ public abstract class SpringResourceLoader<M> extends InitializableObject {
     private static final long RETRY_DELAY_AFTER_FIRST_LOAD = 60_000;
 
     private final Lock lock = new ReentrantLock();
-    private final AtomicBoolean byteArrayHasChanged = new AtomicBoolean(true);
-    private final AtomicLong lastModified = new AtomicLong(NO_LAST_MODIFIED);
-    private final AtomicLong lastTimeCheckedForChanges = new AtomicLong(0);
+    private volatile long lastCheckedResourceTimestamp = NO_LAST_MODIFIED;
+    private volatile long lastLoadedResourceTimestamp = NO_LAST_MODIFIED;
+    private volatile long lastTimeCheckedForChanges;
 
     protected final Resource resource;
 
-    protected M loaded;
+    /** The last value successfully produced by {@link #internalLoad()}. */
+    protected volatile M loaded;
 
     /** {@inheritDoc} */
     protected final void internalInit(final boolean forceReinit) {
-        internalLoad();
-        hasChanged();
+        lock.lock();
+        try {
+            hasChanged();
+            loadResource();
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
-     * <p>load.</p>
+     * Reloads the resource when a change is detected and the check interval has elapsed.
+     * Concurrent callers can read the previous value while a reload is in progress.
      *
-     * @return a M object
+     * @return the last successfully loaded value, or null if no value is available yet
      */
     public final M load() {
         if (lock.tryLock()) {
             try {
                 if (shouldCheckForChanges() && hasChanged()) {
                     try {
-                        internalLoad();
+                        loadResource();
                     } catch (final RuntimeException e) {
                         if (loaded == null) {
                             throw e;
                         }
-                        // keep serving the last known value (graceful degradation) instead of failing hard
                         LOGGER.error("Failed to reload resource, serving last known value", e);
                     }
                 }
@@ -66,38 +72,39 @@ public abstract class SpringResourceLoader<M> extends InitializableObject {
         return loaded;
     }
 
+    private void loadResource() {
+        val localTimestamp = lastCheckedResourceTimestamp;
+        internalLoad();
+        lastLoadedResourceTimestamp = localTimestamp;
+    }
+
     /**
-     * <p>hasChanged.</p>
+     * Checks the resource against the last successful load and restarts the check interval.
      *
-     * @return a boolean
+     * @return whether the resource needs loading
      */
     public boolean hasChanged() {
-        lastTimeCheckedForChanges.set(System.currentTimeMillis());
-        if (resource != null) {
-            if (resource instanceof ByteArrayResource) {
-                return byteArrayHasChanged.getAndSet(false);
-            }
-
-            long newLastModified;
-            try {
-                newLastModified = resource.lastModified();
-            } catch (final Exception e) {
-                if (loaded == null) {
-                    return true;
-                }
-                newLastModified = NO_LAST_MODIFIED;
-            }
-            val hasChanged = lastModified.get() != newLastModified;
-            LOGGER.debug("lastModified: {} / newLastModified: {} -> hasChanged: {}", lastModified.get(), newLastModified, hasChanged);
-            lastModified.set(newLastModified);
-            return hasChanged;
+        lastTimeCheckedForChanges = System.currentTimeMillis();
+        if (resource == null) {
+            return false;
         }
-        return false;
+        if (resource instanceof ByteArrayResource) {
+            return loaded == null;
+        }
+        try {
+            lastCheckedResourceTimestamp = resource.lastModified();
+        } catch (final Exception e) {
+            lastCheckedResourceTimestamp = NO_LAST_MODIFIED;
+        }
+        val changed = loaded == null || lastLoadedResourceTimestamp != lastCheckedResourceTimestamp;
+        LOGGER.debug("Loaded resource timestamp: {} / checked resource timestamp: {} -> hasChanged: {}",
+            lastLoadedResourceTimestamp, lastCheckedResourceTimestamp, changed);
+        return changed;
     }
 
     protected boolean shouldCheckForChanges() {
         val now = System.currentTimeMillis();
-        val elapsed = now - lastTimeCheckedForChanges.get();
+        val elapsed = now - lastTimeCheckedForChanges;
         var minimumDelay = RETRY_DELAY_AFTER_FIRST_LOAD;
         if (loaded == null) {
             minimumDelay = RETRY_DELAY_BEFORE_FIRST_LOAD;
@@ -108,16 +115,17 @@ public abstract class SpringResourceLoader<M> extends InitializableObject {
     }
 
     /**
-     * <p>internalLoad.</p>
+     * Reads the resource and prepares the replacement value. Implementations must complete all
+     * work that can fail before assigning to {@link #loaded} or replacing any associated state.
+     * Assign {@code loaded} last so concurrent readers can continue using the previous value
+     * while the replacement is being prepared.
      */
     protected abstract void internalLoad();
 
     /**
-     * <p>Getter for the field <code>lastModified</code>.</p>
-     *
-     * @return a long
+     * @return the resource timestamp observed before the last successful load, or -1 if unavailable
      */
     public long getLastModified() {
-        return lastModified.get();
+        return lastLoadedResourceTimestamp;
     }
 }

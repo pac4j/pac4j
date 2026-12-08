@@ -10,6 +10,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 **v7.0.0**:
 - Updated to JDK21
 - Full code review (dead code/bug)
+- In custom subclasses of `OidcOpMetadataResolver`, override `createTokenValidator(OIDCProviderMetadata metadata)` and use the supplied metadata to build the validator.
 - Removed `Config.withClients(Clients)`. Use `new Config(clients)` to create a configuration or `config.setClients(clients)` to update an existing one.
 - Lombok-generated setters now support chaining across pac4j. Update custom implementations of `UserProfile.setRemembered`, `UserProfile.setClientName`, `UserProfile.setLinkedId` and `Pac4jSAMLResponse.setRedirectUrl` to return `this`.
 - Added `UserProfile.getFullId()` to distinguish users across named clients. Profile type restoration accepts both full IDs and existing typed IDs.
