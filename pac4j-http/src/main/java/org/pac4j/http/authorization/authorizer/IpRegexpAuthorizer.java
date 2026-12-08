@@ -22,8 +22,6 @@ public class IpRegexpAuthorizer implements Authorizer {
 
     protected final Logger logger = LoggerFactory.getLogger(getClass());
 
-    private String regexPattern;
-
     private Pattern pattern;
 
     /**
@@ -46,7 +44,7 @@ public class IpRegexpAuthorizer implements Authorizer {
         CommonHelper.assertNotNull("pattern", pattern);
 
         val ip = context.getRemoteAddr();
-        return this.pattern.matcher(ip).matches();
+        return ip != null && pattern.matcher(ip).matches();
     }
 
     /**
@@ -55,13 +53,12 @@ public class IpRegexpAuthorizer implements Authorizer {
      * @param regexpPattern a {@link String} object
      */
     public void setRegexpPattern(final String regexpPattern) {
-        this.regexPattern = regexpPattern;
         this.pattern = Pattern.compile(regexpPattern);
     }
 
     /** {@inheritDoc} */
     @Override
     public String toString() {
-        return "IpRegexpAuthorizer[" + this.regexPattern + "]";
+        return "IpRegexpAuthorizer[" + pattern + "]";
     }
 }
