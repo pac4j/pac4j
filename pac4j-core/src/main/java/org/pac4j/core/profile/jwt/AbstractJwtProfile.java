@@ -37,16 +37,16 @@ public abstract class AbstractJwtProfile extends CommonProfile {
 
     @JsonIgnore
     public Date getExpirationDate() {
-        return (Date) getAttribute(JwtClaims.EXPIRATION_TIME);
+        return getAttributeAsDate(JwtClaims.EXPIRATION_TIME);
     }
 
     @JsonIgnore
     public Date getNotBefore() {
-        return (Date) getAttribute(JwtClaims.NOT_BEFORE);
+        return getAttributeAsDate(JwtClaims.NOT_BEFORE);
     }
 
     @JsonIgnore
     public Date getIssuedAt() {
-        return (Date) getAttribute(JwtClaims.ISSUED_AT);
+        return getAttributeAsDate(JwtClaims.ISSUED_AT);
     }
 }
