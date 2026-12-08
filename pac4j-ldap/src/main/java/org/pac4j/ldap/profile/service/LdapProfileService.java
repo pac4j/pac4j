@@ -52,7 +52,9 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
     /**
      * <p>Constructor for LdapProfileService.</p>
      */
-    public LdapProfileService() {}
+    public LdapProfileService() {
+        super.setSerializer(new JsonSerializer(LdapProfile.class));
+    }
 
     /**
      * <p>Constructor for LdapProfileService.</p>
@@ -60,6 +62,7 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
      * @param ldapAuthenticator a {@link Authenticator} object
      */
     public LdapProfileService(final Authenticator ldapAuthenticator) {
+        this();
         this.ldapAuthenticator = ldapAuthenticator;
     }
 
@@ -71,8 +74,8 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
      * @param usersDn a {@link String} object
      */
     public LdapProfileService(final ConnectionFactory connectionFactory, final Authenticator ldapAuthenticator, final String usersDn) {
+        this(ldapAuthenticator);
         this.connectionFactory = connectionFactory;
-        this.ldapAuthenticator = ldapAuthenticator;
         this.usersDn = usersDn;
     }
 
@@ -85,7 +88,6 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
         assertNotBlank("usersDn", usersDn);
 
         setProfileDefinitionIfUndefined(new CommonProfileDefinition(x -> new LdapProfile()));
-        setSerializer(new JsonSerializer(LdapProfile.class));
 
         super.internalInit(forceReinit);
     }
@@ -142,11 +144,8 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
             if (value != null) {
                 val key = entry.getKey();
                 final LdapAttribute ldapAttribute;
-                if (value instanceof String) {
-                    ldapAttribute = new LdapAttribute(key, (String) value);
-                } else if (value instanceof List) {
-                    val list = (List<String>) value;
-                    ldapAttribute = new LdapAttribute(key, list.toArray(new String[list.size()]));
+                if (value instanceof List<?> list) {
+                    ldapAttribute = new LdapAttribute(key, list.toArray(String[]::new));
                 } else {
                     ldapAttribute = new LdapAttribute(key, value.toString());
                 }
@@ -165,6 +164,9 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
             val modifications = new ArrayList<AttributeModification>();
             for (val attribute : getLdapAttributes(attributes)) {
                 modifications.add(new AttributeModification(AttributeModification.Type.REPLACE, attribute));
+            }
+            if (attributes.containsKey(LINKEDID) && attributes.get(LINKEDID) == null) {
+                modifications.add(new AttributeModification(AttributeModification.Type.REPLACE, new LdapAttribute(LINKEDID)));
             }
             val modifyRequest = new ModifyRequest(
                 getEntryId(attributes), modifications.toArray(new AttributeModification[modifications.size()]));
@@ -191,7 +193,8 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
     protected List<Map<String, Object>> read(final List<String> names, final String key, final String value) {
         List<Map<String, Object>> listAttributes = new ArrayList<>();
         try {
-            Operation<SearchRequest, SearchResponse> search = new SearchOperation(connectionFactory);
+            val search = new SearchOperation(connectionFactory);
+            search.setThrowCondition(ResultPredicate.NOT_SUCCESS);
             val filter = new FilterTemplate();
             filter.setFilter(key + "={0}");
             filter.setParameter(0, value);
@@ -214,7 +217,7 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
      * @return a {@link Map} object
      */
     protected Map<String, Object> getAttributesFromEntry(final LdapEntry entry) {
-        Map<String, Object> attributes = new HashMap<>();
+        Map<String, Object> attributes = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (val attribute : entry.getAttributes()) {
             val name = attribute.getName();
             if (attribute.size() > 1) {

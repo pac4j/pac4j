@@ -5,17 +5,21 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.ldaptive.ConnectionFactory;
+import org.ldaptive.LdapException;
+import org.ldaptive.ResultCode;
 import org.ldaptive.auth.Authenticator;
 import org.pac4j.core.credentials.UsernamePasswordCredentials;
 import org.pac4j.core.exception.BadCredentialsException;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.service.AbstractProfileService;
 import org.pac4j.core.util.Pac4jConstants;
+import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.ldap.profile.LdapProfile;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.test.util.TestsHelper;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -177,12 +181,70 @@ public final class LdapProfileServiceTests implements TestsConstants {
         // check credentials
         val credentials2 = new UsernamePasswordCredentials(LDAP_ID, LDAP_PASS2);
         ldapProfileService.validate(null, credentials2);
-        val profile3 = credentials.getUserProfile();
-        assertNotNull(profile3);
+        val profile3 = credentials2.getUserProfile();
+        assertEquals(LDAP_USER2, profile3.getUsername());
         // remove
         ldapProfileService.remove(profile);
         val results3 = getData(ldapProfileService, LDAP_ID);
         assertEquals(0, results3.size());
+    }
+
+    @Test
+    void testReadsMixedCaseLdapAttributes() {
+        val service = new LdapProfileService(connectionFactory, authenticator, LdapServer.BASE_PEOPLE_DN);
+        service.setIdAttribute("CN");
+        val attributes = new HashMap<String, Object>();
+        attributes.put("CN", LDAP_ID);
+        attributes.put("linkedId", LDAP_LINKED_ID);
+        attributes.put("serializedProfile", new JsonSerializer(LdapProfile.class).serializeToString(new LdapProfile()));
+        service.insert(attributes);
+
+        service.setIdAttribute("cn");
+        val profile = service.findById(LDAP_ID);
+        assertEquals(LDAP_ID, profile.getId());
+        assertEquals(LDAP_LINKED_ID, profile.getLinkedId());
+    }
+
+    @Test
+    void testKeepsConfiguredSerializer() {
+        val service = new LdapProfileService(connectionFactory, authenticator, LdapServer.BASE_PEOPLE_DN);
+        val serializer = new JsonSerializer(LdapProfile.class);
+        service.setSerializer(serializer);
+        service.init();
+        assertSame(serializer, service.getSerializer());
+        service.reinit();
+        assertSame(serializer, service.getSerializer());
+    }
+
+    @Test
+    void testDistinguishesMissingProfileFromMissingSearchBase() {
+        val service = new LdapProfileService(connectionFactory, authenticator, LdapServer.BASE_PEOPLE_DN);
+        assertNull(service.findById(LDAP_ID));
+
+        service.setUsersDn("ou=archive," + LdapServer.BASE_DN);
+        val error = assertThrows(TechnicalException.class, () -> service.findById(LDAP_ID));
+        val cause = assertInstanceOf(LdapException.class, error.getCause());
+        assertEquals(ResultCode.NO_SUCH_OBJECT, cause.getResultCode());
+    }
+
+    @Test
+    void testClearsLinkedIdWithoutChangingPassword() {
+        val service = new LdapProfileService(connectionFactory, authenticator, LdapServer.BASE_PEOPLE_DN);
+        service.setIdAttribute(LdapServer.CN);
+        service.setUsernameAttribute(LdapServer.SN);
+        service.setPasswordAttribute("userPassword");
+        val profile = new LdapProfile();
+        profile.setId(LDAP_ID);
+        profile.setLinkedId(LDAP_LINKED_ID);
+        profile.addAttribute(USERNAME, LDAP_USER);
+        service.create(profile, LDAP_PASS);
+
+        profile.setLinkedId(null);
+        service.update(profile, null);
+        assertNull(service.findById(LDAP_ID).getLinkedId());
+        assertNull(service.findByLinkedId(LDAP_LINKED_ID));
+        service.update(profile, null);
+        assertTrue(service.validate(null, new UsernamePasswordCredentials(LDAP_ID, LDAP_PASS)).isPresent());
     }
 
     private List<Map<String, Object>> getData(final LdapProfileService ldapProfileService, final String id) {
