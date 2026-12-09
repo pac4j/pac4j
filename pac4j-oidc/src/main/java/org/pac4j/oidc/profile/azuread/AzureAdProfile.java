@@ -1,5 +1,6 @@
 package org.pac4j.oidc.profile.azuread;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.pac4j.oidc.profile.OidcProfile;
 
 import java.io.Serial;
@@ -11,6 +12,7 @@ import java.io.Serial;
  * @author Jerome Leleu
  * @version 1.9.0
  */
+@JsonIgnoreProperties(value = {"idp", "oid", "tid", "ver", "uniqueName", "ipaddr", "upn"}, allowGetters = true)
 public class AzureAdProfile extends OidcProfile {
 
     @Serial
@@ -77,11 +79,5 @@ public class AzureAdProfile extends OidcProfile {
      */
     public String getUpn() {
         return (String) getAttribute(AzureAdProfileDefinition.UPN);
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public String getUsername() {
-        return (String) getAttribute(AzureAdProfileDefinition.PREFERRED_USERNAME);
     }
 }
