@@ -120,8 +120,9 @@ public class KeycloakRolesAuthorizationGenerator implements AuthorizationGenerat
             }
             val claims = jwt.getJWTClaimsSet();
             val audience = claims.getAudience();
-            if (clientId == null || audience == null || audience.isEmpty() || audience.contains(clientId)
-                || !clientId.equals(claims.getStringClaim("azp"))) {
+            val oidcClientId = configuration.getClientId();
+            if (oidcClientId == null || audience.isEmpty() || audience.contains(oidcClientId)
+                || !oidcClientId.equals(claims.getStringClaim("azp"))) {
                 throw e;
             }
             LOGGER.debug("Audience {} does not contain the client id: falling back on the azp claim", audience);

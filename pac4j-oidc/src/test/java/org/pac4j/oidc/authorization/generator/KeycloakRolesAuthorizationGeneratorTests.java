@@ -23,6 +23,7 @@ import org.pac4j.test.context.session.MockSessionStore;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -104,6 +105,26 @@ public class KeycloakRolesAuthorizationGeneratorTests {
         assertEquals(4, profile.getRoles().size());
         assertTrue(profile.getRoles().contains("ROLE_BINGO"));
         assertTrue(profile.getRoles().contains("ROLE_CLIENTISSIME"));
+    }
+
+    @Test
+    void readsSelectedResourceRolesWhenTheOidcClientIsTheAuthorizedParty() throws Exception {
+        val generator = new KeycloakRolesAuthorizationGenerator().setClientId("account").setConfiguration(configuration);
+        val profile = buildProfile(buildAccessToken(SECRET, List.of("account"), CLIENT_ID, 600_000));
+
+        generator.generate(context, profile);
+
+        assertEquals(Set.of("ROLE_BINGO", "offline_access", "uma_authorization", "manage-account", "view-profile"), profile.getRoles());
+    }
+
+    @Test
+    void readsOnlyRealmRolesWhenTheResourceIsExplicitlyDisabled() throws Exception {
+        val generator = new KeycloakRolesAuthorizationGenerator(configuration).setClientId(null);
+        val profile = buildProfile(buildAccessToken(SECRET, List.of("account"), CLIENT_ID, 600_000));
+
+        generator.generate(context, profile);
+
+        assertEquals(Set.of("ROLE_BINGO", "offline_access", "uma_authorization"), profile.getRoles());
     }
 
     @Test
