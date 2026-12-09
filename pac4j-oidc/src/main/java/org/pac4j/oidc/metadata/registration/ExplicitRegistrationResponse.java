@@ -4,7 +4,6 @@ import com.nimbusds.common.contenttype.ContentType;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSObject.State;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.proc.BadJOSEException;
@@ -16,6 +15,9 @@ import com.nimbusds.openid.connect.sdk.federation.entities.EntityID;
 import com.nimbusds.openid.connect.sdk.federation.entities.EntityStatementClaimsSet;
 import com.nimbusds.openid.connect.sdk.federation.entities.EntityStatementClaimsVerifier;
 import com.nimbusds.openid.connect.sdk.federation.utils.JWTUtils;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import net.jcip.annotations.Immutable;
 
 /**
@@ -25,6 +27,7 @@ import net.jcip.annotations.Immutable;
  * @since 6.5.2
  */
 @Immutable
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ExplicitRegistrationResponse {
     public static final JOSEObjectType EXPLICIT_RESPONSE_JOSE_OBJECT_TYPE = new JOSEObjectType("explicit-registration-response+jwt");
     public static final ContentType CONTENT_TYPE;
@@ -33,23 +36,10 @@ public final class ExplicitRegistrationResponse {
         CONTENT_TYPE = new ContentType("application", EXPLICIT_RESPONSE_JOSE_OBJECT_TYPE.getType(), new ContentType.Parameter[0]);
     }
 
-    private final SignedJWT statementJWT;
+    @Getter
+    private final SignedJWT signedStatement;
+    @Getter
     private final EntityStatementClaimsSet claimsSet;
-
-    private ExplicitRegistrationResponse(SignedJWT statementJWT, EntityStatementClaimsSet claimsSet) {
-        if (statementJWT == null) {
-            throw new IllegalArgumentException("The entity statement must not be null");
-        } else if (State.UNSIGNED.equals(statementJWT.getState())) {
-            throw new IllegalArgumentException("The statement is not signed");
-        } else {
-            this.statementJWT = statementJWT;
-            if (claimsSet == null) {
-                throw new IllegalArgumentException("The entity statement claims set must not be null");
-            } else {
-                this.claimsSet = claimsSet;
-            }
-        }
-    }
 
     public static ExplicitRegistrationResponse sign(EntityStatementClaimsSet claimsSet, JWK signingJWK, JWSAlgorithm jwsAlg)
         throws JOSEException {
@@ -81,14 +71,6 @@ public final class ExplicitRegistrationResponse {
         return this.getClaimsSet().getSubjectEntityID();
     }
 
-    public SignedJWT getSignedStatement() {
-        return this.statementJWT;
-    }
-
-    public EntityStatementClaimsSet getClaimsSet() {
-        return this.claimsSet;
-    }
-
     public Base64URL verifySignatureOfSelfStatement() throws BadJOSEException, JOSEException {
         if (!this.getClaimsSet().isSelfStatement()) {
             throw new BadJOSEException("Entity statement not self-issued");
@@ -98,7 +80,7 @@ public final class ExplicitRegistrationResponse {
     }
 
     public Base64URL verifySignature(JWKSet jwkSet) throws BadJOSEException, JOSEException {
-        return JWTUtils.verifySignature(this.statementJWT, EXPLICIT_RESPONSE_JOSE_OBJECT_TYPE,
+        return JWTUtils.verifySignature(signedStatement, EXPLICIT_RESPONSE_JOSE_OBJECT_TYPE,
             new EntityStatementClaimsVerifier((Audience) null), jwkSet);
     }
 }

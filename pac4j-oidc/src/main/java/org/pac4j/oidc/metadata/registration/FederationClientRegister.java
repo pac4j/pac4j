@@ -1,6 +1,7 @@
 package org.pac4j.oidc.metadata.registration;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,7 +26,6 @@ import java.util.Collection;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
-import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.FileHelper;
 import org.pac4j.oidc.config.OidcConfiguration;
@@ -52,7 +52,7 @@ public class FederationClientRegister {
     public void register(final OidcConfiguration configuration, final OIDCProviderMetadata metadata, final JWKSet federationJWKS) {
         val entityId = configuration.getFederation().getEntityId();
         val definedClientId = configuration.getClientId();
-        if (StringUtils.isNotBlank(definedClientId)) {
+        if (isNotBlank(definedClientId)) {
             return;
         }
 
@@ -88,7 +88,6 @@ public class FederationClientRegister {
         val generator = configuration.getFederation().getEntityConfigurationGenerator();
         val entityConfig = generator.generateEntityStatement();
 
-        String clientId = null;
         try {
             val request = new HTTPRequest(HTTPRequest.Method.POST, registrationEndpoint);
             request.setContentType(EntityStatement.CONTENT_TYPE.toString());
@@ -96,83 +95,28 @@ public class FederationClientRegister {
             configuration.configureHttpRequest(request);
             val response = request.send();
             val code = response.getStatusCode();
-            val error = response.getStatusMessage();
-            val content = response.getContent();
-            if (code == 200 || code == 201) {
-                LOGGER.debug("Received response registration: {}", content);
-                val statement = ExplicitRegistrationResponse.parse(content);
-                val type = statement.getSignedStatement().getHeader().getType();
-                if (type != null && !JOSEObjectType.JWT.equals(type) &&
-                    !ExplicitRegistrationResponse.EXPLICIT_RESPONSE_JOSE_OBJECT_TYPE.equals(type)) {
-                    throw new OidcException("Unexpected explicit registration response typ: " + type);
-                }
-                statement.verifySignature(federationJWKS);
-                // jwks property is optional in the registration response
-                val claimsVerifier = new EntityStatementClaimsVerifier(new Audience(entityId));
-                claimsVerifier.verify(statement.getSignedStatement().getJWTClaimsSet(), null);
-                val expectedIssuer = metadata.getIssuer().getValue();
-                val issuer = statement.getClaimsSet().getIssuerEntityID();
-                if (issuer == null || !expectedIssuer.equals(issuer.getValue())) {
-                    throw new OidcException("Unexpected explicit registration response issuer: " + issuer);
-                }
-                val payload = statement.getSignedStatement().getPayload().toString();
-                val data = OBJECT_MAPPER.readTree(payload);
-                val orp = data.path("metadata").path("openid_relying_party");
-                clientId = orp.path("client_id").asText();
-                if (StringUtils.isNotBlank(clientId)) {
-                    configuration.setClientId(clientId);
-                    logSeparator();
-                    LOGGER.warn("/!\\ Explicit registration of the client '{}' returns id: [{}]. This information won't be repeated. "
-                        + "You MUST add this value to your configuration before the next application startup!", entityId, clientId);
-                    val clientSecret = orp.path(OidcConstants.CLIENT_SECRET).asText();
-                    if (StringUtils.isNotBlank(clientSecret)) {
-                        val secretExportFile = configuration.getFederation().getSecretExportFile();
-                        if (isBlank(secretExportFile)) {
-                            throw new OidcException("Client secret export file is required");
-                        }
-                        configuration.setSecret(clientSecret);
-                        LOGGER.warn("/!\\ The received secret has been saved into the file: {}", secretExportFile);
-                        val path = Path.of(secretExportFile);
-                        FileHelper.savePrivateFile(path, clientSecret);
-                    }
-                    logSeparator();
-                    val scope = orp.path("scope").asText();
-                    if (StringUtils.isNotBlank(scope)) {
-                        configuration.setScope(scope);
-                    }
-                    val tokenEndpointAuthMethod = orp.path("token_endpoint_auth_method").asText();
-                    if (StringUtils.isNotBlank(tokenEndpointAuthMethod)) {
-                        val clientAuthenticationMethod = ClientAuthenticationMethod.parse(tokenEndpointAuthMethod);
-                        if (!DefaultClientAuthenticationBuilder.SUPPORTED_METHODS.contains(clientAuthenticationMethod)) {
-                            throw new OidcException(
-                                "Unsupported token_endpoint_auth_method returned by explicit registration: " + tokenEndpointAuthMethod);
-                        }
-                        configuration.setClientAuthenticationMethod(clientAuthenticationMethod);
-                    }
-                    val requestObjectSigningAlg = orp.path("request_object_signing_alg").asText();
-                    if (StringUtils.isNotBlank(requestObjectSigningAlg)) {
-                        configuration.setRequestObjectSigningAlgorithm(JWSAlgorithm.parse(requestObjectSigningAlg));
-                    }
-                    val idTokenSigningAlg = orp.path("id_token_signed_response_alg").asText();
-                    if (StringUtils.isNotBlank(idTokenSigningAlg)) {
-                        configuration.setIdTokenSigningAlgorithmAsString(idTokenSigningAlg);
-                    }
-                    val responseTypes = getStringList(orp.path("response_types"));
-                    if (!responseTypes.isEmpty()) {
-                        val selectedResponseType = PREFERRED_RESPONSE_TYPES.stream()
-                            .flatMap(Collection::stream)
-                            .filter(preferredResponseType -> responseTypes.contains(preferredResponseType.toString()))
-                            .findFirst()
-                            .orElseThrow(() -> new OidcException(
-                                "No supported response_type returned by explicit registration: " + responseTypes));
-                        configuration.setResponseType(selectedResponseType.toString());
-                    }
-                }
+            if (code != 200 && code != 201) {
+                throw new OidcException("Cannot explicitly register the client " + entityId
+                    + " (code=" + code + ", error=" + response.getStatusMessage() + ")");
             }
-            if (isBlank(clientId)) {
-                throw new OidcException("Cannot explicitely register the client " + entityId
-                    + "(code=" + code + ",error=" + error + ",content=" + content + ")");
+            LOGGER.debug("Received registration response with status {}", code);
+            val statement = ExplicitRegistrationResponse.parse(response.getContent());
+            val type = statement.getSignedStatement().getHeader().getType();
+            if (type != null && !JOSEObjectType.JWT.equals(type) &&
+                !ExplicitRegistrationResponse.EXPLICIT_RESPONSE_JOSE_OBJECT_TYPE.equals(type)) {
+                throw new OidcException("Unexpected explicit registration response typ: " + type);
             }
+            statement.verifySignature(federationJWKS);
+            // jwks property is optional in the registration response
+            val claimsVerifier = new EntityStatementClaimsVerifier(new Audience(entityId));
+            claimsVerifier.verify(statement.getSignedStatement().getJWTClaimsSet(), null);
+            val expectedIssuer = metadata.getIssuer().getValue();
+            val issuer = statement.getClaimsSet().getIssuerEntityID();
+            if (issuer == null || !expectedIssuer.equals(issuer.getValue())) {
+                throw new OidcException("Unexpected explicit registration response issuer: " + issuer);
+            }
+            val payload = OBJECT_MAPPER.readTree(statement.getSignedStatement().getPayload().toString());
+            applyRegistration(configuration, entityId, payload.path("metadata").path("openid_relying_party"));
         } catch (final IOException | JOSEException | BadJOSEException | ParseException
                        | com.nimbusds.oauth2.sdk.ParseException e) {
             LOGGER.error("Explicit registration fails, no automatic option -> failing definitely");
@@ -180,27 +124,74 @@ public class FederationClientRegister {
         }
     }
 
+    private void applyRegistration(final OidcConfiguration configuration, final String entityId, final JsonNode rp)
+        throws IOException, com.nimbusds.oauth2.sdk.ParseException {
+        val clientId = rp.path("client_id").asText(null);
+        if (isBlank(clientId)) {
+            throw new OidcException("Explicit registration response for " + entityId + " is missing the client_id");
+        }
+        val authMethod = rp.path("token_endpoint_auth_method").asText(null);
+        val method = isNotBlank(authMethod) ? ClientAuthenticationMethod.parse(authMethod) : null;
+        if (method != null && !DefaultClientAuthenticationBuilder.SUPPORTED_METHODS.contains(method)) {
+            throw new OidcException("Unsupported token_endpoint_auth_method returned by explicit registration: " + authMethod);
+        }
+        val responseType = selectResponseType(rp.path("response_types"));
+        val secret = rp.path(OidcConstants.CLIENT_SECRET).asText(null);
+        val secretExportFile = configuration.getFederation().getSecretExportFile();
+        if (isNotBlank(secret)) {
+            if (isBlank(secretExportFile)) {
+                throw new OidcException("Client secret export file is required");
+            }
+            FileHelper.savePrivateFile(Path.of(secretExportFile), secret);
+            configuration.setSecret(secret);
+        }
+        val scope = rp.path("scope").asText(null);
+        if (isNotBlank(scope)) {
+            configuration.setScope(scope);
+        }
+        if (method != null) {
+            configuration.setClientAuthenticationMethod(method);
+        }
+        val requestObjectSigningAlg = rp.path("request_object_signing_alg").asText(null);
+        if (isNotBlank(requestObjectSigningAlg)) {
+            configuration.setRequestObjectSigningAlgorithm(JWSAlgorithm.parse(requestObjectSigningAlg));
+        }
+        val idTokenSigningAlg = rp.path("id_token_signed_response_alg").asText(null);
+        if (isNotBlank(idTokenSigningAlg)) {
+            configuration.setIdTokenSigningAlgorithmAsString(idTokenSigningAlg);
+        }
+        if (responseType != null) {
+            configuration.setResponseType(responseType.toString());
+        }
+        configuration.setClientId(clientId);
+        logSeparator();
+        LOGGER.warn("/!\\ Explicit registration of the client '{}' returns id: [{}]. This information won't be repeated. "
+            + "You MUST add this value to your configuration before the next application startup!", entityId, clientId);
+        if (isNotBlank(secret)) {
+            LOGGER.warn("/!\\ The received secret has been saved into the file: {}", secretExportFile);
+        }
+        logSeparator();
+    }
+
     protected void logSeparator() {
         LOGGER.warn("/!\\ ================================================");
     }
 
-    private static List<String> getStringList(final JsonNode node) {
-        if (node == null || node.isMissingNode() || node.isNull()) {
-            return List.of();
-        }
-        if (node.isTextual()) {
-            val value = node.asText();
-            return StringUtils.isNotBlank(value) ? List.of(value) : List.of();
-        }
+    private static ResponseType selectResponseType(final JsonNode node) throws com.nimbusds.oauth2.sdk.ParseException {
+        val types = new ArrayList<ResponseType>();
         if (node.isArray()) {
-            val values = new ArrayList<String>();
-            node.forEach(value -> {
-                if (value.isTextual() && StringUtils.isNotBlank(value.asText())) {
-                    values.add(value.asText());
+            for (val entry : node) {
+                if (isNotBlank(entry.textValue())) {
+                    types.add(ResponseType.parse(entry.textValue()));
                 }
-            });
-            return values;
+            }
+        } else if (isNotBlank(node.textValue())) {
+            types.add(ResponseType.parse(node.textValue()));
         }
-        return List.of();
+        if (types.isEmpty()) {
+            return null;
+        }
+        return PREFERRED_RESPONSE_TYPES.stream().flatMap(Collection::stream).filter(types::contains).findFirst()
+            .orElseThrow(() -> new OidcException("No supported response_type returned by explicit registration: " + types));
     }
 }
