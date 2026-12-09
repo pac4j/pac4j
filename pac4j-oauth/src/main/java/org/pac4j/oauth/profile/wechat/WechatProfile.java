@@ -1,11 +1,15 @@
 package org.pac4j.oauth.profile.wechat;
 
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.profile.Gender;
+import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
 import java.io.Serial;
 import java.net.URI;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * <p>This class is the user profile for Tencent Wechat with appropriate getters.</p>
@@ -34,21 +38,21 @@ public class WechatProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public Gender getGender() {
-        return (Gender) getAttribute(WechatProfileDefinition.SEX);
+        return (Gender) Converters.GENDER.convert(getAttribute(WechatProfileDefinition.SEX));
     }
 
     /** {@inheritDoc} */
     @Override
     public String getLocation() {
-        val location = getAttribute(WechatProfileDefinition.CITY) + ","
-            + getAttribute(WechatProfileDefinition.PROVINCE) + ","
-            + getAttribute(WechatProfileDefinition.COUNTRY);
-        return location;
+        val location = Stream.of(WechatProfileDefinition.CITY, WechatProfileDefinition.PROVINCE, WechatProfileDefinition.COUNTRY)
+            .map(this::getAttributeAsString).filter(StringUtils::isNotEmpty).collect(Collectors.joining(","));
+        return StringUtils.defaultIfEmpty(location, null);
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getPictureUrl() {
-        return (URI) getAttribute(WechatProfileDefinition.HEADIMGURL);
+        val picture = (URI) Converters.URL.convert(getAttribute(WechatProfileDefinition.HEADIMGURL));
+        return picture == null || picture.toString().isEmpty() ? null : picture;
     }
 }
