@@ -29,12 +29,12 @@ config.setClientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BA
 
 ### b) `client_secret_jwt`
 
-For `client_secret_jwt`, configure `ClientSecretJwtClientAuthnMethodConfig` with the audience and signing algorithm:
+For `client_secret_jwt`, configure the signing algorithm (HS256 by default). For both `client_secret_jwt` and `private_key_jwt`, pac4j uses the provider issuer as the sole audience at the token and PAR endpoints, as required by [RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html#section-5).
 
 ```java
 oidcConfiguration.setClientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_JWT);
 
-val clientSecretJwtConfig = new ClientSecretJwtClientAuthnMethodConfig(new URI("http://audience"), JWSAlgorithm.HS256);
+val clientSecretJwtConfig = new ClientSecretJwtClientAuthnMethodConfig().setJwsAlgorithm(JWSAlgorithm.HS256);
 oidcConfiguration.setClientSecretJwtClientAuthnMethodConfig(clientSecretJwtConfig);
 ```
 
