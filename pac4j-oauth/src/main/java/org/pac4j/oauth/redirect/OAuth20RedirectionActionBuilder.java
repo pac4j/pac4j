@@ -16,6 +16,7 @@ import org.pac4j.core.util.HttpActionHelper;
 import org.pac4j.oauth.config.OAuth20Configuration;
 import org.pac4j.oauth.util.OAuthProtocolMessages;
 
+import java.util.LinkedHashMap;
 import java.util.Optional;
 
 /**
@@ -55,19 +56,24 @@ public class OAuth20RedirectionActionBuilder implements RedirectionActionBuilder
         try {
 
             final String state;
-            if (configuration.isWithState()) {
+            val withState = configuration.isWithState();
+            if (withState) {
                 state = this.configuration.getStateGenerator().generateValue(ctx);
-                LOGGER.debug("save sessionState: {}", state);
-                ctx.sessionStore().set(webContext, client.getStateSessionAttributeName(), state);
             } else {
                 ANNOUNCE_WITH_STATE_DISABLED.announce();
                 state = null;
             }
             val service = (OAuth20Service) this.configuration.buildService(ctx, client);
+            val params = configuration.getCustomParams();
             val authorizationUrl = new AuthorizationUrlBuilder(service)
-                .state(state).additionalParams(this.configuration.getCustomParams()).build();
+                .state(state).additionalParams(params == null ? null : new LinkedHashMap<>(params)).build();
+            val action = HttpActionHelper.buildRedirectUrlAction(webContext, authorizationUrl);
+            if (withState) {
+                LOGGER.trace("save sessionState: {}", state);
+                ctx.sessionStore().set(webContext, client.getStateSessionAttributeName(), state);
+            }
             OAuthProtocolMessages.sentToBrowser("authorization URL: " + authorizationUrl);
-            return Optional.of(HttpActionHelper.buildRedirectUrlAction(webContext, authorizationUrl));
+            return Optional.of(action);
 
         } catch (final OAuthException e) {
             throw new TechnicalException(e);

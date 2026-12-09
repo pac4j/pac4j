@@ -56,13 +56,14 @@ public class OAuth10RedirectionActionBuilder implements RedirectionActionBuilder
             try {
                 requestToken = service.getRequestToken();
             } catch (final IOException | InterruptedException | ExecutionException e) {
-                throw new HttpCommunicationException("Error getting token: " + e.getMessage());
+                throw CommonHelper.withCauseAndRestoreInterrupt(
+                    new HttpCommunicationException("Error getting token: " + e.getMessage()), e);
             }
-            // save requestToken in user session
-            ctx.sessionStore().set(webContext, configuration.getRequestTokenSessionAttributeName(client.getName()), requestToken);
             val authorizationUrl = service.getAuthorizationUrl(requestToken);
+            val action = HttpActionHelper.buildRedirectUrlAction(webContext, authorizationUrl);
+            ctx.sessionStore().set(webContext, configuration.getRequestTokenSessionAttributeName(client.getName()), requestToken);
             OAuthProtocolMessages.sentToBrowser("authorization URL: " + authorizationUrl);
-            return Optional.of(HttpActionHelper.buildRedirectUrlAction(webContext, authorizationUrl));
+            return Optional.of(action);
 
         } catch (final OAuthException e) {
             throw new TechnicalException(e);
