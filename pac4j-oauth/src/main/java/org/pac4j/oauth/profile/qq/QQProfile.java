@@ -2,6 +2,7 @@ package org.pac4j.oauth.profile.qq;
 
 import lombok.val;
 import org.pac4j.core.profile.Gender;
+import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
 import java.io.Serial;
@@ -34,19 +35,27 @@ public class QQProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public Gender getGender() {
-        return (Gender) getAttribute(QQProfileDefinition.GENDER);
+        return (Gender) Converters.GENDER.convert(getAttribute(QQProfileDefinition.GENDER));
     }
 
     /** {@inheritDoc} */
     @Override
     public String getLocation() {
-        val location = getAttribute(QQProfileDefinition.PROVINCE) + " " + getAttribute(QQProfileDefinition.CITY);
-        return location;
+        val province = getAttributeAsString(QQProfileDefinition.PROVINCE);
+        val city = getAttributeAsString(QQProfileDefinition.CITY);
+        if (province == null) {
+            return city;
+        }
+        return city == null ? province : province + " " + city;
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getPictureUrl() {
-        return (URI) getAttribute(QQProfileDefinition.FIGUREURL_QQ_2);
+        val picture = (URI) Converters.URL.convert(getAttribute(QQProfileDefinition.FIGUREURL_QQ_2));
+        if (picture == null || picture.toString().isEmpty()) {
+            return (URI) Converters.URL.convert(getAttribute(QQProfileDefinition.FIGUREURL_QQ_1));
+        }
+        return picture;
     }
 }

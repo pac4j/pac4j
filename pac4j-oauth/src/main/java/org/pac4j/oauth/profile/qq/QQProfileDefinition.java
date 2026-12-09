@@ -66,13 +66,14 @@ public class QQProfileDefinition extends OAuthProfileDefinition {
      * <p>Constructor for QQProfileDefinition.</p>
      */
     public QQProfileDefinition() {
+        super(x -> new QQProfile());
         Arrays.stream(new String[]{
             MSG,
             NICKNAME,
             PROVINCE,
-            CITY,
-            YEAR
+            CITY
         }).forEach(a -> primary(a, Converters.STRING));
+        primary(YEAR, new DateConverter("yyyy"));
         Arrays.stream(new String[]{
             FIGUREURL,
             FIGUREURL_1,
@@ -82,7 +83,6 @@ public class QQProfileDefinition extends OAuthProfileDefinition {
         }).forEach(a -> primary(a, Converters.URL));
         primary(RET, Converters.INTEGER);
         primary(GENDER, new GenderConverter("男", "女"));
-        primary(YEAR, new DateConverter("yyyy"));
     }
 
     /**
@@ -105,15 +105,18 @@ public class QQProfileDefinition extends OAuthProfileDefinition {
     /** {@inheritDoc} */
     @Override
     public QQProfile extractUserProfile(String body) {
-        val profile = new QQProfile();
         val json = JsonHelper.getFirstNode(body);
-        if (json != null) {
-            for (val attribute : getPrimaryAttributes()) {
-                convertAndAdd(profile, PROFILE_ATTRIBUTE, attribute,
-                    JsonHelper.getElement(json, attribute));
-            }
-        } else {
+        if (json == null) {
             raiseProfileExtractionJsonError(body);
+        } else {
+            val result = json.path(RET).asText();
+            if (!"0".equals(result)) {
+                throw new OAuthException("QQ profile request failed: expected success code 0, received " + result);
+            }
+        }
+        val profile = (QQProfile) newProfile();
+        for (val attribute : getPrimaryAttributes()) {
+            convertAndAdd(profile, PROFILE_ATTRIBUTE, attribute, JsonHelper.getElement(json, attribute));
         }
         return profile;
     }
@@ -125,8 +128,7 @@ public class QQProfileDefinition extends OAuthProfileDefinition {
      * @return a {@link String} object
      */
     public String extractOpenid(String body) {
-        var openid = extractParameter(body, OPENID_REGEX, true);
-        return openid;
+        return extractParameter(body, OPENID_REGEX, true);
     }
 
     /**
