@@ -7,7 +7,9 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.oauth2.sdk.id.Issuer;
 import com.nimbusds.oauth2.sdk.token.BearerAccessToken;
+import com.nimbusds.openid.connect.sdk.UserInfoSuccessResponse;
 import com.nimbusds.openid.connect.sdk.claims.IDTokenClaimsSet;
+import com.nimbusds.openid.connect.sdk.claims.UserInfo;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +29,7 @@ import org.pac4j.oidc.exceptions.OidcConfigurationException;
 import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.federation.config.OidcFederationProperties;
 import org.pac4j.oidc.metadata.OidcOpMetadataResolver;
+import org.pac4j.oidc.profile.OidcProfile;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.web.ServerResponse;
 import org.pac4j.test.web.WebServer;
@@ -138,6 +141,46 @@ public class OidcProfileCreatorTests implements TestsConstants {
         } finally {
             webServer.stop();
         }
+    }
+
+    @Test
+    public void shouldUseTheSuppliedUserInfoEndpoint() throws Exception {
+        when(configuration.isCallUserInfoEndpoint()).thenReturn(true);
+        val creator = new OidcProfileCreator(configuration, new OidcClient(configuration));
+        creator.init();
+        val endpoint = java.net.URI.create("https://op.example/userinfo");
+        val response = new UserInfoSuccessResponse(UserInfo.parse("{\"sub\":\"alice\"}")).toHTTPResponse();
+        when(configuration.send(any(), any())).thenAnswer(call -> {
+            assertEquals(endpoint, call.<HTTPRequest>getArgument(0).getURI());
+            return response;
+        });
+
+        val profile = new OidcProfile();
+        creator.callUserInfoEndpoint(new CallContext(MockWebContext.create(), new MockSessionStore()),
+            endpoint, new BearerAccessToken("sample"), profile);
+        assertEquals("alice", profile.getId());
+    }
+
+    @Test
+    public void shouldKeepClaimPrecedenceAfterMapping() throws Exception {
+        when(configuration.isCallUserInfoEndpoint()).thenReturn(true);
+        when(configuration.isIncludeAccessTokenClaimsInProfile()).thenReturn(true);
+        when(configuration.getMappedClaims()).thenReturn(Map.of("name", "displayName", "nickname", "alias"));
+        when(metadata.getUserInfoEndpointURI()).thenReturn(java.net.URI.create("https://op.example/userinfo"));
+        val response = new UserInfoSuccessResponse(UserInfo.parse("{\"sub\":\"pac4j\",\"name\":\"UserInfo name\"}")).toHTTPResponse();
+        when(configuration.send(any(), any())).thenReturn(response);
+        val credentials = new OidcCredentials();
+        val idClaims = new JWTClaimsSet.Builder(idTokenClaims.toJWTClaimsSet())
+            .claim("name", "ID name").claim("nickname", "ID nickname").build();
+        credentials.setIdToken(new PlainJWT(idClaims).serialize());
+        val accessClaims = new JWTClaimsSet.Builder(idTokenClaims.toJWTClaimsSet()).claim("nickname", "access nickname").build();
+        credentials.setAccessTokenObject(new BearerAccessToken(new PlainJWT(accessClaims).serialize()));
+
+        val creator = new OidcProfileCreator(configuration, new OidcClient(configuration));
+        val profile = creator.create(new CallContext(MockWebContext.create(), new MockSessionStore()), credentials).orElseThrow();
+        assertAll(
+            () -> assertEquals("UserInfo name", profile.getAttribute("displayName")),
+            () -> assertEquals("ID nickname", profile.getAttribute("alias")));
     }
 
     @Test

@@ -1,15 +1,20 @@
 package org.pac4j.oidc.profile.creator;
 
 import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.oauth2.sdk.id.Issuer;
 import com.nimbusds.openid.connect.sdk.Nonce;
+import com.nimbusds.openid.connect.sdk.SubjectType;
 import com.nimbusds.openid.connect.sdk.claims.IDTokenClaimsSet;
 import com.nimbusds.openid.connect.sdk.claims.LogoutTokenClaimsSet;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import com.nimbusds.openid.connect.sdk.validators.IDTokenValidator;
 import com.nimbusds.openid.connect.sdk.validators.LogoutTokenValidator;
 import net.minidev.json.JSONObject;
+import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.exception.TechnicalException;
@@ -103,6 +108,21 @@ public final class TokenValidatorTests implements TestsConstants {
 
         final List<LogoutTokenValidator> logoutTokenValidators = validator.getLogoutTokenValidators();
         assertEquals(2, logoutTokenValidators.size());
+    }
+
+    @Test
+    public void shouldUseTheProviderPublicKeySetForIdAndLogoutTokens() throws Exception {
+        val publicKey = new RSAKeyGenerator(2048).keyID("provider-key").generate().toPublicJWK();
+        val provider = new OIDCProviderMetadata(new Issuer(PAC4J_URL), List.of(SubjectType.PUBLIC), List.of(),
+            null, null, new JWKSet(publicKey));
+        provider.setIDTokenJWSAlgs(List.of(JWSAlgorithm.RS256));
+        provider.setSupportsBackChannelLogout(true);
+
+        val validator = new TokenValidator(configuration, provider);
+        val header = new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(publicKey.getKeyID()).build();
+        val expected = List.of(publicKey.toRSAPublicKey());
+        assertEquals(expected, validator.getIdTokenValidators().getFirst().getJWSKeySelector().selectJWSKeys(header, null));
+        assertEquals(expected, validator.getLogoutTokenValidators().getFirst().getJWSKeySelector().selectJWSKeys(header, null));
     }
 
     @Test

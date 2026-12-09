@@ -113,6 +113,9 @@ public class TokenValidator {
      * @return a {@link IDTokenValidator} object
      */
     protected IDTokenValidator createRSAIdTokenValidator(final JWSAlgorithm jwsAlgorithm, final ClientID clientID) {
+        if (metadata.getJWKSetURI() == null && metadata.getJWKSet() != null) {
+            return new IDTokenValidator(metadata.getIssuer(), clientID, jwsAlgorithm, metadata.getJWKSet());
+        }
         try {
             return new IDTokenValidator(metadata.getIssuer(), clientID, jwsAlgorithm, metadata.getJWKSetURI().toURL(),
                 configuration.getResourceRetriever());
@@ -129,6 +132,9 @@ public class TokenValidator {
      * @return a {@link LogoutTokenValidator} object
      */
     protected LogoutTokenValidator createRSALogoutTokenValidator(final JWSAlgorithm jwsAlgorithm, final ClientID clientID) {
+        if (metadata.getJWKSetURI() == null && metadata.getJWKSet() != null) {
+            return new LogoutTokenValidator(metadata.getIssuer(), clientID, jwsAlgorithm, metadata.getJWKSet());
+        }
         try {
             return new LogoutTokenValidator(metadata.getIssuer(), clientID, jwsAlgorithm, metadata.getJWKSetURI().toURL(),
                 configuration.getResourceRetriever());

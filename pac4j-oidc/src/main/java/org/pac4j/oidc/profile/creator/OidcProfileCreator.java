@@ -83,7 +83,6 @@ public class OidcProfileCreator extends ProfileDefinitionAware implements Profil
 
     /** {@inheritDoc} */
     @Override
-    @SuppressWarnings("unchecked")
     public Optional<UserProfile> create(final CallContext ctx, final Credentials credentials) {
         init();
 
@@ -163,14 +162,7 @@ public class OidcProfileCreator extends ProfileDefinitionAware implements Profil
 
             // add attributes of the ID token if they don't already exist
             if (oidcCredentials != null && oidcCredentials.getIdToken() != null) {
-                for (val entry : oidcCredentials.toIdToken().getJWTClaimsSet().getClaims().entrySet()) {
-                    val key = entry.getKey();
-                    val value = entry.getValue();
-                    // it's not the subject and this attribute does not already exist, add it
-                    if (!JwtClaims.SUBJECT.equals(key) && profile.getAttribute(key) == null) {
-                        getProfileDefinition().convertAndAdd(profile, PROFILE_ATTRIBUTE, key, value);
-                    }
-                }
+                addMissingClaims(profile, oidcCredentials.toIdToken().getJWTClaimsSet());
             }
 
             if (oidcCredentials != null && configuration.isIncludeAccessTokenClaimsInProfile()) {
@@ -189,9 +181,8 @@ public class OidcProfileCreator extends ProfileDefinitionAware implements Profil
     public void callUserInfoEndpoint(final CallContext ctx, final URI userInfoEndpointUri,
                                      final AccessToken accessToken, final UserProfile profile)
         throws IOException, ParseException, java.text.ParseException, UserInfoErrorResponseException {
-        val opMetadata = configuration.getOpMetadataResolver().load();
-        if (opMetadata.getUserInfoEndpointURI() != null && accessToken != null) {
-            Request userInfoRequest = new UserInfoRequest(opMetadata.getUserInfoEndpointURI(), accessToken);
+        if (userInfoEndpointUri != null && accessToken != null) {
+            Request userInfoRequest = new UserInfoRequest(userInfoEndpointUri, accessToken);
             val userInfoHttpRequest = userInfoRequest.toHTTPRequest();
             val httpResponse = configuration.send(userInfoHttpRequest, ctx);
 
@@ -240,19 +231,24 @@ public class OidcProfileCreator extends ProfileDefinitionAware implements Profil
                 var accessTokenJwt = JWTParser.parse(accessToken.getValue());
                 var accessTokenClaims = configuration.getOpMetadataResolver().getTokenValidator().validateIdToken(accessTokenJwt, nonce);
 
-                // add attributes of the access token if they don't already exist
-                for (val entry : accessTokenClaims.toJWTClaimsSet().getClaims().entrySet()) {
-                    val key = entry.getKey();
-                    val value = entry.getValue();
-                    if (!JwtClaims.SUBJECT.equals(key) && profile.getAttribute(key) == null) {
-                        getProfileDefinition().convertAndAdd(profile, PROFILE_ATTRIBUTE, key, value);
-                    }
-                }
+                addMissingClaims(profile, accessTokenClaims.toJWTClaimsSet());
             }
         } catch (final ParseException | java.text.ParseException | JOSEException | BadJOSEException e) {
             LOGGER.debug(e.getMessage(), e);
         } catch (final Exception e) {
             throw new OidcException(e);
+        }
+    }
+
+    private void addMissingClaims(final UserProfile profile, final JWTClaimsSet claims) {
+        val definition = getProfileDefinition();
+        val mapping = definition.getAttributesMapper();
+        for (val entry : claims.getClaims().entrySet()) {
+            val name = entry.getKey();
+            val attribute = mapping == null ? name : mapping.getOrDefault(name, name);
+            if (!JwtClaims.SUBJECT.equals(name) && profile.getAttribute(attribute) == null) {
+                definition.convertAndAdd(profile, PROFILE_ATTRIBUTE, name, entry.getValue());
+            }
         }
     }
 }
