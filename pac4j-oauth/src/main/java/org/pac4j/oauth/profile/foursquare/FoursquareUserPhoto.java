@@ -1,5 +1,7 @@
 package org.pac4j.oauth.profile.foursquare;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.io.Serial;
 import java.io.Serializable;
 
@@ -9,6 +11,7 @@ import java.io.Serializable;
  * @author Alexey Ogarkov
  * @since 1.5.0
  */
+@JsonIgnoreProperties(value = "photoUrl", allowGetters = true)
 public class FoursquareUserPhoto implements Serializable {
 
     @Serial
@@ -23,7 +26,11 @@ public class FoursquareUserPhoto implements Serializable {
      * @return a {@link String} object
      */
     public String getPhotoUrl() {
-        return prefix + "original" + suffix;
+        return buildPhotoUrl(prefix, suffix);
+    }
+
+    static String buildPhotoUrl(final String prefix, final String suffix) {
+        return prefix != null && suffix != null ? prefix + "original" + suffix : null;
     }
 
     /**

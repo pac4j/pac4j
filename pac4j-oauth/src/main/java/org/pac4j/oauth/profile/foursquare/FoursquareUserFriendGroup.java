@@ -1,5 +1,7 @@
 package org.pac4j.oauth.profile.foursquare;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -19,6 +21,7 @@ public class FoursquareUserFriendGroup implements Serializable {
     private int count;
     private String name;
     private String type;
+    @JsonAlias("items")
     private List<FoursquareUserFriend> friends = new ArrayList<>();
 
     /**

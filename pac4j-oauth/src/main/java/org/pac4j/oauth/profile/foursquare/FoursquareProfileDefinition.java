@@ -43,12 +43,12 @@ public class FoursquareProfileDefinition extends OAuthProfileDefinition {
     public FoursquareProfileDefinition() {
         super(x -> new FoursquareProfile());
         Arrays.stream(new String[] {
-                FIRST_NAME, LAST_NAME, HOME_CITY, BIO, PHOTO
+                FIRST_NAME, LAST_NAME, HOME_CITY, BIO
         }).forEach(a -> primary(a, Converters.STRING));
+        primary(PHOTO, new JsonConverter(FoursquareUserPhoto.class));
         primary(GENDER, Converters.GENDER);
         primary(FIRENDS, new JsonConverter(FoursquareUserFriends.class));
         primary(CONTACT, new JsonConverter(FoursquareUserContact.class));
-        primary(PHOTO, new JsonConverter(FoursquareUserPhoto.class));
     }
 
     /** {@inheritDoc} */
