@@ -1,9 +1,14 @@
 package org.pac4j.oauth.profile.converter;
 
+import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.pac4j.core.profile.converter.AttributeConverter;
 import org.pac4j.oauth.profile.facebook.FacebookRelationshipStatus;
 import org.pac4j.oauth.profile.facebook.converter.FacebookRelationshipStatusConverter;
+
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -28,6 +33,12 @@ public final class FacebookRelationshipStatusConverterTests {
     }
 
     @Test
+    public void preservesTypedStatusesAndIgnoresUnknownLabels() {
+        assertSame(FacebookRelationshipStatus.SINGLE, converter.convert(FacebookRelationshipStatus.SINGLE));
+        assertNull(converter.convert("Unknown"));
+    }
+
+    @Test
     public void testSingle() {
         assertEquals(FacebookRelationshipStatus.SINGLE, this.converter.convert("Single"));
     }
@@ -35,6 +46,25 @@ public final class FacebookRelationshipStatusConverterTests {
     @Test
     public void testInARelationship() {
         assertEquals(FacebookRelationshipStatus.IN_A_RELATIONSHIP, this.converter.convert("In a relationship"));
+    }
+
+    @Test
+    @ResourceLock(Resources.LOCALE)
+    public void convertsFacebookLabelsAndEnumNamesWithATurkishDefaultLocale() {
+        val previous = Locale.getDefault();
+        val display = Locale.getDefault(Locale.Category.DISPLAY);
+        val format = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr"));
+            assertAll(
+                () -> assertEquals(FacebookRelationshipStatus.IN_A_RELATIONSHIP, converter.convert("In a relationship")),
+                () -> assertEquals(FacebookRelationshipStatus.ITS_COMPLICATED, converter.convert("It's complicated")),
+                () -> assertEquals(FacebookRelationshipStatus.MARRIED, converter.convert("MARRIED")));
+        } finally {
+            Locale.setDefault(previous);
+            Locale.setDefault(Locale.Category.DISPLAY, display);
+            Locale.setDefault(Locale.Category.FORMAT, format);
+        }
     }
 
     @Test

@@ -1,8 +1,11 @@
 package org.pac4j.oauth.profile.facebook.converter;
 
+import lombok.val;
 import org.pac4j.core.profile.converter.AttributeConverter;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oauth.profile.facebook.FacebookRelationshipStatus;
+
+import java.util.Locale;
 
 /**
  * This class converts a String into a FacebookRelationshipStatus.
@@ -15,38 +18,26 @@ public final class FacebookRelationshipStatusConverter implements AttributeConve
     /** {@inheritDoc} */
     @Override
     public FacebookRelationshipStatus convert(final Object attribute) {
-        if (attribute != null) {
-            if (attribute instanceof String) {
-                var s = ((String) attribute).toLowerCase();
-                s = s.replaceAll("_", " ");
-                s = s.replaceAll("'", Pac4jConstants.EMPTY_STRING);
-                if ("single".equals(s)) {
-                    return FacebookRelationshipStatus.SINGLE;
-                } else if ("in a relationship".equals(s)) {
-                    return FacebookRelationshipStatus.IN_A_RELATIONSHIP;
-                } else if ("engaged".equals(s)) {
-                    return FacebookRelationshipStatus.ENGAGED;
-                } else if ("married".equals(s)) {
-                    return FacebookRelationshipStatus.MARRIED;
-                } else if ("its complicated".equals(s)) {
-                    return FacebookRelationshipStatus.ITS_COMPLICATED;
-                } else if ("in an open relationship".equals(s)) {
-                    return FacebookRelationshipStatus.IN_AN_OPEN_RELATIONSHIP;
-                } else if ("widowed".equals(s)) {
-                    return FacebookRelationshipStatus.WIDOWED;
-                } else if ("separated".equals(s)) {
-                    return FacebookRelationshipStatus.SEPARATED;
-                } else if ("divorced".equals(s)) {
-                    return FacebookRelationshipStatus.DIVORCED;
-                } else if ("in a civil union".equals(s)) {
-                    return FacebookRelationshipStatus.IN_A_CIVIL_UNION;
-                } else if ("in a domestic partnership".equals(s)) {
-                    return FacebookRelationshipStatus.IN_A_DOMESTIC_PARTNERSHIP;
-                }
-            } else if (attribute instanceof FacebookRelationshipStatus) {
-                return (FacebookRelationshipStatus) attribute;
-            }
+        if (attribute instanceof FacebookRelationshipStatus status) {
+            return status;
         }
-        return null;
+        if (!(attribute instanceof String text)) {
+            return null;
+        }
+        val normalized = text.toLowerCase(Locale.ROOT).replace('_', ' ').replace("'", Pac4jConstants.EMPTY_STRING);
+        return switch (normalized) {
+            case "single" -> FacebookRelationshipStatus.SINGLE;
+            case "in a relationship" -> FacebookRelationshipStatus.IN_A_RELATIONSHIP;
+            case "engaged" -> FacebookRelationshipStatus.ENGAGED;
+            case "married" -> FacebookRelationshipStatus.MARRIED;
+            case "its complicated" -> FacebookRelationshipStatus.ITS_COMPLICATED;
+            case "in an open relationship" -> FacebookRelationshipStatus.IN_AN_OPEN_RELATIONSHIP;
+            case "widowed" -> FacebookRelationshipStatus.WIDOWED;
+            case "separated" -> FacebookRelationshipStatus.SEPARATED;
+            case "divorced" -> FacebookRelationshipStatus.DIVORCED;
+            case "in a civil union" -> FacebookRelationshipStatus.IN_A_CIVIL_UNION;
+            case "in a domestic partnership" -> FacebookRelationshipStatus.IN_A_DOMESTIC_PARTNERSHIP;
+            default -> null;
+        };
     }
 }
