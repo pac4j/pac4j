@@ -74,7 +74,7 @@ public class OidcClient extends IndirectClient {
         setCredentialsExtractorIfUndefined(new OidcCredentialsExtractor(configuration, this));
         setAuthenticatorIfUndefined(new OidcAuthenticator(configuration, this));
         setProfileCreatorIfUndefined(new OidcProfileCreator(configuration, this));
-        setLogoutProcessorIfUndefined(new OidcLogoutProcessor(configuration, findSessionLogoutHandler()));
+        setLogoutProcessorIfUndefined(new OidcLogoutProcessor(this));
         setLogoutActionBuilderIfUndefined(new OidcLogoutActionBuilder(configuration));
 
         val federation = configuration.getFederation();

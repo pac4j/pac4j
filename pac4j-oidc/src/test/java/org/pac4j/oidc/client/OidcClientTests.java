@@ -9,7 +9,11 @@ import com.nimbusds.openid.connect.sdk.federation.registration.ClientRegistratio
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.pac4j.core.config.Config;
 import org.pac4j.core.context.CallContext;
+import org.pac4j.core.credentials.SessionKeyCredentials;
+import org.pac4j.core.logout.LogoutType;
+import org.pac4j.core.logout.handler.SessionLogoutHandler;
 import org.pac4j.oidc.authorization.generator.KeycloakRolesAuthorizationGenerator;
 import org.pac4j.oidc.config.AzureAd2OidcConfiguration;
 import org.pac4j.oidc.config.KeycloakOidcConfiguration;
@@ -18,6 +22,7 @@ import org.pac4j.oidc.credentials.OidcCredentials;
 import org.pac4j.oidc.federation.config.OidcFederationProperties;
 import org.pac4j.oidc.federation.entity.DefaultEntityConfigurationGenerator;
 import org.pac4j.oidc.federation.entity.EntityConfigurationGenerator;
+import org.pac4j.oidc.logout.processor.OidcLogoutProcessor;
 import org.pac4j.oidc.metadata.IOidcOpMetadataResolver;
 import org.pac4j.oidc.metadata.registration.FederationClientRegister;
 import org.pac4j.oidc.profile.OidcProfile;
@@ -40,6 +45,38 @@ import static org.mockito.Mockito.*;
 class OidcClientTests {
 
     private static final String CALLBACK = "https://rp.example.org/callback";
+
+    @Test
+    void usesTheSessionLogoutHandlerConfiguredAfterClientInit() {
+        val oidc = new OidcConfiguration().setClientId("application");
+        oidc.setOpMetadataResolver(mock(IOidcOpMetadataResolver.class));
+        val client = new OidcClient(oidc);
+        client.setCallbackUrl(CALLBACK);
+        client.init();
+
+        val handler = mock(SessionLogoutHandler.class);
+        new Config(client).setSessionLogoutHandler(handler);
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+        client.processLogout(ctx, new SessionKeyCredentials(LogoutType.BACK, "session"));
+        verify(handler).destroySession(ctx, "session");
+    }
+
+    @Test
+    void usesTheHandlerExplicitlyPassedToTheLogoutProcessor() {
+        val oidc = new OidcConfiguration().setClientId("application");
+        oidc.setOpMetadataResolver(mock(IOidcOpMetadataResolver.class));
+        val client = new OidcClient(oidc);
+        client.setCallbackUrl(CALLBACK);
+        val handler = mock(SessionLogoutHandler.class);
+        client.setLogoutProcessor(new OidcLogoutProcessor(oidc, handler));
+        val configured = mock(SessionLogoutHandler.class);
+        new Config(client).setSessionLogoutHandler(configured);
+
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+        client.processLogout(ctx, new SessionKeyCredentials(LogoutType.FRONT, "session"));
+        verify(handler).destroySession(ctx, "session");
+        verifyNoInteractions(configured);
+    }
 
     @Test
     void installsTheDefaultEntityGeneratorWhenSettingTheConfiguration() {
