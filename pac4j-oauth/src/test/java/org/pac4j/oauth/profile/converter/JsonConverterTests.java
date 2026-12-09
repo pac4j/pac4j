@@ -6,10 +6,13 @@ import org.junit.jupiter.api.Test;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.oauth.profile.JsonHelper;
 import org.pac4j.oauth.profile.facebook.FacebookObject;
+import org.pac4j.oauth.profile.facebook.FacebookProfile;
+import org.pac4j.oauth.profile.facebook.FacebookProfileDefinition;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -58,7 +61,8 @@ public final class JsonConverterTests implements TestsConstants {
 
     @Test
     public void testObject() {
-        assertNotNull(OBJECT_CONVERTER.convert(new FacebookObject()));
+        val object = new FacebookObject();
+        assertSame(object, OBJECT_CONVERTER.convert(object));
     }
 
     @Test
@@ -87,8 +91,29 @@ public final class JsonConverterTests implements TestsConstants {
         final Collection<FacebookObject> list = new ArrayList<>();
         list.add(new FacebookObject());
         val objects = (List<FacebookObject>) LIST_CONVERTER.convert(list);
-        assertNotNull(objects);
+        assertSame(list, objects);
         assertEquals(1, objects.size());
         assertNotNull(objects.get(0));
+    }
+
+    @Test
+    void rebuildsTypedAttributesFromDecodedJson() throws Exception {
+        val attributes = JsonHelper.getMapper().readValue("""
+            {"languages":[{"id":"en","name":"English"}],"hometown":{"id":"city","name":"Oxford"}}
+            """, new TypeReference<Map<String, Object>>() {});
+        val profile = new FacebookProfile();
+        new FacebookProfileDefinition().convertAndAdd(profile, attributes, null);
+        assertAll(
+            () -> assertEquals("English", profile.getLanguages().getFirst().getName()),
+            () -> assertEquals("Oxford", profile.getHometown().getName()));
+    }
+
+    @Test
+    void convertsNestedContainersToTheRequestedElementType() {
+        val converter = new JsonConverter(List.class, new TypeReference<List<Map<String, FacebookObject>>>() {});
+        val raw = List.of(Map.of("language", Map.of("name", "English")));
+        val converted = (List<Map<String, FacebookObject>>) converter.convert(raw);
+        assertEquals("English", converted.getFirst().get("language").getName());
+        assertSame(converted, converter.convert(converted));
     }
 }
