@@ -1,6 +1,5 @@
 package org.pac4j.oauth.profile.dropbox;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.github.scribejava.core.model.Token;
 import com.github.scribejava.core.model.Verb;
 import lombok.val;
@@ -32,9 +31,8 @@ public class DropBoxProfileDefinition extends OAuthProfileDefinition {
      */
     public DropBoxProfileDefinition() {
         super(x -> new DropBoxProfile());
-        primary(REFERRAL_LINK, Converters.STRING);
-        primary(COUNTRY, Converters.LOCALE);
         primary(REFERRAL_LINK, Converters.URL);
+        primary(COUNTRY, Converters.LOCALE);
         primary(EMAIL, Converters.STRING);
         primary(EMAIL_VERIFIED, Converters.BOOLEAN);
     }
@@ -55,17 +53,19 @@ public class DropBoxProfileDefinition extends OAuthProfileDefinition {
     @Override
     public DropBoxProfile extractUserProfile(final String body) {
         val profile = (DropBoxProfile) newProfile();
-        var json = JsonHelper.getFirstNode(body);
+        val json = JsonHelper.getFirstNode(body);
         if (json != null) {
             profile.setId(ProfileHelper.sanitizeIdentifier(JsonHelper.getElement(json, "account_id")));
             for (val attribute : getPrimaryAttributes()) {
                 convertAndAdd(profile, PROFILE_ATTRIBUTE, attribute, JsonHelper.getElement(json, attribute));
             }
-            json = (JsonNode) JsonHelper.getElement(json, "name");
-            if (json != null) {
-                convertAndAdd(profile, PROFILE_ATTRIBUTE, FIRST_NAME, JsonHelper.getElement(json, "familiar_name"));
-                convertAndAdd(profile, PROFILE_ATTRIBUTE, FAMILY_NAME, JsonHelper.getElement(json, "surname"));
-                convertAndAdd(profile, PROFILE_ATTRIBUTE, DISPLAY_NAME, JsonHelper.getElement(json, "display_name"));
+            convertAndAdd(profile, PROFILE_ATTRIBUTE, PICTURE_URL, JsonHelper.getElement(json, "profile_photo_url"));
+            val name = json.get("name");
+            if (name != null) {
+                val firstName = name.hasNonNull("given_name") ? "given_name" : "familiar_name";
+                convertAndAdd(profile, PROFILE_ATTRIBUTE, FIRST_NAME, JsonHelper.getElement(name, firstName));
+                convertAndAdd(profile, PROFILE_ATTRIBUTE, FAMILY_NAME, JsonHelper.getElement(name, "surname"));
+                convertAndAdd(profile, PROFILE_ATTRIBUTE, DISPLAY_NAME, JsonHelper.getElement(name, "display_name"));
             }
         } else {
             raiseProfileExtractionJsonError(body);

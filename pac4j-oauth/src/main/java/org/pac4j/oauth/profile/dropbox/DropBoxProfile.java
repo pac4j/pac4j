@@ -1,10 +1,14 @@
 package org.pac4j.oauth.profile.dropbox;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.val;
+import org.pac4j.core.profile.converter.Converters;
+import org.pac4j.core.profile.definition.CommonProfileDefinition;
+import org.pac4j.oauth.profile.OAuth10Profile;
+
 import java.io.Serial;
 import java.net.URI;
 import java.util.Locale;
-
-import org.pac4j.oauth.profile.OAuth10Profile;
 
 /**
  * <p>This class is the user profile for DropBox with appropriate getters.</p>
@@ -13,6 +17,7 @@ import org.pac4j.oauth.profile.OAuth10Profile;
  * @author Jerome Leleu
  * @since 1.2.0
  */
+@JsonIgnoreProperties(value = "emailVerified", allowGetters = true)
 public class DropBoxProfile extends OAuth10Profile {
 
     @Serial
@@ -21,13 +26,20 @@ public class DropBoxProfile extends OAuth10Profile {
     /** {@inheritDoc} */
     @Override
     public Locale getLocale() {
-        return (Locale) getAttribute(DropBoxProfileDefinition.COUNTRY);
+        val locale = getAttribute(CommonProfileDefinition.LOCALE);
+        return (Locale) Converters.LOCALE.convert(locale != null ? locale : getAttribute(DropBoxProfileDefinition.COUNTRY));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public URI getPictureUrl() {
+        return (URI) Converters.URL.convert(getAttribute(CommonProfileDefinition.PICTURE_URL));
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getProfileUrl() {
-        return (URI) getAttribute(DropBoxProfileDefinition.REFERRAL_LINK);
+        return (URI) Converters.URL.convert(getAttribute(DropBoxProfileDefinition.REFERRAL_LINK));
     }
 
     /**
