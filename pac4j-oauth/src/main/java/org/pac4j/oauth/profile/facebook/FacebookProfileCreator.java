@@ -46,11 +46,11 @@ public class FacebookProfileCreator extends OAuth20ProfileCreator {
         val facebookConfiguration = (FacebookConfiguration) configuration;
         val profileUrl = profileDefinition.getProfileUrl(accessToken, configuration);
         val service = (OAuth20Service) this.configuration.buildService(context, client);
-        var body = sendRequestForData(service, accessToken, profileUrl, Verb.GET);
+        val body = sendRequestForData(service, accessToken, profileUrl, profileDefinition.getProfileVerb());
         if (body == null) {
-            throw new HttpCommunicationException("Not data found for accessToken: " + accessToken);
+            throw new HttpCommunicationException("No data found for OAuth profile");
         }
-        UserProfile profile = (FacebookProfile) profileDefinition.extractUserProfile(body);
+        val profile = profileDefinition.extractUserProfile(body);
         addTokenToProfile(profile, accessToken);
         if (profile != null && facebookConfiguration.isRequiresExtendedToken()) {
             var url = CommonHelper.addParameter(EXCHANGE_TOKEN_URL, OAuthConstants.CLIENT_ID, configuration.getKey());
@@ -58,30 +58,24 @@ public class FacebookProfileCreator extends OAuth20ProfileCreator {
             url = addExchangeToken(url, (OAuth2AccessToken) accessToken);
             val request = createOAuthRequest(url, Verb.GET);
             val t0 = System.currentTimeMillis();
-            final Response response;
-            final int code;
-            try {
-                response = service.execute(request);
-                body = response.getBody();
-                code = response.getCode();
-            } catch (final IOException | InterruptedException | ExecutionException e) {
-                throw new HttpCommunicationException("Error getting body:" + e.getMessage());
-            }
-            val t1 = System.currentTimeMillis();
-            logger.debug("Request took: " + (t1 - t0) + " ms for: " + url);
-            if (code == 200) {
-                final OAuth2AccessToken extendedAccessToken;
-                try {
-                    extendedAccessToken = ((DefaultApi20) configuration.getApi()).getAccessTokenExtractor().extract(response);
-                } catch (IOException | OAuthException ex) {
-                    throw new HttpCommunicationException("Error extracting token: " + ex.getMessage());
+            try (val response = service.execute(request)) {
+                // ScribeJava closes the transport's body stream when it reads it.
+                response.getBody();
+                logger.debug("Facebook token exchange took {} ms", System.currentTimeMillis() - t0);
+                val code = response.getCode();
+                if (code == 200) {
+                    val token = ((DefaultApi20) configuration.getApi()).getAccessTokenExtractor().extract(response);
+                    addTokenToProfile(profile, token);
+                } else {
+                    logger.error("Cannot get extended token: HTTP {}", code);
                 }
-                addTokenToProfile(profile, extendedAccessToken);
-            } else {
-                logger.error("Cannot get extended token: {} / {}", code, body);
+            } catch (final IOException | InterruptedException | ExecutionException e) {
+                throw CommonHelper.withCauseAndRestoreInterrupt(new HttpCommunicationException("Error exchanging Facebook token"), e);
+            } catch (final OAuthException e) {
+                throw CommonHelper.withCauseAndRestoreInterrupt(new HttpCommunicationException("Error extracting Facebook token"), e);
             }
         }
-        return Optional.of(profile);
+        return Optional.ofNullable(profile);
     }
 
     /**
@@ -93,10 +87,10 @@ public class FacebookProfileCreator extends OAuth20ProfileCreator {
      * @return url with additional parameter(s)
      */
     protected String addExchangeToken(final String url, final OAuth2AccessToken accessToken) {
-        val profileDefinition = (FacebookProfileDefinition) configuration.getProfileDefinition();
         val facebookConfiguration = (FacebookConfiguration) configuration;
         var computedUrl = url;
         if (facebookConfiguration.isUseAppsecretProof()) {
+            val profileDefinition = (FacebookProfileDefinition) configuration.getProfileDefinition();
             computedUrl = profileDefinition.computeAppSecretProof(computedUrl, accessToken, facebookConfiguration);
         }
         return CommonHelper.addParameter(computedUrl, EXCHANGE_TOKEN_PARAMETER, accessToken.getAccessToken());

@@ -4,6 +4,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.Date;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -28,6 +29,7 @@ public final class FacebookPhoto implements Serializable {
 
     private String link;
 
+    @JsonAlias("cover_photo")
     private String coverPhoto;
 
     private String privacy;
@@ -44,6 +46,7 @@ public final class FacebookPhoto implements Serializable {
     @JsonFormat(shape=JsonFormat.Shape.STRING, pattern="yyyy-MM-dd'T'HH:mm:ssz")
     private Date updatedTime;
 
+    @JsonAlias("can_upload")
     private Boolean canUpload;
 
     /**

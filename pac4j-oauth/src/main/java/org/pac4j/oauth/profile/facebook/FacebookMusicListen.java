@@ -1,5 +1,10 @@
 package org.pac4j.oauth.profile.facebook;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Date;
@@ -21,10 +26,13 @@ public final class FacebookMusicListen implements Serializable {
 
     private FacebookObject from;
 
+    @JsonAlias("start_time")
     private Date startTime;
 
+    @JsonAlias("end_time")
     private Date endTime;
 
+    @JsonAlias("publish_time")
     private Date publishTime;
 
     private FacebookApplication application;
@@ -37,7 +45,22 @@ public final class FacebookMusicListen implements Serializable {
 
     private String type;
 
+    @JsonAlias("no_feed_story")
     private Boolean noFeedStory;
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record MusicData(FacebookMusicData song, FacebookMusicData musician,
+                             @JsonProperty("radio_station") FacebookMusicData radioStation) {}
+
+    @JsonSetter("data")
+    @SuppressWarnings("PMD.UnusedPrivateMethod")
+    private void readMusicData(final MusicData data) {
+        if (data != null) {
+            song = data.song();
+            musician = data.musician();
+            radioStation = data.radioStation();
+        }
+    }
 
     /**
      * <p>Getter for the field <code>id</code>.</p>

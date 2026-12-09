@@ -184,8 +184,7 @@ public class FacebookProfileDefinition extends OAuthProfileDefinition {
             sha256_HMAC.init(secret_key);
             var proof = Hex.encodeHexString(sha256_HMAC.doFinal(token.getAccessToken()
                 .getBytes(StandardCharsets.UTF_8)));
-            val computedUrl = CommonHelper.addParameter(url, APPSECRET_PARAMETER, proof);
-            return computedUrl;
+            return CommonHelper.addParameter(url, APPSECRET_PARAMETER, proof);
         } catch (final InvalidKeyException | NoSuchAlgorithmException e) {
             throw new TechnicalException("Unable to compute appsecret_proof", e);
         }
@@ -225,9 +224,9 @@ public class FacebookProfileDefinition extends OAuthProfileDefinition {
      * @param name a {@link String} object
      */
     protected void extractData(final UserProfile profile, final JsonNode json, final String name) {
-        val data = (JsonNode) JsonHelper.getElement(json, name);
-        if (data != null) {
-            convertAndAdd(profile, PROFILE_ATTRIBUTE, name, JsonHelper.getElement(data, "data"));
+        val data = json.has(name) ? json.get(name) : JsonHelper.getElement(json, name);
+        if (data instanceof JsonNode node) {
+            convertAndAdd(profile, PROFILE_ATTRIBUTE, name, JsonHelper.getElement(node, "data"));
         }
     }
 }

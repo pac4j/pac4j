@@ -1,6 +1,10 @@
 package org.pac4j.oauth.profile.facebook;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.val;
+import org.pac4j.core.profile.Gender;
+import org.pac4j.core.profile.converter.Converters;
+import org.pac4j.core.profile.definition.CommonProfileDefinition;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
@@ -8,6 +12,7 @@ import java.io.Serial;
 import java.net.URI;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * <p>This class is the user profile for Facebook with appropriate getters.</p>
@@ -17,10 +22,34 @@ import java.util.List;
  * @since 1.1.0
  */
 @SuppressWarnings("unchecked")
+@JsonIgnoreProperties(value = {"middleName", "languages", "thirdPartyId", "timezone", "updateTime", "verified", "about", "birthday",
+    "education", "hometown", "interestedIn", "locationObject", "political", "favoriteAthletes", "favoriteTeams", "quotes",
+    "relationshipStatus", "religion", "significantOther", "website", "work", "friends", "movies", "music", "books", "likes",
+    "albums", "events", "groups", "musicListens", "picture"}, allowGetters = true)
 public class FacebookProfile extends OAuth20Profile {
 
     @Serial
     private static final long serialVersionUID = 6339376303764855109L;
+
+    private static final FacebookProfileDefinition DEFINITION = new FacebookProfileDefinition();
+
+    // JSON persistence restores nested profile attributes as maps and lists of maps.
+    private <T> T getStructuredAttribute(final String name) {
+        return (T) DEFINITION.getConverters().get(name).convert(getAttribute(name));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Gender getGender() {
+        val gender = getAttribute(CommonProfileDefinition.GENDER);
+        return gender instanceof String ? (Gender) Converters.GENDER.convert(gender) : super.getGender();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Locale getLocale() {
+        return (Locale) Converters.LOCALE.convert(getAttribute(CommonProfileDefinition.LOCALE));
+    }
 
     /** {@inheritDoc} */
     @Override
@@ -37,8 +66,8 @@ public class FacebookProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public URI getPictureUrl() {
-        val picture = (FacebookPicture) getAttribute(FacebookProfileDefinition.PICTURE);
-        if (picture != null) {
+        val picture = getPicture();
+        if (picture != null && picture.getUrl() != null) {
             return CommonHelper.asURI(picture.getUrl());
         }
         return null;
@@ -47,13 +76,13 @@ public class FacebookProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public URI getProfileUrl() {
-        return (URI) getAttribute(FacebookProfileDefinition.LINK);
+        return (URI) Converters.URL.convert(getAttribute(FacebookProfileDefinition.LINK));
     }
 
     /** {@inheritDoc} */
     @Override
     public String getLocation() {
-        val location = (FacebookObject) getAttribute(FacebookProfileDefinition.LOCATION);
+        val location = getLocationObject();
         if (location != null) {
             return location.getName();
         }
@@ -75,7 +104,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookObject> getLanguages() {
-        return (List<FacebookObject>) getAttribute(FacebookProfileDefinition.LANGUAGES);
+        return getStructuredAttribute(FacebookProfileDefinition.LANGUAGES);
     }
 
     /**
@@ -102,7 +131,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link Date} object
      */
     public Date getUpdateTime() {
-        return (Date) getAttribute(FacebookProfileDefinition.UPDATED_TIME);
+        return getAttributeAsDate(FacebookProfileDefinition.UPDATED_TIME);
     }
 
     /**
@@ -129,7 +158,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link Date} object
      */
     public Date getBirthday() {
-        return (Date) getAttribute(FacebookProfileDefinition.BIRTHDAY);
+        return getAttributeAsDate(FacebookProfileDefinition.BIRTHDAY);
     }
 
     /**
@@ -138,7 +167,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookEducation> getEducation() {
-        return (List<FacebookEducation>) getAttribute(FacebookProfileDefinition.EDUCATION);
+        return getStructuredAttribute(FacebookProfileDefinition.EDUCATION);
     }
 
     /**
@@ -147,7 +176,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link FacebookObject} object
      */
     public FacebookObject getHometown() {
-        return (FacebookObject) getAttribute(FacebookProfileDefinition.HOMETOWN);
+        return getStructuredAttribute(FacebookProfileDefinition.HOMETOWN);
     }
 
     /**
@@ -165,7 +194,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link FacebookObject} object
      */
     public FacebookObject getLocationObject() {
-        return (FacebookObject) getAttribute(FacebookProfileDefinition.LOCATION);
+        return getStructuredAttribute(FacebookProfileDefinition.LOCATION);
     }
 
     /**
@@ -183,7 +212,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookObject> getFavoriteAthletes() {
-        return (List<FacebookObject>) getAttribute(FacebookProfileDefinition.FAVORITE_ATHLETES);
+        return getStructuredAttribute(FacebookProfileDefinition.FAVORITE_ATHLETES);
     }
 
     /**
@@ -192,7 +221,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookObject> getFavoriteTeams() {
-        return (List<FacebookObject>) getAttribute(FacebookProfileDefinition.FAVORITE_TEAMS);
+        return getStructuredAttribute(FacebookProfileDefinition.FAVORITE_TEAMS);
     }
 
     /**
@@ -210,7 +239,8 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link FacebookRelationshipStatus} object
      */
     public FacebookRelationshipStatus getRelationshipStatus() {
-        return (FacebookRelationshipStatus) getAttribute(FacebookProfileDefinition.RELATIONSHIP_STATUS);
+        val status = getAttribute(FacebookProfileDefinition.RELATIONSHIP_STATUS);
+        return status instanceof String name ? FacebookRelationshipStatus.valueOf(name) : (FacebookRelationshipStatus) status;
     }
 
     /**
@@ -228,7 +258,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link FacebookObject} object
      */
     public FacebookObject getSignificantOther() {
-        return (FacebookObject) getAttribute(FacebookProfileDefinition.SIGNIFICANT_OTHER);
+        return getStructuredAttribute(FacebookProfileDefinition.SIGNIFICANT_OTHER);
     }
 
     /**
@@ -246,7 +276,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookWork> getWork() {
-        return (List<FacebookWork>) getAttribute(FacebookProfileDefinition.WORK);
+        return getStructuredAttribute(FacebookProfileDefinition.WORK);
     }
 
     /**
@@ -255,7 +285,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookObject> getFriends() {
-        return (List<FacebookObject>) getAttribute(FacebookProfileDefinition.FRIENDS);
+        return getStructuredAttribute(FacebookProfileDefinition.FRIENDS);
     }
 
     /**
@@ -264,7 +294,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookInfo> getMovies() {
-        return (List<FacebookInfo>) getAttribute(FacebookProfileDefinition.MOVIES);
+        return getStructuredAttribute(FacebookProfileDefinition.MOVIES);
     }
 
     /**
@@ -273,7 +303,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookInfo> getMusic() {
-        return (List<FacebookInfo>) getAttribute(FacebookProfileDefinition.MUSIC);
+        return getStructuredAttribute(FacebookProfileDefinition.MUSIC);
     }
 
     /**
@@ -282,7 +312,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookInfo> getBooks() {
-        return (List<FacebookInfo>) getAttribute(FacebookProfileDefinition.BOOKS);
+        return getStructuredAttribute(FacebookProfileDefinition.BOOKS);
     }
 
     /**
@@ -291,7 +321,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookInfo> getLikes() {
-        return (List<FacebookInfo>) getAttribute(FacebookProfileDefinition.LIKES);
+        return getStructuredAttribute(FacebookProfileDefinition.LIKES);
     }
 
     /**
@@ -300,7 +330,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookPhoto> getAlbums() {
-        return (List<FacebookPhoto>) getAttribute(FacebookProfileDefinition.ALBUMS);
+        return getStructuredAttribute(FacebookProfileDefinition.ALBUMS);
     }
 
     /**
@@ -309,7 +339,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookEvent> getEvents() {
-        return (List<FacebookEvent>) getAttribute(FacebookProfileDefinition.EVENTS);
+        return getStructuredAttribute(FacebookProfileDefinition.EVENTS);
     }
 
     /**
@@ -318,7 +348,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookGroup> getGroups() {
-        return (List<FacebookGroup>) getAttribute(FacebookProfileDefinition.GROUPS);
+        return getStructuredAttribute(FacebookProfileDefinition.GROUPS);
     }
 
     /**
@@ -327,7 +357,7 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<FacebookMusicListen> getMusicListens() {
-        return (List<FacebookMusicListen>) getAttribute(FacebookProfileDefinition.MUSIC_LISTENS);
+        return getStructuredAttribute(FacebookProfileDefinition.MUSIC_LISTENS);
     }
 
     /**
@@ -336,6 +366,6 @@ public class FacebookProfile extends OAuth20Profile {
      * @return a {@link FacebookPicture} object
      */
     public FacebookPicture getPicture() {
-        return (FacebookPicture) getAttribute(FacebookProfileDefinition.PICTURE);
+        return getStructuredAttribute(FacebookProfileDefinition.PICTURE);
     }
 }
