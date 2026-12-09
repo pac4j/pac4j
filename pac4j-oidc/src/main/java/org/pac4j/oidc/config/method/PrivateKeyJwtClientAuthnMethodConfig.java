@@ -4,6 +4,7 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.AsymmetricJWK;
 import com.nimbusds.jose.jwk.JWK;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -15,6 +16,7 @@ import org.pac4j.core.util.JwkHelper;
 import org.pac4j.oidc.config.OidcConfiguration;
 
 import java.security.PrivateKey;
+import java.util.function.Supplier;
 
 /**
  * Config for the private_key_jwt client authn.
@@ -22,12 +24,11 @@ import java.security.PrivateKey;
  * @author Jerome LELEU
  * @since 6.4.0
  */
-@RequiredArgsConstructor
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 @Accessors(chain = true)
 public class PrivateKeyJwtClientAuthnMethodConfig extends InitializableObject {
 
-    @Getter
-    private final JwksProperties jwks;
+    private final Supplier<JwksProperties> jwksSupplier;
 
     /** Default JWT token expiration time in seconds */
     @Getter
@@ -44,8 +45,16 @@ public class PrivateKeyJwtClientAuthnMethodConfig extends InitializableObject {
 
     private JWK jwk;
 
+    public PrivateKeyJwtClientAuthnMethodConfig(final JwksProperties jwks) {
+        this(() -> jwks);
+    }
+
     public PrivateKeyJwtClientAuthnMethodConfig(final OidcConfiguration configuration) {
-        this.jwks = configuration.getRpJwks();
+        this(configuration::getRpJwks);
+    }
+
+    public JwksProperties getJwks() {
+        return jwksSupplier.get();
     }
 
     public JWSAlgorithm getJwsAlgorithm() {
@@ -78,6 +87,6 @@ public class PrivateKeyJwtClientAuthnMethodConfig extends InitializableObject {
 
     @Override
     protected void internalInit(boolean forceReinit) {
-        jwk = JwkHelper.loadJwkFromOrCreateJwks(jwks);
+        jwk = JwkHelper.loadJwkFromOrCreateJwks(getJwks());
     }
 }
