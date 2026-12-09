@@ -2,6 +2,7 @@ package org.pac4j.oidc.redirect;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.oauth2.sdk.PushedAuthorizationSuccessResponse;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
 import com.nimbusds.oauth2.sdk.auth.ClientSecretBasic;
 import com.nimbusds.oauth2.sdk.auth.Secret;
@@ -14,6 +15,7 @@ import lombok.val;
 import org.apache.hc.core5.net.URIBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.TechnicalException;
@@ -164,6 +166,16 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
         assertEquals("code", url.getFirstQueryParam(OidcConstants.RESPONSE_TYPE).getValue());
         assertComputedCallbackUrl(url.getFirstQueryParam(OidcConstants.REDIRECT_URI).getValue());
     }
+
+    @Test
+    public void shouldPreserveTheAuthorizationEndpointQuery() throws Exception {
+        when(providerMetadata.getAuthorizationEndpointURI()).thenReturn(new URI(AUTHORIZATION_ENDPOINT + "?tenant=Research%26Design%2BEU"));
+        val url = new URIBuilder(getFoundAction().getLocation());
+        assertEquals("Research&Design+EU", url.getFirstQueryParam("tenant").getValue());
+        assertEquals(TEST_CLIENT_ID, url.getFirstQueryParam(OidcConstants.CLIENT_ID).getValue());
+        assertComputedCallbackUrl(url.getFirstQueryParam(OidcConstants.REDIRECT_URI).getValue());
+    }
+
     @Test
     public void testOidcRedirectionIncludesMaxAgeWhenDefined() throws Exception {
         configuration.setMaxAge(3600);
@@ -219,6 +231,7 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
 
     @Test
     public void testOidcRedirectionUsesSignedRequestObjectWhenRequested() throws Exception {
+        configuration.setMaxAge(3600);
         configuration.setRequestObjectSigningAlgorithm(JWSAlgorithm.RS256);
         configuration.setRpJwks(buildRpJwks("request-object-kid"));
         when(providerMetadata.getRequestObjectJWSAlgs()).thenReturn(List.of(JWSAlgorithm.RS256));
@@ -241,6 +254,36 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
         assertEquals("openid profile email", signedRequest.getJWTClaimsSet().getStringClaim(OidcConstants.SCOPE));
         assertComputedCallbackUrl(signedRequest.getJWTClaimsSet().getStringClaim(OidcConstants.REDIRECT_URI));
         assertEquals(TEST_LOGIN_HINT, signedRequest.getJWTClaimsSet().getStringClaim(OidcConstants.LOGIN_HINT));
+        assertEquals(3600L, signedRequest.getJWTClaimsSet().getLongClaim(OidcConstants.MAX_AGE));
+    }
+
+    @Test
+    public void shouldStopSigningAfterTheBuilderIsReinitialized() throws Exception {
+        configuration.setRequestObjectSigningAlgorithm(JWSAlgorithm.RS256);
+        configuration.setRpJwks(buildRpJwks("reinit-kid"));
+        when(providerMetadata.getRequestObjectJWSAlgs()).thenReturn(List.of(JWSAlgorithm.RS256));
+        val builder = newBuilder();
+        builder.init();
+
+        configuration.setRequestObjectSigningAlgorithm(null);
+        builder.reinit();
+        val action = (FoundAction) builder.getRedirectionAction(context).orElseThrow();
+        val url = new URIBuilder(action.getLocation());
+        assertNull(url.getFirstQueryParam("request"));
+        assertComputedCallbackUrl(url.getFirstQueryParam(OidcConstants.REDIRECT_URI).getValue());
+    }
+
+    @Test
+    public void shouldGenerateAnEcKeyForAnEs256RequestObject() throws Exception {
+        configuration.setRequestObjectSigningAlgorithm(JWSAlgorithm.ES256);
+        configuration.setRpJwks(buildRpJwks("ec-kid"));
+        when(providerMetadata.getRequestObjectJWSAlgs()).thenReturn(List.of(JWSAlgorithm.ES256));
+
+        val url = new URIBuilder(getFoundAction().getLocation());
+        val signedRequest = SignedJWT.parse(url.getFirstQueryParam("request").getValue());
+        assertEquals(JWSAlgorithm.ES256, signedRequest.getHeader().getAlgorithm());
+        assertEquals("ec-kid", signedRequest.getHeader().getKeyID());
+        assertStandardSignedRequestClaims(signedRequest);
     }
 
     @Test
@@ -334,6 +377,29 @@ public class OidcRedirectionActionBuilderTests implements TestsConstants {
         enablePar(null);
         val exception = assertThrows(OidcException.class, this::getFoundAction);
         assertEquals("Pushed authorization request URL is undefined", exception.getMessage());
+    }
+
+    @Test
+    public void shouldPushTheAuthorizationRequestForAPublicClient() throws Exception {
+        val parEndpoint = new URI("https://op.example/par");
+        val requestUri = new URI("urn:ietf:params:oauth:request_uri:example");
+        configuration = Mockito.spy(configuration);
+        client.setConfiguration(configuration);
+        configuration.setSecret(null);
+        configuration.setClientAuthenticationMethod(ClientAuthenticationMethod.NONE);
+        configuration.setPushedAuthorizationRequest(true);
+        when(providerMetadata.getPushedAuthorizationRequestEndpointURI()).thenReturn(parEndpoint);
+        val response = new PushedAuthorizationSuccessResponse(requestUri, 90).toHTTPResponse();
+        Mockito.doAnswer(call -> {
+            val request = call.<HTTPRequest>getArgument(0);
+            assertEquals(parEndpoint, request.getURI());
+            assertNull(request.getAuthorization());
+            assertEquals(List.of(TEST_CLIENT_ID), request.getBodyAsFormParameters().get(OidcConstants.CLIENT_ID));
+            return response;
+        }).when(configuration).send(Mockito.any(), Mockito.same(context));
+
+        val url = new URIBuilder(getFoundAction().getLocation());
+        assertEquals(requestUri.toString(), url.getFirstQueryParam("request_uri").getValue());
     }
 
     @Test

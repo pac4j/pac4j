@@ -48,9 +48,9 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
 
     protected OidcClient client;
 
-    private JWSAlgorithm signingAlg;
+    private record RequestSigning(JWSAlgorithm algorithm, JWK key) { }
 
-    private JWK signingKey;
+    private volatile RequestSigning signing;
 
     /**
      * <p>Constructor for OidcRedirectionActionBuilder.</p>
@@ -84,11 +84,13 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
             config.ensuresMetadataResolverInitialized();
             val opAlgs = config.getOpMetadataResolver().load().getRequestObjectJWSAlgs();
             val matchedAlgs = OidcHelper.matchRPAlgAgainstOPAlgs("Request Object", requestedAlg, opAlgs);
-            assertTrue(matchedAlgs != null && !matchedAlgs.isEmpty(), "At least one algorithm is expected");
-
-            signingAlg = matchedAlgs.get(0);
-            LOGGER.debug("Algorithm used for request object signing: {}", signingAlg);
-            signingKey = JwkHelper.loadJwkFromOrCreateJwks(config.getRpJwks());
+            val algorithm = matchedAlgs.getFirst();
+            LOGGER.debug("Algorithm used for request object signing: {}", algorithm);
+            val key = JwkHelper.loadJwkFromOrCreateJwks(config.getRpJwks(),
+                JWSAlgorithm.Family.EC.contains(algorithm) ? algorithm : null);
+            signing = new RequestSigning(algorithm, key);
+        } else {
+            signing = null;
         }
     }
 
@@ -119,9 +121,9 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
             params.requestObject().put(OidcConstants.PROMPT, "none");
         }
 
-        val newParams = new HashMap<String, String>();
-        newParams.putAll(params.url());
-        if (signingAlg != null && signingKey != null) {
+        val newParams = new HashMap<>(params.url());
+        val requestSigning = signing;
+        if (requestSigning != null) {
             val now = new Date();
             val claims = new JWTClaimsSet.Builder()
                 .issuer(config.getClientId())
@@ -129,9 +131,8 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
                 .issueTime(now)
                 .expirationTime(new Date(now.getTime() + 60_000))
                 .jwtID(UUID.randomUUID().toString());
-            for (val param : params.requestObject().keySet()) {
-                claims.claim(param, params.requestObject().get(param));
-            }
+            params.requestObject().forEach((name, value) -> claims.claim(name,
+                OidcConstants.MAX_AGE.equals(name) && value != null ? Integer.valueOf(value) : value));
             if (config.getFederation().isSendTrustChain()) {
                 val resolver = config.getOpMetadataResolver();
                 if (resolver instanceof OidcFederationOpMetadataResolver federationOpMetadataResolver) {
@@ -143,7 +144,7 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
                 }
             }
             val builtClaims = claims.build();
-            val request = JwkHelper.buildSignedJwt(builtClaims, signingKey, signingAlg, "oauth-authz-req+jwt");
+            val request = JwkHelper.buildSignedJwt(builtClaims, requestSigning.key(), requestSigning.algorithm(), "oauth-authz-req+jwt");
             newParams.put("request", request);
         } else {
             newParams.putAll(params.requestObject());
@@ -233,11 +234,8 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
             try {
                 val authzRequest = AuthorizationRequest.parse(multiParams);
                 val clientAuth = config.getOpMetadataResolver().getClientAuthenticationPAREndpoint();
-                val parRequest = new PushedAuthorizationRequest(
-                    parUrl,
-                    clientAuth,
-                    authzRequest
-                );
+                val parRequest = clientAuth == null ? new PushedAuthorizationRequest(parUrl, authzRequest)
+                    : new PushedAuthorizationRequest(parUrl, clientAuth, authzRequest);
                 val request = parRequest.toHTTPRequest();
                 val response = config.send(request, ctx);
                 val parResponse = PushedAuthorizationResponse.parse(response);
@@ -267,11 +265,15 @@ public class OidcRedirectionActionBuilder extends InitializableObject implements
             val urlParams = newParams.entrySet().stream().collect(
                 Collectors.toMap(Map.Entry::getKey, e -> Collections.singletonList(e.getValue())));
             queryString = AuthenticationRequest.parse(urlParams).toQueryString();
-            queryString = queryString.replaceAll("\\+", "%20");
+            queryString = queryString.replace("+", "%20");
         } catch (final Exception e) {
             throw new OidcException(e);
         }
-        return config.getOpMetadataResolver().load().getAuthorizationEndpointURI().toString() + '?' + queryString;
+        val endpoint = config.getOpMetadataResolver().load().getAuthorizationEndpointURI();
+        if (endpoint.getRawQuery() == null) {
+            return endpoint + "?" + queryString;
+        }
+        return endpoint + (endpoint.getRawQuery().isEmpty() ? Pac4jConstants.EMPTY_STRING : "&") + queryString;
     }
 }
 
