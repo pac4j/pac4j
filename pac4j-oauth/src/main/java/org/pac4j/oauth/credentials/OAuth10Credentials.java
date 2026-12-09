@@ -19,7 +19,7 @@ import java.io.Serial;
  */
 @Getter
 @EqualsAndHashCode(callSuper = false)
-@ToString
+@ToString(onlyExplicitlyIncluded = true)
 @Accessors(chain = true)
 public class OAuth10Credentials extends Credentials {
 

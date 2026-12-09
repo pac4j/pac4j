@@ -32,4 +32,10 @@ public final class OAuth10CredentialsTests implements TestsConstants {
         assertEquals(credentials.getToken(), credentials2.getToken());
         assertEquals(credentials.getVerifier(), credentials2.getVerifier());
     }
+
+    @Test
+    void formatsCredentialsForDiagnostics() {
+        val credentials = new OAuth10Credentials(REQUEST_TOKEN, TOKEN, VERIFIER);
+        assertEquals("OAuth10Credentials()", credentials.toString());
+    }
 }

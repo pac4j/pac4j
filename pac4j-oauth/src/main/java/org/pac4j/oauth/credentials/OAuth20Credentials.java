@@ -1,6 +1,7 @@
 package org.pac4j.oauth.credentials;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.scribejava.core.model.OAuth2AccessToken;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
@@ -22,7 +23,7 @@ import java.io.Serializable;
  * @since 1.9.0
  */
 @EqualsAndHashCode(callSuper = true)
-@ToString
+@ToString(onlyExplicitlyIncluded = true)
 @NoArgsConstructor
 @Accessors(chain = true)
 public class OAuth20Credentials extends Credentials {
@@ -35,6 +36,7 @@ public class OAuth20Credentials extends Credentials {
     private String code;
 
     @Setter
+    @JsonProperty
     private OAuth20AccessToken accessToken;
 
     /**
@@ -48,6 +50,9 @@ public class OAuth20Credentials extends Credentials {
 
     @JsonIgnore
     public OAuth2AccessToken toAccessToken() {
+        if (accessToken == null) {
+            return null;
+        }
         return new OAuth2AccessToken(accessToken.getAccessToken(),
             accessToken.getTokenType(), accessToken.getExpiresIn(),
             accessToken.getRefreshToken(), accessToken.getScope(),
@@ -76,7 +81,16 @@ public class OAuth20Credentials extends Credentials {
             return new OAuth20AccessToken(accessToken.getAccessToken(),
                 accessToken.getTokenType(), accessToken.getExpiresIn(),
                 accessToken.getRefreshToken(), accessToken.getScope(),
-                accessToken.getRawResponse());
+                rawResponseOf(accessToken));
+        }
+
+        private static String rawResponseOf(final OAuth2AccessToken token) {
+            try {
+                return token.getRawResponse();
+            } catch (final IllegalStateException e) {
+                // ScribeJava throws when the application constructed the token without a raw response.
+                return null;
+            }
         }
     }
 }
