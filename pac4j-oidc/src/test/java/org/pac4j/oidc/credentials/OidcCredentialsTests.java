@@ -21,6 +21,7 @@ import java.text.ParseException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
@@ -47,6 +48,51 @@ public final class OidcCredentialsTests implements TestsConstants {
         assertEquals(credentials.getAccessToken(), credentials2.getAccessToken());
         assertEquals(credentials.getRefreshToken(), credentials2.getRefreshToken());
         assertEquals(credentials.toIdToken().getParsedString(), credentials2.toIdToken().getParsedString());
+    }
+
+    @Test
+    void distinguishesCredentialsFromImplicitFlow() {
+        val firstId = new OidcCredentials().setIdToken("first-id-token");
+        val secondId = new OidcCredentials().setIdToken("second-id-token");
+        assertNotEquals(firstId, secondId);
+
+        firstId.setAccessTokenObject(new BearerAccessToken("first-access", 60, Scope.parse("openid")));
+        val otherAccess = new OidcCredentials().setIdToken("first-id-token");
+        otherAccess.setAccessTokenObject(new BearerAccessToken("second-access"));
+        assertNotEquals(firstId, otherAccess);
+
+        val serializer = new JsonSerializer(OidcCredentials.class);
+        val restored = serializer.deserializeFromString(serializer.serializeToString(firstId));
+        assertEquals(firstId, restored);
+        assertEquals(firstId.hashCode(), restored.hashCode());
+    }
+
+    @Test
+    void distinguishesCredentialsFromRefreshFlow() {
+        val firstRefresh = new OidcCredentials();
+        firstRefresh.setRefreshTokenObject(new RefreshToken("first-refresh-token"));
+        val secondRefresh = new OidcCredentials();
+        secondRefresh.setRefreshTokenObject(new RefreshToken("second-refresh-token"));
+        assertNotEquals(firstRefresh, secondRefresh);
+        assertEquals(firstRefresh, SerializationUtils.roundtrip(firstRefresh));
+    }
+
+    @Test
+    void preservesCodeIdentityAfterTokenExchange() {
+        val extracted = new OidcCredentials().setCode("sample-code");
+        val validated = new OidcCredentials().setCode("sample-code").setIdToken(ID_TOKEN);
+        validated.setAccessTokenObject(new BearerAccessToken("sample-access"));
+        validated.setRefreshTokenObject(new RefreshToken("sample-refresh"));
+        assertEquals(extracted, validated);
+        assertEquals(extracted.hashCode(), validated.hashCode());
+    }
+
+    @Test
+    void formatsCredentialsForDiagnostics() {
+        val credentials = new OidcCredentials().setCode("sample-code").setIdToken(ID_TOKEN).setRefreshedCredentials(true);
+        credentials.setAccessTokenObject(new BearerAccessToken("sample-access"));
+        credentials.setRefreshTokenObject(new RefreshToken("sample-refresh"));
+        assertEquals("OidcCredentials(refreshedCredentials=true)", credentials.toString());
     }
 
     @Test

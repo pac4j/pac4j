@@ -16,6 +16,8 @@ import net.minidev.json.JSONObject;
 import org.pac4j.core.credentials.Credentials;
 
 import java.io.Serial;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,7 +29,7 @@ import java.util.Map;
  */
 @Getter
 @Setter
-@ToString
+@ToString(exclude = {"code", "accessToken", "refreshToken", "idToken"})
 @EqualsAndHashCode(callSuper = true, onlyExplicitlyIncluded = true)
 @NoArgsConstructor
 @Accessors(chain = true)
@@ -47,6 +49,15 @@ public class OidcCredentials extends Credentials {
 
     /** Flag set to true if the OidcCredentials are obtained by refreshing the token */
     private boolean refreshedCredentials;
+
+    @EqualsAndHashCode.Include
+    private List<?> tokensWithoutCode() {
+        if (code != null) {
+            return null;
+        }
+        return Arrays.asList(idToken, accessToken != null ? accessToken.get("access_token") : null,
+            refreshToken != null ? refreshToken.get("refresh_token") : null);
+    }
 
     @JsonIgnore
     public AuthorizationCode toAuthorizationCode() {
