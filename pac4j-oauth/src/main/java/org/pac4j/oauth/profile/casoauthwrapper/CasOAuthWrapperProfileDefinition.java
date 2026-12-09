@@ -1,8 +1,6 @@
 package org.pac4j.oauth.profile.casoauthwrapper;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.scribejava.core.model.Token;
 import lombok.val;
 import org.pac4j.core.profile.ProfileHelper;
@@ -75,23 +73,20 @@ public class CasOAuthWrapperProfileDefinition extends OAuthProfileDefinition {
 
     protected void extractAttributes(final JsonNode json, final CasOAuthWrapperProfile profile) {
         // CAS <= v4.2
-        if (json instanceof ArrayNode) {
-            val nodes = json.iterator();
-            while (nodes.hasNext()) {
-                val nextNode = nodes.next();
-                val attribute = nextNode.fieldNames().next();
-                if (!ID.equals(attribute)) {
-                    convertAndAdd(profile, PROFILE_ATTRIBUTE, attribute, JsonHelper.getElement(nextNode, attribute));
-                }
-            }
-            // CAS v5
-        } else if (json instanceof ObjectNode) {
-            val keys = json.fieldNames();
-            while (keys.hasNext()) {
-                val key = keys.next();
-                if (!ID.equals(key)) {
-                    convertAndAdd(profile, PROFILE_ATTRIBUTE, key, JsonHelper.getElement(json, key));
-                }
+        if (json.isArray()) {
+            json.forEach(node -> extractFields(node, profile));
+        } else {
+            // CAS v5 and flat profiles
+            extractFields(json, profile);
+        }
+    }
+
+    private void extractFields(final JsonNode node, final CasOAuthWrapperProfile profile) {
+        for (val field : node.properties()) {
+            if (!ID.equals(field.getKey())) {
+                val value = field.getValue();
+                val attribute = value.isValueNode() ? JsonHelper.getMapper().convertValue(value, Object.class) : value;
+                convertAndAdd(profile, PROFILE_ATTRIBUTE, field.getKey(), attribute);
             }
         }
     }

@@ -1,5 +1,6 @@
 package org.pac4j.oauth.profile.casoauthwrapper;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
 import java.io.Serial;
@@ -12,6 +13,8 @@ import java.util.Date;
  * @author Jerome Leleu
  * @since 1.3.0
  */
+@JsonIgnoreProperties(value = {"fromNewLogin", "authenticationDate", "authenticationMethod",
+    "successfulAuthenticationHandlers", "longTermAuthenticationRequestTokenUsed"}, allowGetters = true)
 public class CasOAuthWrapperProfile extends OAuth20Profile {
 
     @Serial
@@ -32,7 +35,7 @@ public class CasOAuthWrapperProfile extends OAuth20Profile {
      * @return a {@link Date} object
      */
     public Date getAuthenticationDate() {
-        return (Date) getAttribute(CasOAuthWrapperProfileDefinition.AUTHENTICATION_DATE);
+        return getAttributeAsDate(CasOAuthWrapperProfileDefinition.AUTHENTICATION_DATE);
     }
 
     /**
