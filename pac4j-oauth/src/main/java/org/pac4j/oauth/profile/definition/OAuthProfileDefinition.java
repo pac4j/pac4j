@@ -66,7 +66,7 @@ public abstract class OAuthProfileDefinition extends CommonProfileDefinition {
      * @param missingNode the name of a JSON node that was found missing. may be omitted
      */
     protected void raiseProfileExtractionJsonError(String body, String missingNode) {
-        logger.error("Unable to extract user profile as no JSON node '{}' was found in body: {}", missingNode, body);
+        logger.error("Unable to extract user profile as no JSON node '{}' was found", missingNode);
         throw new TechnicalException("No JSON node '" + missingNode + "' to extract user profile from");
     }
 
@@ -76,7 +76,7 @@ public abstract class OAuthProfileDefinition extends CommonProfileDefinition {
      * @param body the request body that the user profile should have been extracted from
      */
     protected void raiseProfileExtractionJsonError(String body) {
-        logger.error("Unable to extract user profile as no JSON node was found in body: {}", body);
+        logger.error("Unable to extract user profile as no JSON node was found");
         throw new TechnicalException("No JSON node to extract user profile from");
     }
 
@@ -86,7 +86,7 @@ public abstract class OAuthProfileDefinition extends CommonProfileDefinition {
      * @param body the request body that the user profile should have been extracted from
      */
     protected void raiseProfileExtractionError(String body) {
-        logger.error("Unable to extract user profile from body: {}", body);
+        logger.error("Unable to extract user profile");
         throw new TechnicalException("Unable to extract user profile");
     }
 
