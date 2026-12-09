@@ -2,7 +2,6 @@ package org.pac4j.oidc.client.azuread;
 
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import com.nimbusds.jose.util.Resource;
-import com.nimbusds.jose.util.ResourceRetriever;
 import lombok.val;
 
 import java.io.IOException;
@@ -14,7 +13,7 @@ import java.net.URL;
  * @author Emond Papegaaij
  * @since 1.8.3
  */
-public class AzureAdResourceRetriever extends DefaultResourceRetriever implements ResourceRetriever {
+public class AzureAdResourceRetriever extends DefaultResourceRetriever {
     /** {@inheritDoc} */
     @Override
     public Resource retrieveResource(final URL url) throws IOException {

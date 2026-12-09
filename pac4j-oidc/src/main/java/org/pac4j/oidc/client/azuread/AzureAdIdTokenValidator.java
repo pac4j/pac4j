@@ -12,7 +12,7 @@ import com.nimbusds.openid.connect.sdk.claims.IDTokenClaimsSet;
 import com.nimbusds.openid.connect.sdk.validators.IDTokenValidator;
 
 /**
- * Specialized ID token validator cabable of handling the {tenantid} placeholder.
+ * Specialized ID token validator capable of handling the {tenantid} placeholder.
  *
  * @author Emond Papegaaij
  * @since 1.8.3
@@ -27,9 +27,22 @@ public class AzureAdIdTokenValidator extends IDTokenValidator {
      * @param base a {@link IDTokenValidator} object
      */
     public AzureAdIdTokenValidator(final IDTokenValidator base) {
-        super(base.getExpectedIssuer(), base.getClientID());
+        super(base.getExpectedJWTType(), base.getExpectedIssuer(), base.getClientID(),
+            base.getJWSKeySelector(), base.getJWEKeySelector());
         this.base = base;
         this.originalIssuer = base.getExpectedIssuer().getValue();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public int getMaxClockSkew() {
+        return base.getMaxClockSkew();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setMaxClockSkew(final int maxClockSkew) {
+        base.setMaxClockSkew(maxClockSkew);
     }
 
     /** {@inheritDoc} */
@@ -43,8 +56,9 @@ public class AzureAdIdTokenValidator extends IDTokenValidator {
                 if (tid == null) {
                     throw new BadJWTException("ID token does not contain the 'tid' claim");
                 }
-                validator = new IDTokenValidator(new Issuer(originalIssuer.replace("%7Btenantid%7D", tid.toString())),
-                        base.getClientID(), base.getJWSKeySelector(), base.getJWEKeySelector());
+                var issuer = new Issuer(originalIssuer.replace("%7Btenantid%7D", tid.toString()));
+                validator = new IDTokenValidator(base.getExpectedJWTType(), issuer,
+                    base.getClientID(), base.getJWSKeySelector(), base.getJWEKeySelector());
                 validator.setMaxClockSkew(getMaxClockSkew());
             }
         } catch (ParseException e) {

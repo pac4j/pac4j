@@ -1,5 +1,6 @@
 package org.pac4j.oidc.client.azuread;
 
+import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.MACSigner;
@@ -51,18 +52,59 @@ public final class AzureAdIdTokenValidatorTests {
     }
 
     private static JWT idTokenFor(final String tenantId) throws Exception {
-        val now = new Date();
+        return idTokenFor(tenantId, new Date(), null);
+    }
+
+    private static JWT idTokenFor(final String tenantId, final Date issuedAt, final JOSEObjectType type) throws Exception {
         val claims = new JWTClaimsSet.Builder()
             .issuer("https://login.microsoftonline.com/" + tenantId + "/v2.0")
             .subject("user-of-" + tenantId)
             .audience(CLIENT_ID)
-            .issueTime(now)
-            .expirationTime(new Date(now.getTime() + 600_000))
+            .issueTime(issuedAt)
+            .expirationTime(new Date(issuedAt.getTime() + 600_000))
             .claim("tid", tenantId)
             .build();
-        val jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+        val jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.HS256).type(type).build(), claims);
         jwt.sign(new MACSigner(SECRET));
         return jwt;
+    }
+
+    @Test
+    public void testFixedIssuerHonoursConfiguredClockSkew() throws Exception {
+        val base = new IDTokenValidator(new Issuer("https://login.microsoftonline.com/" + TENANT_A + "/v2.0"),
+            new ClientID(CLIENT_ID), JWSAlgorithm.HS256, new Secret(SECRET));
+        base.setMaxClockSkew(0);
+        val validator = new AzureAdIdTokenValidator(base);
+        validator.setMaxClockSkew(180);
+
+        val token = idTokenFor(TENANT_A, new Date(System.currentTimeMillis() + 120_000), null);
+        assertEquals("user-of-" + TENANT_A, validator.validate(token, null).getSubject().getValue());
+    }
+
+    @Test
+    public void testMultiTenantValidationUsesConfiguredTokenType() throws Exception {
+        val type = new JOSEObjectType("application/id+jwt");
+        val issuer = new Issuer(MULTI_TENANT_ISSUER);
+        val clientId = new ClientID(CLIENT_ID);
+        val signing = new IDTokenValidator(issuer, clientId, JWSAlgorithm.HS256, new Secret(SECRET));
+        val base = new IDTokenValidator(type, issuer, clientId, signing.getJWSKeySelector(), null);
+        val validator = new AzureAdIdTokenValidator(base);
+
+        val token = idTokenFor(TENANT_A, new Date(), type);
+        assertEquals("user-of-" + TENANT_A, validator.validate(token, null).getSubject().getValue());
+        assertEquals(type, validator.getExpectedJWTType());
+        assertSame(signing.getJWSKeySelector(), validator.getJWSKeySelector());
+    }
+
+    @Test
+    public void testMultiTenantValidationUsesBaseClockSkew() throws Exception {
+        val base = new IDTokenValidator(new Issuer(MULTI_TENANT_ISSUER), new ClientID(CLIENT_ID),
+            JWSAlgorithm.HS256, new Secret(SECRET));
+        base.setMaxClockSkew(180);
+        val validator = new AzureAdIdTokenValidator(base);
+
+        val token = idTokenFor(TENANT_A, new Date(System.currentTimeMillis() + 120_000), null);
+        assertEquals("user-of-" + TENANT_A, validator.validate(token, null).getSubject().getValue());
     }
 
     @Test
