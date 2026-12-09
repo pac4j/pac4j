@@ -14,6 +14,7 @@ import org.pac4j.oauth.profile.definition.OAuthProfileDefinition;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import static org.pac4j.core.profile.AttributeLocation.PROFILE_ATTRIBUTE;
 
@@ -29,9 +30,17 @@ public class GenericOAuth20ProfileDefinition extends OAuthProfileDefinition {
 
     private final Map<String,String> profileAttributes = new HashMap<>();
 
-    private String profileUrl = null;
-    private Verb profileVerb = null;
-    private String firstNodePath = null;
+    private String profileUrl;
+    private Verb profileVerb;
+    private String firstNodePath;
+
+    /**
+     * Creates a definition that reads the profile identifier from the id field.
+     */
+    public GenericOAuth20ProfileDefinition() {
+        super(parameters -> new OAuth20Profile());
+        setProfileId("id");
+    }
 
     /**
      * <p>Setter for the field <code>profileVerb</code>.</p>
@@ -70,22 +79,15 @@ public class GenericOAuth20ProfileDefinition extends OAuthProfileDefinition {
     /** {@inheritDoc} */
     @Override
     public OAuth20Profile extractUserProfile(final String body) {
-        val profile = new OAuth20Profile();
+        val profile = (OAuth20Profile) newProfile();
         val json = JsonHelper.getFirstNode(body, getFirstNodePath());
         if (json != null) {
             profile.setId(ProfileHelper.sanitizeIdentifier(JsonHelper.getElement(json, getProfileId())));
-            for (val attribute : getPrimaryAttributes()) {
-                convertAndAdd(profile, PROFILE_ATTRIBUTE, attribute, JsonHelper.getElement(json, attribute));
-            }
-            for (val attribute : getSecondaryAttributes()) {
-                convertAndAdd(profile, PROFILE_ATTRIBUTE, attribute, JsonHelper.getElement(json, attribute));
-            }
-            for (val entry : getProfileAttributes().entrySet()) {
-                val key = entry.getKey();
-                val value = entry.getValue();
-                convertAndAdd(profile, PROFILE_ATTRIBUTE, key, JsonHelper.getElement(json, value));
-            }
-
+            val mappings = getProfileAttributes();
+            Stream.concat(getPrimaryAttributes().stream(), getSecondaryAttributes().stream())
+                .filter(name -> !mappings.containsKey(name))
+                .forEach(name -> convertAndAdd(profile, PROFILE_ATTRIBUTE, name, JsonHelper.getElement(json, name)));
+            mappings.forEach((name, path) -> convertAndAdd(profile, PROFILE_ATTRIBUTE, name, JsonHelper.getElement(json, path)));
         } else {
             raiseProfileExtractionJsonError(body);
         }
