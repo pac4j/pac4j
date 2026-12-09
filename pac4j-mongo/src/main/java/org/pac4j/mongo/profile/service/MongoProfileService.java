@@ -42,7 +42,9 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
     /**
      * <p>Constructor for MongoProfileService.</p>
      */
-    public MongoProfileService() {}
+    public MongoProfileService() {
+        super.setSerializer(new JsonSerializer(MongoProfile.class));
+    }
 
     /**
      * <p>Constructor for MongoProfileService.</p>
@@ -50,6 +52,7 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
      * @param mongoClient a {@link MongoClient} object
      */
     public MongoProfileService(final MongoClient mongoClient) {
+        this();
         this.mongoClient = mongoClient;
     }
 
@@ -60,7 +63,7 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
      * @param passwordEncoder a {@link PasswordEncoder} object
      */
     public MongoProfileService(final MongoClient mongoClient, final PasswordEncoder passwordEncoder) {
-        this.mongoClient = mongoClient;
+        this(mongoClient);
         setPasswordEncoder(passwordEncoder);
     }
 
@@ -73,7 +76,6 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
         CommonHelper.assertNotBlank("usersCollection", this.usersCollection);
 
         setProfileDefinitionIfUndefined(new CommonProfileDefinition(x -> new MongoProfile()));
-        setSerializer(new JsonSerializer(MongoProfile.class));
 
         super.internalInit(forceReinit);
     }
@@ -86,7 +88,7 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
             doc.append(entry.getKey(), entry.getValue());
         }
 
-        logger.debug("Insert doc: {}", doc);
+        logger.debug("Inserting profile into collection {}", usersCollection);
         getCollection().insertOne(doc);
     }
 
@@ -106,7 +108,7 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
         }
 
         CommonHelper.assertNotNull(ID, id);
-        logger.debug("Updating id: {} with doc: {}", id, doc);
+        logger.debug("Updating profile by {}", getIdAttribute());
         getCollection().updateOne(eq(getIdAttribute(), id), new Document("$set", doc));
     }
 
@@ -114,7 +116,7 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
     @Override
     protected void deleteById(final String id) {
 
-        logger.debug("Delete id: {}", id);
+        logger.debug("Deleting profile by {}", getIdAttribute());
         getCollection().deleteOne(eq(getIdAttribute(), id));
     }
 
@@ -122,7 +124,7 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
     @Override
     protected List<Map<String, Object>> read(final List<String> names, final String key, final String value) {
 
-        logger.debug("Reading key / value: {} / {}", key, value);
+        logger.debug("Reading profiles by {}", key);
         List<Map<String, Object>> listAttributes = new ArrayList<>();
         try (val cursor = getCollection().find(eq(key, value)).iterator()) {
             var i = 0;
@@ -140,7 +142,7 @@ public class MongoProfileService extends AbstractProfileService<MongoProfile> {
                 i++;
             }
         }
-        logger.debug("Found: {}", listAttributes);
+        logger.debug("Found {} matching profile(s)", listAttributes.size());
 
         return listAttributes;
     }

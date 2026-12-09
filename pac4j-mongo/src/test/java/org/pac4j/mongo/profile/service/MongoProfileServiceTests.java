@@ -1,5 +1,9 @@
 package org.pac4j.mongo.profile.service;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.model.Filters;
@@ -19,10 +23,12 @@ import org.pac4j.core.exception.BadCredentialsException;
 import org.pac4j.core.exception.MultipleAccountsFoundException;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.service.AbstractProfileService;
+import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.mongo.profile.MongoProfile;
 import org.pac4j.test.mongo.MongoServer;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.test.util.TestsHelper;
+import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.List;
@@ -236,6 +242,43 @@ public final class MongoProfileServiceTests implements TestsConstants {
         val credentials = new UsernamePasswordCredentials(MONGO_USER, MONGO_PASS);
         mongoProfileService.validate(null, credentials);
         assertNotNull(credentials.getUserProfile());
+    }
+
+    @Test
+    void testKeepsConfiguredSerializer() {
+        try (val client = getClient()) {
+            val service = new MongoProfileService(client, PASSWORD_ENCODER);
+            val serializer = new JsonSerializer(MongoProfile.class);
+            service.setSerializer(serializer);
+            service.init();
+            assertSame(serializer, service.getSerializer());
+            service.reinit();
+            assertSame(serializer, service.getSerializer());
+        }
+    }
+
+    @Test
+    void testPersistenceLogsOmitProfileContents() {
+        val logger = (Logger) LoggerFactory.getLogger(MongoProfileService.class);
+        val previousLevel = logger.getLevel();
+        val appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        try (val client = getClient()) {
+            logger.setLevel(Level.DEBUG);
+            val service = new MongoProfileService(client, PASSWORD_ENCODER);
+            service.insert(Map.of(ID, MONGO_ID, FIRSTNAME, "Taylor"));
+            service.update(Map.of(ID, MONGO_ID, FIRSTNAME, "Robin"));
+            assertEquals(List.of(Map.of(FIRSTNAME, "Robin")), service.read(List.of(FIRSTNAME), ID, MONGO_ID));
+
+            val messages = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+            assertFalse(messages.isEmpty());
+            assertTrue(messages.stream().noneMatch(message -> message.contains("Taylor") || message.contains("Robin")));
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
     }
 
     private List<Map<String, Object>> getData(final MongoProfileService service, final String id) {
