@@ -82,7 +82,7 @@ public final class OidcHelperTests {
 
     @Test
     public void testRetrieveJwkSetFromLoadsFromMetadataJwkSetUriWhenNeeded() throws Exception {
-        val jwksPath = writePublicJwkSetToTempFile("uri-kid");
+        val jwksPath = writePublicJwkSetToTempFile("uri kid");
         val metadata = mock(OIDCProviderMetadata.class);
         when(metadata.getJWKSet()).thenReturn(null);
         when(metadata.getJWKSetURI()).thenReturn(jwksPath.toUri());
@@ -90,7 +90,7 @@ public final class OidcHelperTests {
         val jwkSet = OidcHelper.retrieveJwkSetFrom(metadata, null);
 
         assertEquals(1, jwkSet.getKeys().size());
-        assertEquals("uri-kid", jwkSet.getKeys().get(0).getKeyID());
+        assertEquals("uri kid", jwkSet.getKeys().get(0).getKeyID());
     }
 
     @Test

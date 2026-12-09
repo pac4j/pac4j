@@ -9,6 +9,7 @@ import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.resource.SpringResourceHelper;
 import org.pac4j.core.util.CommonHelper;
+import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -42,40 +43,33 @@ public class OidcHelper {
         final List<JWSAlgorithm> opAlgs
     ) {
         CommonHelper.assertNotNull("opAlgs", opAlgs);
-        CommonHelper.assertTrue(opAlgs.size() > 0,
+        CommonHelper.assertTrue(!opAlgs.isEmpty(),
             "There must at least one " + category + " JWS algorithm supported on the OP side");
-        List<JWSAlgorithm> keptAlgs = new ArrayList<>();
         if (rpAlg != null && opAlgs.contains(rpAlg)) {
-            keptAlgs.add(rpAlg);
-        } else {
-            keptAlgs = opAlgs;
-            if (rpAlg != null) {
-                LOGGER.info("RP {} JWS algorithm: {} not available. Using all OP algorithms: {}",
-                    category, rpAlg, opAlgs);
-            }
+            return new ArrayList<>(List.of(rpAlg));
         }
-        return keptAlgs;
+        if (rpAlg != null) {
+            LOGGER.info("RP {} JWS algorithm: {} not available. Using all OP algorithms: {}",
+                category, rpAlg, opAlgs);
+        }
+        return opAlgs;
     }
 
     public static JWKSet retrieveJwkSetFrom(final OIDCProviderMetadata metadata, final String fallbackUrl) {
         if (metadata != null) {
-            var jwkSet = metadata.getJWKSet();
+            val jwkSet = metadata.getJWKSet();
             if (jwkSet != null) {
                 return jwkSet;
             }
             val keysUri = metadata.getJWKSetURI();
             if (keysUri != null) {
-                jwkSet = retrieveJWKSetFromURI(keysUri.toString());
-                if (jwkSet != null) {
-                    return jwkSet;
-                }
+                val path = keysUri.toString();
+                return retrieveJWKSetFromURI(path.startsWith(SpringResourceHelper.FILE_PREFIX + "/")
+                    ? StringUtils.uriDecode(path, StandardCharsets.UTF_8) : path);
             }
         }
         if (fallbackUrl != null) {
-            val jwkSet = retrieveJWKSetFromURI(fallbackUrl);
-            if (jwkSet != null) {
-                return jwkSet;
-            }
+            return retrieveJWKSetFromURI(fallbackUrl);
         }
         throw new TechnicalException("Unable to retrieve keys from JWK");
     }

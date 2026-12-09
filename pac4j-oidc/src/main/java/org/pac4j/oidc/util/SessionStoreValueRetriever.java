@@ -16,7 +16,6 @@ public class SessionStoreValueRetriever implements ValueRetriever {
 
     /** {@inheritDoc} */
     @Override
-    @SuppressWarnings("unchecked")
     public Optional<Object> retrieve(final CallContext ctx, final String key, final OidcClient client) {
         return ctx.sessionStore().get(ctx.webContext(), key);
     }

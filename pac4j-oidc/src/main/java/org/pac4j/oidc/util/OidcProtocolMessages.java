@@ -4,6 +4,7 @@ import com.nimbusds.oauth2.sdk.http.HTTPRequest;
 import com.nimbusds.oauth2.sdk.http.HTTPResponse;
 import lombok.experimental.UtilityClass;
 import org.pac4j.core.context.WebContext;
+import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.core.util.ProtocolMessages;
 
 /**
@@ -33,7 +34,9 @@ public class OidcProtocolMessages {
      * @param message the message
      */
     public void sentToBrowser(final String message) {
-        LOGGER.sent(ProtocolMessages.BROWSER, message);
+        if (LOGGER.isEnabled()) {
+            LOGGER.sent(ProtocolMessages.BROWSER, ProtocolMessages.maskUrl(message, SECRETS));
+        }
     }
 
     /**
@@ -43,7 +46,7 @@ public class OidcProtocolMessages {
      * @param context the web context
      */
     public void received(final String from, final WebContext context) {
-        LOGGER.received(null, from, context);
+        LOGGER.received(null, from, context, SECRETS);
     }
 
     /**
@@ -54,8 +57,8 @@ public class OidcProtocolMessages {
     public void sent(final HTTPRequest request) {
         if (LOGGER.isEnabled()) {
             final var body = request.getBody();
-            LOGGER.sent(OPENID_PROVIDER, request.getMethod() + " " + request.getURL()
-                + (body == null || body.isEmpty() ? "" : " " + ProtocolMessages.maskForm(body, SECRETS)));
+            LOGGER.sent(OPENID_PROVIDER, request.getMethod() + " " + ProtocolMessages.maskUrl(String.valueOf(request.getURL()), SECRETS)
+                + (body == null || body.isEmpty() ? Pac4jConstants.EMPTY_STRING : " " + ProtocolMessages.maskForm(body, SECRETS)));
         }
     }
 
