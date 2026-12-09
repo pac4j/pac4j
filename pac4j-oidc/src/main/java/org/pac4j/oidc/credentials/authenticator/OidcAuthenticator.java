@@ -7,6 +7,7 @@ import com.nimbusds.openid.connect.sdk.OIDCTokenResponse;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponseParser;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
@@ -58,8 +59,11 @@ public class OidcAuthenticator implements Authenticator {
             if (code != null) {
                 try {
                     val computedCallbackUrl = client.computeFinalCallbackUrl(ctx.webContext());
-                    var verifier = (CodeVerifier) configuration.getValueRetriever()
-                        .retrieve(ctx, client.getCodeVerifierSessionAttributeName(), client).orElse(null);
+                    CodeVerifier verifier = null;
+                    if (!configuration.isDisablePkce()) {
+                        verifier = (CodeVerifier) configuration.getValueRetriever()
+                            .retrieve(ctx, client.getCodeVerifierSessionAttributeName(), client).orElse(null);
+                    }
                     // Token request
                     val request = createTokenRequest(new AuthorizationCodeGrant(code, new URI(computedCallbackUrl), verifier));
                     executeTokenRequest(ctx, request, credentials);
@@ -99,12 +103,11 @@ public class OidcAuthenticator implements Authenticator {
         val metadataResolver = configuration.getOpMetadataResolver();
         val tokenEndpointUri = metadataResolver.load().getTokenEndpointURI();
         val clientAuthentication = metadataResolver.getClientAuthenticationTokenEndpoint();
+        val scope = Scope.parse(StringUtils.replaceChars(configuration.getScope(), ',', ' '));
         if (clientAuthentication != null) {
-            return new TokenRequest(
-                    tokenEndpointUri, clientAuthentication, grant, Scope.parse(configuration.getScope()));
+            return new TokenRequest(tokenEndpointUri, clientAuthentication, grant, scope);
         } else {
-            return new TokenRequest(
-                    tokenEndpointUri, new ClientID(configuration.getClientId()), grant, Scope.parse(configuration.getScope()));
+            return new TokenRequest(tokenEndpointUri, new ClientID(configuration.getClientId()), grant, scope);
         }
     }
 
@@ -123,9 +126,7 @@ public class OidcAuthenticator implements Authenticator {
         val tokenSuccessResponse = (OIDCTokenResponse) response;
 
         val oidcTokens = tokenSuccessResponse.getOIDCTokens();
-        if (oidcTokens.getAccessToken() != null) {
-            credentials.setAccessToken(oidcTokens.getAccessToken().toJSONObject());
-        }
+        credentials.setAccessToken(oidcTokens.getAccessToken().toJSONObject());
         if (oidcTokens.getRefreshToken() != null) {
             credentials.setRefreshToken(oidcTokens.getRefreshToken().toJSONObject());
         }

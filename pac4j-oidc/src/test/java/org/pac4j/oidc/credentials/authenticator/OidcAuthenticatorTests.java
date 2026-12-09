@@ -19,6 +19,8 @@ import lombok.Getter;
 import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.test.context.session.MockSessionStore;
@@ -33,6 +35,8 @@ import org.pac4j.test.context.MockWebContext;
 
 import java.net.URI;
 import java.util.Date;
+import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -127,6 +131,32 @@ public final class OidcAuthenticatorTests {
         val order = Mockito.inOrder(httpRequest);
         order.verify(httpRequest).setHeader("X-Test", "configured");
         order.verify(httpRequest).send();
+    }
+
+    @Test
+    void omitsRegeneratedCodeVerifierWhenPkceIsDisabled() throws Exception {
+        configuration.setDisablePkce(true);
+        configuration.setValueRetriever((ctx, key, oidcClient) -> Optional.of(new CodeVerifier()));
+        val request = mockTokenRequestReturning(buildSuccessfulTokenResponse());
+        val authenticator = new TestableOidcAuthenticator(configuration, client, request);
+
+        authenticator.validate(context, new OidcCredentials().setCode("auth-code"));
+
+        val grant = assertInstanceOf(AuthorizationCodeGrant.class, authenticator.getLastGrant());
+        assertNull(grant.getCodeVerifier());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void sendsCommaSeparatedScopesAsIndividualScopesOnRefresh(final boolean authenticated) throws Exception {
+        configuration.setScope("openid,profile email");
+        if (authenticated) {
+            Mockito.when(metadataResolver.getClientAuthenticationTokenEndpoint())
+                .thenReturn(new ClientSecretBasic(new ClientID(CLIENT_ID), new Secret(CLIENT_SECRET)));
+        }
+        val authenticator = new OidcAuthenticator(configuration, client);
+        val request = authenticator.createTokenRequest(new RefreshTokenGrant(new RefreshToken("refresh-token")));
+        assertEquals(List.of("openid profile email"), request.toHTTPRequest().getBodyAsFormParameters().get("scope"));
     }
 
     @Test
