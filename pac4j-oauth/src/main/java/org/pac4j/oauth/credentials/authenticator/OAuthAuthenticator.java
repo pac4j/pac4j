@@ -1,10 +1,12 @@
 package org.pac4j.oauth.credentials.authenticator;
 
 import com.github.scribejava.core.exceptions.OAuthException;
+import lombok.val;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
+import org.pac4j.core.exception.HttpCommunicationException;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.oauth.config.OAuthConfiguration;
@@ -58,4 +60,13 @@ abstract class OAuthAuthenticator implements Authenticator {
      * @param credentials credentials
      */
     protected abstract void retrieveAccessToken(CallContext context, Credentials credentials);
+
+    static HttpCommunicationException tokenExchangeFailure(final Exception cause) {
+        if (cause instanceof InterruptedException) {
+            Thread.currentThread().interrupt();
+        }
+        val error = new HttpCommunicationException("Error getting token:" + cause.getMessage());
+        error.initCause(cause);
+        return error;
+    }
 }

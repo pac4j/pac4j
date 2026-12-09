@@ -6,7 +6,6 @@ import lombok.val;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.Credentials;
-import org.pac4j.core.exception.HttpCommunicationException;
 import org.pac4j.oauth.config.OAuth10Configuration;
 import org.pac4j.oauth.credentials.OAuth10Credentials;
 import org.pac4j.oauth.exception.OAuthCredentialsException;
@@ -45,14 +44,13 @@ public class OAuth10Authenticator extends OAuthAuthenticator {
         }
         val savedToken = tokenRequest.getToken();
         if (savedToken == null || !savedToken.equals(token)) {
-            val message = "Token received: " + token + " is different from saved token: " + savedToken;
-            throw new OAuthCredentialsException(message);
+            throw new OAuthCredentialsException("Received token does not match the saved request token");
         }
         final OAuth1AccessToken accessToken;
         try {
             accessToken = ((OAuth10aService) this.configuration.buildService(context, client)).getAccessToken(tokenRequest, verifier);
         } catch (final IOException | InterruptedException | ExecutionException e) {
-            throw new HttpCommunicationException("Error getting token:" + e.getMessage());
+            throw tokenExchangeFailure(e);
         }
         oAuth10Credentials.setAccessToken(accessToken);
     }

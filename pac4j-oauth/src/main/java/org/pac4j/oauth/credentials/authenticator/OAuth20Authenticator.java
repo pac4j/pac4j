@@ -6,7 +6,6 @@ import lombok.val;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.Credentials;
-import org.pac4j.core.exception.HttpCommunicationException;
 import org.pac4j.oauth.config.OAuth20Configuration;
 import org.pac4j.oauth.credentials.OAuth20Credentials;
 
@@ -41,7 +40,7 @@ public class OAuth20Authenticator extends OAuthAuthenticator {
         try {
             accessToken = ((OAuth20Service) this.configuration.buildService(context, client)).getAccessToken(code);
         } catch (final IOException | InterruptedException | ExecutionException e) {
-            throw new HttpCommunicationException("Error getting token:" + e.getMessage());
+            throw tokenExchangeFailure(e);
         }
         oAuth20Credentials.setAccessToken(OAuth20Credentials.OAuth20AccessToken.from(accessToken));
     }
