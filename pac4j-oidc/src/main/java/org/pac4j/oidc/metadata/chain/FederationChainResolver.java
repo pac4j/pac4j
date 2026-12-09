@@ -53,8 +53,12 @@ public class FederationChainResolver {
         val targetIssuer = new EntityID(configuration.getFederation().getTargetOp());
         LOGGER.debug("OP target issuer: {}", targetIssuer);
 
-        val opValidator = new FederationEntityMetadataValidator(resolver.getEntityStatementRetriever());
-        val opChain = resolve(resolver, opValidator, targetIssuer);
+        val opChain = resolve(resolver, null, targetIssuer);
+        try {
+            FederationEntityMetadataValidator.validateSubject(targetIssuer, opChain.getLeafConfiguration());
+        } catch (final InvalidEntityMetadataException e) {
+            throw new OidcException(e);
+        }
         LOGGER.debug("OP chain: {}", opChain);
         val opResolution = getResolvedProviderMetadata(opChain);
         val opExpTime = opResolution.expirationTime();

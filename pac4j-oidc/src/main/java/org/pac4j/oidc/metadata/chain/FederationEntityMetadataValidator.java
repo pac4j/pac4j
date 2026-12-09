@@ -35,8 +35,12 @@ public class FederationEntityMetadataValidator implements EntityMetadataValidato
         } catch (final ResolveException e) {
             throw new InvalidEntityMetadataException("Cannot fetch entity statement: " + e.getMessage());
         }
+        validateSubject(entityID, targetStatement);
+    }
+
+    static void validateSubject(final EntityID entityID, final EntityStatement targetStatement) throws InvalidEntityMetadataException {
         val sub = targetStatement.getClaimsSet().getSubject();
-        if (sub == null || !entityID.toSubject().equals(sub)) {
+        if (!entityID.toSubject().equals(sub)) {
             throw new InvalidEntityMetadataException("Bad subject in entity statement: " + sub);
         }
     }

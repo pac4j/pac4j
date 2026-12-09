@@ -1,10 +1,17 @@
 package org.pac4j.oidc.metadata.chain;
 
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.openid.connect.sdk.federation.entities.EntityID;
+import com.nimbusds.openid.connect.sdk.federation.entities.EntityStatement;
+import com.nimbusds.openid.connect.sdk.federation.entities.EntityStatementClaimsSet;
 import com.nimbusds.openid.connect.sdk.federation.entities.EntityType;
+import com.nimbusds.openid.connect.sdk.federation.entities.FederationEntityMetadata;
+import com.nimbusds.openid.connect.sdk.federation.registration.ClientRegistrationType;
+import com.nimbusds.openid.connect.sdk.federation.trust.DefaultEntityStatementRetriever;
 import com.nimbusds.openid.connect.sdk.federation.trust.EntityMetadataValidator;
+import com.nimbusds.openid.connect.sdk.federation.trust.InvalidEntityMetadataException;
 import com.nimbusds.openid.connect.sdk.federation.trust.TrustChain;
 import com.nimbusds.openid.connect.sdk.federation.trust.TrustChainResolver;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
@@ -20,16 +27,14 @@ import org.pac4j.oidc.exceptions.OidcConfigurationException;
 import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.federation.config.OidcTrustAnchorProperties;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests {@link FederationChainResolver}.
@@ -60,6 +65,7 @@ public final class FederationChainResolverTests {
 
     private OidcConfiguration configuration;
     private FederationChainResolver resolver;
+    private RSAKey trustAnchorKey;
 
     @BeforeEach
     public void beforeEach() throws Exception {
@@ -67,7 +73,7 @@ public final class FederationChainResolverTests {
         configuration.getFederation().setTargetOp(OP_ENTITY_ID);
         configuration.getFederation().setEntityId(RP_ENTITY_ID);
 
-        val trustAnchorKey = new RSAKeyGenerator(2048).keyID("ta-key").generate();
+        trustAnchorKey = new RSAKeyGenerator(2048).keyID("ta-key").generate();
         val trustAnchorJwks = new JWKSet(trustAnchorKey.toPublicJWK());
         val trustAnchorJwksFile = tmp.resolve("trust-anchor.jwks");
         Files.writeString(trustAnchorJwksFile, trustAnchorJwks.toString(false));
@@ -95,6 +101,49 @@ public final class FederationChainResolverTests {
     }
 
     @Test
+    public void shouldFetchTheProviderConfigurationOnceWhenResolvingItsChain() throws Exception {
+        val op = new EntityID(OP_ENTITY_ID);
+        val anchor = new EntityID(TRUST_ANCHOR_ISSUER);
+        val fetch = URI.create(TRUST_ANCHOR_ISSUER + "/fetch");
+        val issued = new Date();
+        val expires = new Date(issued.getTime() + 600_000);
+        val opKey = new RSAKeyGenerator(2048).keyID("op-key").generate();
+        val opKeys = new JWKSet(opKey.toPublicJWK());
+        val opClaims = new EntityStatementClaimsSet(op, op, issued, expires, opKeys);
+        opClaims.setAuthorityHints(List.of(anchor));
+        val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
+        metadata.setClientRegistrationTypes(List.of(ClientRegistrationType.AUTOMATIC));
+        opClaims.setOPMetadata(metadata);
+        val opStatement = EntityStatement.sign(opClaims, opKey);
+        val anchorClaims = new EntityStatementClaimsSet(anchor, anchor, issued, expires, new JWKSet(trustAnchorKey.toPublicJWK()));
+        anchorClaims.setFederationEntityMetadata(new FederationEntityMetadata(fetch));
+        val anchorStatement = EntityStatement.sign(anchorClaims, trustAnchorKey);
+        val subordinateStatement = EntityStatement.sign(new EntityStatementClaimsSet(anchor, op, issued, expires, opKeys), trustAnchorKey);
+
+        try (val retrieval = Mockito.mockConstruction(DefaultEntityStatementRetriever.class, (retriever, context) -> {
+            Mockito.when(retriever.fetchEntityConfiguration(op)).thenReturn(opStatement);
+            Mockito.when(retriever.fetchEntityConfiguration(anchor)).thenReturn(anchorStatement);
+            Mockito.when(retriever.fetchEntityStatement(fetch, anchor, op)).thenReturn(subordinateStatement);
+        })) {
+            val result = resolver.resolve(configuration);
+            assertEquals(metadata.getIssuer(), result.metadata().getIssuer());
+            Mockito.verify(retrieval.constructed().getFirst()).fetchEntityConfiguration(op);
+        }
+    }
+
+    @Test
+    public void shouldRequireTheSubjectOfTheResolvedProviderStatement() {
+        val opChain = Mockito.mock(TrustChain.class, Mockito.RETURNS_DEEP_STUBS);
+        Mockito.when(opChain.getLeafConfiguration().getClaimsSet().getSubject()).thenReturn(null);
+        val testResolver = Mockito.spy(resolver);
+        Mockito.doReturn(opChain).when(testResolver).resolve(Mockito.any(), Mockito.any(), Mockito.any());
+
+        val exception = assertThrows(OidcException.class, () -> testResolver.resolve(configuration));
+        val cause = assertInstanceOf(InvalidEntityMetadataException.class, exception.getCause());
+        assertEquals("Bad subject in entity statement: null", cause.getMessage());
+    }
+
+    @Test
     public void testResolveReturnsOpResolutionWhenTrustChainIsNotRequested() throws Exception {
         val expectedMetadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
         val expectedExpirationTime = new Date(System.currentTimeMillis() + 60_000);
@@ -102,7 +151,8 @@ public final class FederationChainResolverTests {
         val expectedResolution = new FederationChainResolver.ResolutionResult(
             expectedMetadata, expectedExpirationTime, expectedJwks, null);
 
-        val opChain = Mockito.mock(TrustChain.class);
+        val opChain = Mockito.mock(TrustChain.class, Mockito.RETURNS_DEEP_STUBS);
+        Mockito.when(opChain.getLeafConfiguration().getClaimsSet().getSubject()).thenReturn(new EntityID(OP_ENTITY_ID).toSubject());
         val resolvedEntities = new ArrayList<String>();
         val testResolver = new FederationChainResolver() {
             @Override
@@ -140,7 +190,8 @@ public final class FederationChainResolverTests {
         val opResolution = new FederationChainResolver.ResolutionResult(
             expectedMetadata, opExpirationTime, expectedJwks, null);
 
-        val opChain = Mockito.mock(TrustChain.class);
+        val opChain = Mockito.mock(TrustChain.class, Mockito.RETURNS_DEEP_STUBS);
+        Mockito.when(opChain.getLeafConfiguration().getClaimsSet().getSubject()).thenReturn(new EntityID(OP_ENTITY_ID).toSubject());
         val rpChain = Mockito.mock(TrustChain.class);
         Mockito.when(rpChain.resolveExpirationTime()).thenReturn(rpExpirationTime);
         Mockito.when(rpChain.toSerializedJWTs()).thenReturn(List.of("rp-entity-statement"));
