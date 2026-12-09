@@ -73,8 +73,20 @@ public final class CommonProfileTests implements TestsConstants {
     public void testInvalidLocaleAttribute() {
         val userProfile = new CommonProfile();
         assertEquals(0, userProfile.getAttributes().size());
-        userProfile.addAttribute(CommonProfileDefinition.LOCALE, "invalid");
+        userProfile.addAttribute(CommonProfileDefinition.LOCALE, "1_2_3");
         assertNull(userProfile.getLocale());
+    }
+
+    @Test
+    void restoresLocaleAttributesByNameAfterJsonRoundTrip() {
+        val profile = new CommonProfile();
+        val locale = Locale.forLanguageTag("zh-Hant-TW");
+        profile.addAttribute(CommonProfileDefinition.LOCALE, locale);
+        profile.addAttribute("lang", locale);
+        val serializer = new JsonSerializer(CommonProfile.class);
+        val restored = (CommonProfile) serializer.deserializeFromString(serializer.serializeToString(profile));
+        assertEquals(locale, restored.getLocale());
+        assertEquals(locale, restored.getAttributeAsLocale("lang"));
     }
 
     @Test

@@ -3,6 +3,7 @@ package org.pac4j.core.profile;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.ToString;
 import lombok.val;
+import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.core.profile.definition.CommonProfileDefinition;
 import org.pac4j.core.util.Pac4jConstants;
 
@@ -109,7 +110,7 @@ public class CommonProfile extends BasicUserProfile {
      */
     @JsonIgnore
     public Locale getLocale() {
-        return getAttributeAsType(CommonProfileDefinition.LOCALE, Locale.class, null);
+        return getAttributeAsLocale(CommonProfileDefinition.LOCALE);
     }
 
     /**
@@ -181,6 +182,20 @@ public class CommonProfile extends BasicUserProfile {
         else {
             return defaultValue;
         }
+    }
+
+    /**
+     * Read a locale attribute, including its string representation after JSON persistence.
+     *
+     * @param name the attribute name
+     * @return the locale, or null if unavailable
+     */
+    protected Locale getAttributeAsLocale(final String name) {
+        val value = getAttribute(name);
+        if (value instanceof Locale || value instanceof String) {
+            return (Locale) Converters.LOCALE.convert(value);
+        }
+        return null;
     }
 
     /**

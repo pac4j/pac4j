@@ -35,7 +35,7 @@ public class TwitterProfile extends OAuth10Profile {
     /** {@inheritDoc} */
     @Override
     public Locale getLocale() {
-        return (Locale) getAttribute(TwitterProfileDefinition.LANG);
+        return getAttributeAsLocale(TwitterProfileDefinition.LANG);
     }
 
     /** {@inheritDoc} */

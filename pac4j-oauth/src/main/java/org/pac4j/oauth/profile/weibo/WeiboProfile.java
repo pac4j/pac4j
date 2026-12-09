@@ -41,7 +41,7 @@ public class WeiboProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public Locale getLocale() {
-        return (Locale) getAttribute(WeiboProfileDefinition.LANG);
+        return getAttributeAsLocale(WeiboProfileDefinition.LANG);
     }
 
     /** {@inheritDoc} */

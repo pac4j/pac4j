@@ -4,12 +4,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.val;
 import org.pac4j.core.profile.Gender;
 import org.pac4j.core.profile.converter.Converters;
-import org.pac4j.oauth.profile.JsonHelper;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
 import java.io.Serial;
 import java.net.URI;
-import java.util.Locale;
 
 /**
  * <p>This class is the user profile for Google (using OAuth protocol version 2) with appropriate getters.</p>
@@ -50,20 +48,6 @@ public class Google2Profile extends OAuth20Profile {
     public Gender getGender() {
         val gender = getAttribute(Google2ProfileDefinition.GENDER);
         return gender instanceof String ? (Gender) Converters.GENDER.convert(gender) : super.getGender();
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public Locale getLocale() {
-        val value = getAttribute(Google2ProfileDefinition.LOCALE);
-        if (value instanceof String text) {
-            // Jackson writes Java's locale representation, including scripts and variants.
-            val locale = JsonHelper.getMapper().convertValue(text, Locale.class);
-            if (locale != null && locale.equals(Locale.forLanguageTag(locale.toLanguageTag()))) {
-                return locale;
-            }
-        }
-        return (Locale) Converters.LOCALE.convert(value);
     }
 
     /** {@inheritDoc} */

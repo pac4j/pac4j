@@ -12,7 +12,6 @@ import java.io.Serial;
 import java.net.URI;
 import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * <p>This class is the user profile for Facebook with appropriate getters.</p>
@@ -43,12 +42,6 @@ public class FacebookProfile extends OAuth20Profile {
     public Gender getGender() {
         val gender = getAttribute(CommonProfileDefinition.GENDER);
         return gender instanceof String ? (Gender) Converters.GENDER.convert(gender) : super.getGender();
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public Locale getLocale() {
-        return (Locale) Converters.LOCALE.convert(getAttribute(CommonProfileDefinition.LOCALE));
     }
 
     /** {@inheritDoc} */

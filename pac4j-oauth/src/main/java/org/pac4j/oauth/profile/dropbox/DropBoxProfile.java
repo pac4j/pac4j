@@ -1,7 +1,6 @@
 package org.pac4j.oauth.profile.dropbox;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import lombok.val;
 import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.core.profile.definition.CommonProfileDefinition;
 import org.pac4j.oauth.profile.OAuth10Profile;
@@ -26,8 +25,10 @@ public class DropBoxProfile extends OAuth10Profile {
     /** {@inheritDoc} */
     @Override
     public Locale getLocale() {
-        val locale = getAttribute(CommonProfileDefinition.LOCALE);
-        return (Locale) Converters.LOCALE.convert(locale != null ? locale : getAttribute(DropBoxProfileDefinition.COUNTRY));
+        if (getAttribute(CommonProfileDefinition.LOCALE) == null) {
+            return getAttributeAsLocale(DropBoxProfileDefinition.COUNTRY);
+        }
+        return super.getLocale();
     }
 
     /** {@inheritDoc} */

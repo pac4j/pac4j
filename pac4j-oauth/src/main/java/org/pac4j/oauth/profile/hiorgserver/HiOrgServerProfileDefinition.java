@@ -81,7 +81,7 @@ public class HiOrgServerProfileDefinition extends OAuthProfileDefinition {
         val profile = (HiOrgServerProfile) newProfile();
         val json = JsonHelper.getFirstNode(body);
         if (json != null) {
-            logger.debug("Extracting user profile from JSON node " + json);
+            logger.debug("Extracting HiOrg-Server user profile");
             profile.setId(ProfileHelper.sanitizeIdentifier(JsonHelper.getElement(json, USER_ID)));
             for (val attribute : getPrimaryAttributes()) {
                 convertAndAdd(profile, PROFILE_ATTRIBUTE, attribute, JsonHelper.getElement(json, attribute));
@@ -102,7 +102,7 @@ public class HiOrgServerProfileDefinition extends OAuthProfileDefinition {
      * @param profile a {@link HiOrgServerProfile} object
      */
     protected void extractRoles(HiOrgServerProfile profile) {
-        final Integer rolesAsInt = profile.getRolesAsInteger();
+        final int rolesAsInt = profile.getRolesAsInteger();
         Set<String> roles = new HashSet<>();
         for (var i = 0; i <= 10; i++) {
             var groupId = (int) Math.pow(2, i);

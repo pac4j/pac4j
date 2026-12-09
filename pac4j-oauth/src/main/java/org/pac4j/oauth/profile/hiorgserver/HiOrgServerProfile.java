@@ -1,9 +1,12 @@
 package org.pac4j.oauth.profile.hiorgserver;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.val;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
 import java.io.Serial;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -13,6 +16,8 @@ import java.util.Objects;
  * @author Martin Boehmer
  * @since 3.2.0
  */
+@JsonIgnoreProperties(value = {"rolesAsInteger", "organisationId", "organisationName", "position", "leader",
+    "alternativeId", "typedAlternativeId"}, allowGetters = true)
 public class HiOrgServerProfile extends OAuth20Profile {
 
     @Serial
@@ -95,25 +100,27 @@ public class HiOrgServerProfile extends OAuth20Profile {
      * @return a boolean
      */
     public boolean isLeader() {
-        return getAttribute(HiOrgServerProfileDefinition.LEADER, Boolean.class);
+        return Boolean.TRUE.equals(getAttribute(HiOrgServerProfileDefinition.LEADER, Boolean.class));
     }
 
     /**
      * An alternative identifier to uniquely identify a HiOrg-Server user.
      *
-     * @return username and the organisation id, joined by an at-sign, lowercase
+     * @return username and the organisation id, joined by an at-sign, lowercase, or null if either is absent
      */
     public String getAlternativeId() {
-        var alternativeId = getUsername() + "@" + getOrganisationId();
-        return alternativeId.toLowerCase();
+        val username = getUsername();
+        val organisationId = getOrganisationId();
+        return username != null && organisationId != null ? (username + "@" + organisationId).toLowerCase(Locale.ROOT) : null;
     }
 
     /**
      * A alternative, typed identifier based on {@link #getAlternativeId()}.
      *
-     * @return the class name and {@link #getAlternativeId()}, joined by the seperator constant
+     * @return the class name and alternative identifier joined by the separator, or null if the alternative identifier is absent
      */
     public String getTypedAlternativeId() {
-        return this.getClass().getName() + Pac4jConstants.TYPED_ID_SEPARATOR + getAlternativeId();
+        val alternativeId = getAlternativeId();
+        return alternativeId != null ? getClass().getName() + Pac4jConstants.TYPED_ID_SEPARATOR + alternativeId : null;
     }
 }

@@ -64,7 +64,7 @@ public class YahooProfile extends OAuth10Profile {
     /** {@inheritDoc} */
     @Override
     public Locale getLocale() {
-        return (Locale) getAttribute(YahooProfileDefinition.LANG);
+        return getAttributeAsLocale(YahooProfileDefinition.LANG);
     }
 
     /** {@inheritDoc} */
