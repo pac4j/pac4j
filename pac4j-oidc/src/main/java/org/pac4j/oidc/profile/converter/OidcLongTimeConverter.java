@@ -1,7 +1,10 @@
 package org.pac4j.oidc.profile.converter;
 
+import lombok.val;
 import org.pac4j.core.profile.converter.AttributeConverter;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Date;
 
 /**
@@ -12,13 +15,21 @@ import java.util.Date;
  */
 public class OidcLongTimeConverter implements AttributeConverter {
 
+    private static final BigDecimal MILLIS_PER_SECOND = BigDecimal.valueOf(1_000);
+
     /** {@inheritDoc} */
     @Override
     public Date convert(final Object attribute) {
-        if (attribute instanceof Long) {
-            final long seconds = (Long) attribute;
-            return new Date(seconds * 1000);
+        if (!(attribute instanceof Number number)) {
+            return null;
         }
-        return null;
+        try {
+            val seconds = new BigDecimal(number.toString());
+            val milliseconds = seconds.multiply(MILLIS_PER_SECOND);
+            val wholeMilliseconds = milliseconds.setScale(0, RoundingMode.FLOOR);
+            return new Date(wholeMilliseconds.longValueExact());
+        } catch (final NumberFormatException | ArithmeticException e) {
+            return null;
+        }
     }
 }
