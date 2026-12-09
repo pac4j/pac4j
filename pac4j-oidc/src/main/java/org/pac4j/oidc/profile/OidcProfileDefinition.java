@@ -3,11 +3,13 @@ package org.pac4j.oidc.profile;
 import com.nimbusds.oauth2.sdk.token.AccessToken;
 import com.nimbusds.oauth2.sdk.token.BearerAccessToken;
 import com.nimbusds.oauth2.sdk.token.RefreshToken;
+import lombok.val;
 import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.core.profile.definition.CommonProfileDefinition;
 import org.pac4j.core.profile.factory.ProfileFactory;
 import org.pac4j.core.profile.jwt.JwtClaims;
 import org.pac4j.oidc.profile.converter.OidcLongTimeConverter;
+import org.pac4j.oidc.util.OidcHelper;
 
 import java.util.Arrays;
 
@@ -86,20 +88,12 @@ public class OidcProfileDefinition extends CommonProfileDefinition {
         primary(PHONE_NUMBER_VERIFIED, Converters.BOOLEAN);
         primary(UPDATED_AT, new OidcLongTimeConverter());
         primary(ACCESS_TOKEN, attribute -> {
-            if (attribute instanceof AccessToken) {
-                return attribute;
-            } else if (attribute instanceof String) {
-                return new BearerAccessToken((String) attribute);
-            }
-            return null;
+            val token = attribute instanceof String value ? new BearerAccessToken(value) : attribute;
+            return token instanceof AccessToken access ? OidcHelper.encodeAccessToken(access) : null;
         });
         primary(REFRESH_TOKEN, attribute -> {
-            if (attribute instanceof RefreshToken) {
-                return attribute;
-            } else if (attribute instanceof String) {
-                return new RefreshToken((String) attribute);
-            }
-            return null;
+            val token = attribute instanceof String value ? new RefreshToken(value) : attribute;
+            return token instanceof RefreshToken refresh ? refresh.getValue() : null;
         });
         // TODO: birthdate, address
         Arrays.stream(new String[] {JwtClaims.SUBJECT, JwtClaims.ISSUER, NONCE, ACR, AZP}).forEach(a -> primary(a, Converters.STRING));

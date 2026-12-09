@@ -10,6 +10,8 @@ import lombok.val;
 import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.pac4j.core.profile.Gender;
+import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.jwt.config.signature.SecretSignatureConfiguration;
 import org.pac4j.jwt.config.signature.SignatureConfiguration;
@@ -19,6 +21,7 @@ import org.pac4j.oidc.profile.google.GoogleOidcProfile;
 
 import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,6 +47,71 @@ public final class OidcProfileTests implements TestsConstants {
     @BeforeEach
     public void before() {
         populatedAccessToken = new BearerAccessToken(32, 128, Scope.parse("oidc email"));
+    }
+
+    @Test
+    public void shouldReadStandardClaimsAfterJsonPersistence() {
+        val profile = new OidcProfile();
+        val picture = java.net.URI.create("https://op.example.org/photo");
+        val page = java.net.URI.create("https://op.example.org/user");
+        val time = Instant.ofEpochSecond(1_700_000_000L);
+        new OidcProfileDefinition().convertAndAdd(profile, Map.of(
+            "picture", picture.toString(), "profile", page.toString(), "gender", "female", "auth_time", time.getEpochSecond()), null);
+
+        val restored = restoreJsonProfile(profile);
+        assertAll(
+            () -> assertEquals(picture, restored.getPictureUrl()),
+            () -> assertEquals(page, restored.getProfileUrl()),
+            () -> assertEquals(Gender.FEMALE, restored.getGender()),
+            () -> assertEquals(Date.from(time), restored.getAuthTime()));
+    }
+
+    @Test
+    public void shouldReadTokensAddedByTheDefinitionAfterJsonPersistence() {
+        val profile = new OidcProfile();
+        val definition = new OidcProfileDefinition();
+        definition.convertAndAdd(profile,
+            Map.of("access_token", populatedAccessToken, "refresh_token", new RefreshToken(REFRESH_TOKEN)), null);
+        val restored = restoreJsonProfile(profile);
+        assertAll(
+            () -> assertEquals(populatedAccessToken.toJSONObject(), restored.getAccessToken().toJSONObject()),
+            () -> assertEquals(REFRESH_TOKEN, restored.getRefreshToken().getValue()));
+
+        definition.convertAndAdd(profile, Map.of("access_token", "sample-access", "refresh_token", "sample-refresh"), null);
+        assertEquals("sample-access", profile.getAccessToken().getValue());
+        assertEquals("sample-refresh", profile.getRefreshToken().getValue());
+    }
+
+    @Test
+    public void shouldReadNimbusTokensFromEarlierProfiles() {
+        val profile = new OidcProfile();
+        val refresh = new RefreshToken(REFRESH_TOKEN);
+        profile.addAttribute(OidcProfileDefinition.ACCESS_TOKEN, populatedAccessToken);
+        profile.addAttribute(OidcProfileDefinition.REFRESH_TOKEN, refresh);
+        assertEquals(populatedAccessToken.toJSONObject(), profile.getAccessToken().toJSONObject());
+        assertEquals(REFRESH_TOKEN, profile.getRefreshToken().getValue());
+    }
+
+    @Test
+    public void shouldDescribeTheProfileWithoutItsTokens() {
+        val profile = new OidcProfile();
+        profile.setId("user");
+        profile.setClientName("oidc");
+        profile.setAccessToken(populatedAccessToken);
+        profile.setIdTokenString(ID_TOKEN);
+        profile.setRefreshToken(new RefreshToken(REFRESH_TOKEN));
+        val description = profile.toString();
+        assertAll(
+            () -> assertTrue(description.contains("user")),
+            () -> assertTrue(description.contains("oidc")),
+            () -> assertFalse(description.contains((String) profile.getAttribute(OidcProfileDefinition.ACCESS_TOKEN))),
+            () -> assertFalse(description.contains(ID_TOKEN)),
+            () -> assertFalse(description.contains(REFRESH_TOKEN)));
+    }
+
+    private static OidcProfile restoreJsonProfile(final OidcProfile profile) {
+        val serializer = new JsonSerializer(OidcProfile.class);
+        return (OidcProfile) serializer.deserializeFromString(serializer.serializeToString(profile));
     }
 
     @Test

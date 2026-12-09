@@ -7,11 +7,13 @@ import com.nimbusds.jwt.JWTParser;
 import com.nimbusds.oauth2.sdk.token.AccessToken;
 import com.nimbusds.oauth2.sdk.token.RefreshToken;
 import lombok.NoArgsConstructor;
-import lombok.ToString;
 import lombok.val;
 import net.minidev.json.JSONObject;
+import org.pac4j.core.profile.Gender;
+import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.core.profile.jwt.AbstractJwtProfile;
 import org.pac4j.oidc.exceptions.OidcException;
+import org.pac4j.oidc.util.OidcHelper;
 
 import java.io.Serial;
 import java.net.URI;
@@ -29,7 +31,6 @@ import java.util.Map;
  * @author Michael Remond
  * @version 1.7.0
  */
-@ToString(callSuper = true)
 @NoArgsConstructor
 public class OidcProfile extends AbstractJwtProfile {
 
@@ -67,13 +68,20 @@ public class OidcProfile extends AbstractJwtProfile {
     @Override
     @JsonIgnore
     public URI getPictureUrl() {
-        return (URI) getAttribute(OidcProfileDefinition.PICTURE);
+        return (URI) Converters.URL.convert(getAttribute(OidcProfileDefinition.PICTURE));
     }
 
     @Override
     @JsonIgnore
     public URI getProfileUrl() {
-        return (URI) getAttribute(OidcProfileDefinition.PROFILE);
+        return (URI) Converters.URL.convert(getAttribute(OidcProfileDefinition.PROFILE));
+    }
+
+    @Override
+    @JsonIgnore
+    public Gender getGender() {
+        val gender = getAttribute(OidcProfileDefinition.GENDER);
+        return gender instanceof String ? (Gender) Converters.GENDER.convert(gender) : super.getGender();
     }
 
     @Override
@@ -104,7 +112,7 @@ public class OidcProfile extends AbstractJwtProfile {
 
     @JsonIgnore
     public Date getAuthTime() {
-        return (Date) getAttribute(OidcProfileDefinition.AUTH_TIME);
+        return getAttributeAsDate(OidcProfileDefinition.AUTH_TIME);
     }
 
     @JsonIgnore
@@ -129,9 +137,7 @@ public class OidcProfile extends AbstractJwtProfile {
 
     public void setAccessToken(final AccessToken accessToken) {
         if (accessToken != null) {
-            val accessTokenBase64 = Base64.getEncoder().encodeToString(
-                accessToken.toJSONString().getBytes(StandardCharsets.UTF_8));
-            addAttribute(OidcProfileDefinition.ACCESS_TOKEN, accessTokenBase64);
+            addAttribute(OidcProfileDefinition.ACCESS_TOKEN, OidcHelper.encodeAccessToken(accessToken));
             if (accessToken.getLifetime() != 0) {
                 setExpiration(Date.from(Instant.now().plusSeconds(accessToken.getLifetime())));
             } else {
@@ -153,6 +159,9 @@ public class OidcProfile extends AbstractJwtProfile {
     public AccessToken getAccessToken() {
         try {
             val accessTokenObject = getAttribute(OidcProfileDefinition.ACCESS_TOKEN);
+            if (accessTokenObject instanceof AccessToken token) {
+                return token;
+            }
             if (accessTokenObject != null) {
                 val accessTokenBase64 = accessTokenObject.toString();
                 val base64Decoded = new String(Base64.getDecoder().decode(accessTokenBase64), StandardCharsets.UTF_8);
@@ -191,6 +200,9 @@ public class OidcProfile extends AbstractJwtProfile {
     public RefreshToken getRefreshToken() {
         try {
             val refreshTokenObject = getAttribute(OidcProfileDefinition.REFRESH_TOKEN);
+            if (refreshTokenObject instanceof RefreshToken token) {
+                return token;
+            }
             if (refreshTokenObject != null) {
                 return new RefreshToken(refreshTokenObject.toString());
             }
@@ -216,12 +228,10 @@ public class OidcProfile extends AbstractJwtProfile {
     @JsonIgnore
     public int getTokenExpirationAdvance() {
         var tokenExpirationAdvance = getAttribute(OidcProfileDefinition.TOKEN_EXPIRATION_ADVANCE);
-        if (tokenExpirationAdvance != null) {
-            if (tokenExpirationAdvance instanceof Long) {
-                return ((Long) tokenExpirationAdvance).intValue();
-            } else if (tokenExpirationAdvance instanceof Integer) {
-                return (int) tokenExpirationAdvance;
-            }
+        if (tokenExpirationAdvance instanceof Long advance) {
+            return advance.intValue();
+        } else if (tokenExpirationAdvance instanceof Integer advance) {
+            return advance;
         }
         return 0;
     }
@@ -253,5 +263,10 @@ public class OidcProfile extends AbstractJwtProfile {
         var expiration = getExpiration();
         return expiration != null
             && expiration.toInstant().isBefore(Instant.now().plusSeconds(tokenExpirationAdvance));
+    }
+
+    @Override
+    public String toString() {
+        return getClass().getSimpleName() + "(id=" + getId() + ", clientName=" + getClientName() + ")";
     }
 }
