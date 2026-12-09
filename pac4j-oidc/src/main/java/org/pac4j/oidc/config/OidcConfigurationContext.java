@@ -1,5 +1,6 @@
 package org.pac4j.oidc.config;
 
+import lombok.Getter;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.redirect.RedirectionActionBuilder;
 
@@ -16,6 +17,7 @@ import org.pac4j.oidc.util.OidcConstants;
 @SuppressWarnings("unchecked")
 public class OidcConfigurationContext {
     private final WebContext context;
+    @Getter
     private final OidcConfiguration configuration;
 
     /**
@@ -109,14 +111,5 @@ public class OidcConfigurationContext {
     public Map<String, String> getCustomParams() {
         return (Map<String, String>) context.getRequestAttribute(OidcConstants.CUSTOM_PARAMS)
             .orElse(configuration.getCustomParams());
-    }
-
-    /**
-     * <p>Getter for the field <code>configuration</code>.</p>
-     *
-     * @return a {@link OidcConfiguration} object
-     */
-    public OidcConfiguration getConfiguration() {
-        return configuration;
     }
 }

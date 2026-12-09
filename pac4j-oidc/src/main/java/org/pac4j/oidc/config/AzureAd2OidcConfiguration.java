@@ -18,7 +18,6 @@ import org.pac4j.oidc.util.OidcConstants;
 @Getter
 @Setter
 @Accessors(chain = true)
-@With
 @AllArgsConstructor
 public class AzureAd2OidcConfiguration extends OidcConfiguration {
 
@@ -29,33 +28,6 @@ public class AzureAd2OidcConfiguration extends OidcConfiguration {
      * <p>Constructor for AzureAd2OidcConfiguration.</p>
      */
     public AzureAd2OidcConfiguration() {
-    }
-
-    /**
-     * <p>Constructor for AzureAd2OidcConfiguration.</p>
-     *
-     * @param oidcConfiguration a {@link OidcConfiguration} object
-     */
-    public AzureAd2OidcConfiguration(final OidcConfiguration oidcConfiguration) {
-        this.setOpMetadataResolver(oidcConfiguration.getOpMetadataResolver());
-        this.setClientId(oidcConfiguration.getClientId());
-        this.setSecret(oidcConfiguration.getSecret());
-        this.setScope(oidcConfiguration.getScope());
-        this.setCustomParams(oidcConfiguration.getCustomParams());
-        this.setClientAuthenticationMethod(oidcConfiguration.getClientAuthenticationMethod());
-        this.setUseNonce(oidcConfiguration.isUseNonce());
-        this.setIdTokenSigningAlgorithm(oidcConfiguration.getIdTokenSigningAlgorithm());
-        this.setMaxClockSkew(oidcConfiguration.getMaxClockSkew());
-        this.setConnectTimeout(oidcConfiguration.getConnectTimeout());
-        this.setReadTimeout(oidcConfiguration.getReadTimeout());
-        this.setDiscoveryURI(oidcConfiguration.getDiscoveryURI());
-        this.setResourceRetriever(oidcConfiguration.getResourceRetriever());
-        this.setResponseType(oidcConfiguration.getResponseType());
-        this.setResponseMode(oidcConfiguration.getResponseMode());
-        this.setLogoutUrl(oidcConfiguration.getLogoutUrl());
-        if (oidcConfiguration instanceof AzureAd2OidcConfiguration azureAd2OidcConfiguration) {
-            this.setTenant(azureAd2OidcConfiguration.getTenant());
-        }
     }
 
     /** {@inheritDoc} */
@@ -74,11 +46,17 @@ public class AzureAd2OidcConfiguration extends OidcConfiguration {
      */
     @Override
     protected OidcOpMetadataResolver createNewOpMetadataResolver(){
-        return new AzureAdOpMetadataResolver(this);
+        val resolver = new AzureAdOpMetadataResolver(this);
+        resolver.init();
+        return resolver;
     }
 
     @Override
     public String getDiscoveryURI() {
+        val configuredURI = super.getDiscoveryURI();
+        if (configuredURI != null) {
+            return configuredURI;
+        }
         return "https://login.microsoftonline.com/" + getTenant() + "/v2.0/.well-known/openid-configuration";
     }
 

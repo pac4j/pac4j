@@ -52,9 +52,8 @@ import static org.pac4j.oidc.util.OidcConstants.*;
  */
 @Getter
 @Setter
-@ToString(exclude = {"secret", "oidcClient"})
+@ToString(exclude = {"secret", "oidcClient", "defaults"})
 @Accessors(chain = true)
-@With
 @AllArgsConstructor
 @NoArgsConstructor
 @Slf4j
@@ -177,15 +176,21 @@ public class OidcConfiguration extends BaseClientConfiguration {
 
     private OidcClient oidcClient;
 
+    @Getter(AccessLevel.NONE)
+    private final DefaultComponents defaults = new DefaultComponents();
+
+    private static class DefaultComponents {
+        private ResourceRetriever retriever;
+        private IOidcOpMetadataResolver resolver;
+    }
+
     /**
      * {@inheritDoc}
      */
     @Override
     protected void internalInit(final boolean forceReinit) {
-        if (disablePkce) {
-            LOGGER.info("PKCE is disabled for: " + oidcClient.getName());
-        } else {
-            LOGGER.info("PKCE is enabled for: " + oidcClient.getName());
+        if (oidcClient != null) {
+            LOGGER.info("PKCE is {} for: {}", disablePkce ? "disabled" : "enabled", oidcClient.getName());
         }
         // for federation, the clientId is not mandatory as it can be registered later on
         if (!isFederation()) {
@@ -198,28 +203,29 @@ public class OidcConfiguration extends BaseClientConfiguration {
         // secret is mandatory if it's not the implicit flow and PKCE is disabled and not private_key_jwt
         // and not federation
         if (!IMPLICIT_FLOWS.contains(responseType) && isDisablePkce() && !isFederation()
-            && clientAuthenticationMethod != ClientAuthenticationMethod.PRIVATE_KEY_JWT) {
+            && !ClientAuthenticationMethod.PRIVATE_KEY_JWT.equals(clientAuthenticationMethod)) {
             assertNotBlank("secret", getSecret());
-        }
-        if (this.getDiscoveryURI() == null && this.getOpMetadataResolver() == null && !isFederation()) {
-            throw new OidcConfigurationException("You must define either the discovery URL or directly the provider metadata resolver "
-                + "or the federation target entity (and the appropriate trust anchors)");
         }
         if (isFederation() && federation.isSendTrustChain() && !pushedAuthorizationRequest) {
             LOGGER.warn("The federation configuration requires to send the trust chain upfront without enabling the PAR: "
                 + "this is a bad practice even if you have increased the header response size for the RP/OP");
         }
 
-        if (forceReinit || getResourceRetriever() == null) {
+        val retriever = getResourceRetriever();
+        if (retriever == null || (forceReinit && retriever == defaults.retriever)) {
             try {
-                setResourceRetriever(new OidcResourceRetriever());
+                val newRetriever = new OidcResourceRetriever();
+                setResourceRetriever(newRetriever);
+                defaults.retriever = newRetriever;
             } catch (final Exception e) {
                 throw new OidcConfigurationException("SSLFactory loaded fail, please check your configuration");
             }
         }
 
-        if (forceReinit || this.getOpMetadataResolver() == null) {
-            this.opMetadataResolver = createNewOpMetadataResolver();
+        val resolver = getOpMetadataResolver();
+        if (resolver == null || (forceReinit && resolver == defaults.resolver)) {
+            opMetadataResolver = createNewOpMetadataResolver();
+            defaults.resolver = opMetadataResolver;
         }
     }
 
@@ -240,7 +246,8 @@ public class OidcConfiguration extends BaseClientConfiguration {
             resolver.init();
             return resolver;
         }
-        throw new OidcConfigurationException("Unable to create IOidcOpMetadataResolver from configuration");
+        throw new OidcConfigurationException("You must define either the discovery URL or directly the provider metadata resolver "
+            + "or the federation target entity (and the appropriate trust anchors)");
     }
 
     /**
@@ -272,7 +279,7 @@ public class OidcConfiguration extends BaseClientConfiguration {
      */
     public OidcConfiguration setCustomParams(final Map<String, String> customParams) {
         assertNotNull("customParams", customParams);
-        this.customParams = customParams;
+        this.customParams = new LinkedHashMap<>(customParams);
         return this;
     }
 
@@ -403,11 +410,11 @@ public class OidcConfiguration extends BaseClientConfiguration {
     public String findLogoutUrl() {
         init("this.findLogoutUrl");
 
-        val opMetadataResolver = getOpMetadataResolver().load();
-        if (logoutUrl == null && opMetadataResolver.getEndSessionEndpointURI() != null) {
-            return opMetadataResolver.getEndSessionEndpointURI().toString();
+        if (logoutUrl != null) {
+            return logoutUrl;
         }
-        return logoutUrl;
+        val endpoint = getOpMetadataResolver().load().getEndSessionEndpointURI();
+        return endpoint != null ? endpoint.toString() : null;
     }
 
     /**
@@ -451,24 +458,6 @@ public class OidcConfiguration extends BaseClientConfiguration {
             }
             return connection;
         }
-    }
-
-    public PrivateKeyJwtClientAuthnMethodConfig getPrivateKeyJwtClientAuthnMethodConfig() {
-        return privateKeyJwtClientAuthnMethodConfig;
-    }
-
-    public OidcConfiguration setPrivateKeyJwtClientAuthnMethodConfig(final PrivateKeyJwtClientAuthnMethodConfig methodConfig) {
-        this.privateKeyJwtClientAuthnMethodConfig = methodConfig;
-        return this;
-    }
-
-    public JWSAlgorithm getIdTokenSigningAlgorithm() {
-        return idTokenSigningAlgorithm;
-    }
-
-    public OidcConfiguration setIdTokenSigningAlgorithm(final JWSAlgorithm idTokenJwsAlgorithm) {
-        this.idTokenSigningAlgorithm = idTokenJwsAlgorithm;
-        return this;
     }
 
     public void ensuresMetadataResolverInitialized() {

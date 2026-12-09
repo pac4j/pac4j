@@ -4,12 +4,15 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.nimbusds.jose.util.DefaultResourceRetriever;
+import com.nimbusds.jose.util.ResourceRetriever;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
 import com.nimbusds.oauth2.sdk.http.HTTPRequest;
 import com.nimbusds.oauth2.sdk.http.HTTPResponse;
 import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.http.interceptor.HttpInterceptor;
@@ -22,9 +25,13 @@ import org.slf4j.LoggerFactory;
 
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.SSLSocketFactory;
+import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -44,7 +51,7 @@ public class OidcConfigurationTests implements TestsConstants {
     public void setUp() {
         config = new OidcConfiguration();
         config.setClientId(KEY);
-        config.setDiscoveryURI(CASSERVERPAC4J_OIDC_URL);
+        config.setDiscoveryURI("classpath:oidc-config-provider.json");
         config.setAllowUnsignedIdTokens(true);
         config.setOidcClient(mock(OidcClient.class));
     }
@@ -164,6 +171,84 @@ public class OidcConfigurationTests implements TestsConstants {
         assertEquals(resolver, config.getOpMetadataResolver());
         assertEquals("code", config.getResponseType());
         assertFalse(config.isDisablePkce());
+    }
+
+    @Test
+    public void testReinitKeepsConfiguredComponentsWithoutDiscoveryUri() {
+        val resolver = mock(IOidcOpMetadataResolver.class);
+        val retriever = mock(ResourceRetriever.class);
+        config.setDiscoveryURI(null).setOpMetadataResolver(resolver).setResourceRetriever(retriever);
+        config.init();
+        config.reinit();
+        assertSame(resolver, config.getOpMetadataResolver());
+        assertSame(retriever, config.getResourceRetriever());
+    }
+
+    @Test
+    public void testReinitRefreshesDefaultsUntilReplaced(@TempDir final Path directory) throws IOException {
+        val metadata = Files.writeString(directory.resolve("provider.json"), """
+            {
+              "issuer": "https://op.example/{tenantid}",
+              "authorization_endpoint": "https://op.example/authorize",
+              "token_endpoint": "https://op.example/token",
+              "jwks_uri": "https://op.example/keys",
+              "response_types_supported": ["code"],
+              "subject_types_supported": ["public"],
+              "id_token_signing_alg_values_supported": ["RS256"]
+            }
+            """);
+        val azure = new AzureAd2OidcConfiguration();
+        azure.setDiscoveryURI(metadata.toString()).setClientId(KEY).setOidcClient(mock(OidcClient.class));
+        azure.init();
+        val resolver = azure.getOpMetadataResolver();
+        assertNotNull(resolver.getTokenValidator());
+        azure.setConnectTimeout(2500);
+        azure.reinit();
+        assertNotSame(resolver, azure.getOpMetadataResolver());
+        assertEquals(2500, ((DefaultResourceRetriever) azure.getResourceRetriever()).getConnectTimeout());
+
+        val customResolver = mock(IOidcOpMetadataResolver.class);
+        val customRetriever = new DefaultResourceRetriever();
+        azure.setOpMetadataResolver(customResolver).setResourceRetriever(customRetriever);
+        azure.reinit();
+        assertSame(customResolver, azure.getOpMetadataResolver());
+        assertSame(customRetriever, azure.getResourceRetriever());
+    }
+
+    @Test
+    public void testPrivateKeyJwtMethodComparedByValue() {
+        config.setDisablePkce(true).setClientAuthenticationMethod(new ClientAuthenticationMethod("private_key_jwt"));
+        config.setOpMetadataResolver(mock(IOidcOpMetadataResolver.class));
+        config.init();
+        assertTrue(config.isInitialized());
+    }
+
+    @Test
+    public void testExplicitLogoutUrlDoesNotRequireProviderMetadata() {
+        val resolver = mock(IOidcOpMetadataResolver.class);
+        when(resolver.load()).thenThrow(new IllegalStateException("Provider unavailable"));
+        config.setOpMetadataResolver(resolver).setLogoutUrl("https://op.example/logout");
+        assertEquals("https://op.example/logout", config.findLogoutUrl());
+        verify(resolver, never()).load();
+    }
+
+    @Test
+    public void testConfigurationCanBeInitializedBeforeAttachingClient() {
+        config.setOpMetadataResolver(mock(IOidcOpMetadataResolver.class)).setOidcClient(null);
+        config.init();
+        assertTrue(config.isInitialized());
+    }
+
+    @Test
+    public void testAddCustomParamAfterSet() {
+        config.setCustomParams(Map.of("display", "popup")).addCustomParam("prompt", "none");
+        assertEquals(Map.of("display", "popup", "prompt", "none"), config.getCustomParams());
+    }
+
+    @Test
+    public void testKeycloakDiscoveryWithTrailingSlash() {
+        val keycloak = new KeycloakOidcConfiguration("realm", "https://op.example/auth/");
+        assertEquals("https://op.example/auth/realms/realm/.well-known/openid-configuration", keycloak.getDiscoveryURI());
     }
 
     @Test

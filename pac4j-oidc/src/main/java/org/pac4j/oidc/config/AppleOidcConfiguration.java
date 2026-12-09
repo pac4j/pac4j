@@ -34,11 +34,10 @@ import java.util.concurrent.TimeUnit;
  * @author Charley Wu
  * @since 5.0.0
  */
-@ToString(callSuper = true, exclude = "privateKey")
+@ToString(callSuper = true, exclude = {"privateKey", "defaultStore"})
 @Getter
 @Setter
 @Accessors(chain = true)
-@With
 @AllArgsConstructor
 @NoArgsConstructor
 public class AppleOidcConfiguration extends OidcConfiguration {
@@ -67,6 +66,9 @@ public class AppleOidcConfiguration extends OidcConfiguration {
      */
     private Duration timeout = MAX_TIMEOUT;
 
+    @Getter(AccessLevel.NONE)
+    private final GuavaStore<String, String> defaultStore = new GuavaStore<>(1000, (int) MAX_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+
     /** {@inheritDoc} */
     @Override
     protected void internalInit(final boolean forceReinit) {
@@ -77,8 +79,14 @@ public class AppleOidcConfiguration extends OidcConfiguration {
         if (timeout.compareTo(MAX_TIMEOUT) > 0) {
             throw new IllegalArgumentException(String.format("timeout must not be greater then %d seconds", MAX_TIMEOUT.toSeconds()));
         }
-        if (store == null) {
-            store = new GuavaStore<>(1000, (int) timeout.toSeconds(), TimeUnit.SECONDS);
+        if (store == null || store == defaultStore) {
+            defaultStore.setTimeout((int) timeout.toSeconds());
+            if (defaultStore.isInitialized()) {
+                defaultStore.reinit();
+            }
+            store = defaultStore;
+        } else if (forceReinit && isInitialized() && getClientId() != null) {
+            store.remove(getClientId());
         }
 
         setClientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST);
@@ -104,7 +112,9 @@ public class AppleOidcConfiguration extends OidcConfiguration {
         providerMetadata.setTokenEndpointURI(URI.create("https://appleid.apple.com/auth/token"));
         providerMetadata.setIDTokenJWSAlgs(Collections.singletonList(JWSAlgorithm.RS256));
 
-        return new StaticOidcOpMetadataResolver(this, providerMetadata);
+        val resolver = new StaticOidcOpMetadataResolver(this, providerMetadata);
+        resolver.init();
+        return resolver;
     }
 
     /**
