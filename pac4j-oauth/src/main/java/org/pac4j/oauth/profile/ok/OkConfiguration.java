@@ -5,7 +5,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import lombok.With;
 import lombok.experimental.Accessors;
 import org.pac4j.oauth.config.OAuth20Configuration;
 
@@ -19,7 +18,6 @@ import org.pac4j.oauth.config.OAuth20Configuration;
 @Getter
 @Setter
 @Accessors(chain = true)
-@With
 @AllArgsConstructor
 @NoArgsConstructor
 public class OkConfiguration extends OAuth20Configuration {

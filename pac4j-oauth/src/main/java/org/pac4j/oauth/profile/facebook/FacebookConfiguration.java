@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
-import lombok.With;
 import lombok.experimental.Accessors;
 import org.pac4j.oauth.config.OAuth20Configuration;
 
@@ -18,7 +17,6 @@ import org.pac4j.oauth.config.OAuth20Configuration;
 @Getter
 @Setter
 @Accessors(chain = true)
-@With
 @AllArgsConstructor
 public class FacebookConfiguration extends OAuth20Configuration {
 

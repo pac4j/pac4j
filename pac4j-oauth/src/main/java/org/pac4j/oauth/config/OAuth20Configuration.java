@@ -7,7 +7,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import lombok.With;
 import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.client.IndirectClient;
@@ -29,7 +28,6 @@ import java.util.Map;
 @Getter
 @Setter
 @Accessors(chain = true)
-@With
 @AllArgsConstructor
 @NoArgsConstructor
 public class OAuth20Configuration extends OAuthConfiguration {
