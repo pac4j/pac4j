@@ -5,7 +5,10 @@ import java.net.URI;
 import java.util.Date;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.val;
 import org.pac4j.core.profile.Gender;
+import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
@@ -16,6 +19,8 @@ import org.pac4j.oauth.profile.OAuth20Profile;
  * @since 1.7.0
  * @author Adrian Papusoi
  */
+@JsonIgnoreProperties(value = {"resourceState", "profileMedium", "state", "country", "premium", "createdAt", "updatedAt",
+    "followerCount", "friendCount", "datePreference", "measurementPreference", "bikes", "shoes", "clubs"}, allowGetters = true)
 public class StravaProfile extends OAuth20Profile {
 
     @Serial
@@ -38,19 +43,25 @@ public class StravaProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public String getDisplayName() {
-        return getAttribute(StravaProfileDefinition.FIRST_NAME) + " " + getAttribute(StravaProfileDefinition.LAST_NAME);
+        val firstName = getFirstName();
+        val familyName = getFamilyName();
+        if (firstName == null) {
+            return familyName;
+        }
+        return familyName == null ? firstName : firstName + " " + familyName;
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getPictureUrl() {
-        return (URI) getAttribute(StravaProfileDefinition.PROFILE);
+        return (URI) Converters.URL.convert(getAttribute(StravaProfileDefinition.PROFILE));
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getProfileUrl() {
-        return CommonHelper.asURI(STRAVA_PROFILE_BASE_URL + getAttribute(StravaProfileDefinition.ID));
+        val athleteId = getAttribute(StravaProfileDefinition.ID);
+        return CommonHelper.asURI(STRAVA_PROFILE_BASE_URL + (athleteId == null ? getId() : athleteId));
     }
 
     /** {@inheritDoc} */
@@ -62,7 +73,7 @@ public class StravaProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public Gender getGender() {
-        return (Gender) getAttribute(StravaProfileDefinition.SEX);
+        return (Gender) Converters.GENDER.convert(getAttribute(StravaProfileDefinition.SEX));
     }
 
     /**
@@ -107,7 +118,8 @@ public class StravaProfile extends OAuth20Profile {
      * @return a {@link Boolean} object
      */
     public Boolean isPremium() {
-        return (Boolean) getAttribute(StravaProfileDefinition.PREMIUM);
+        val summit = (Boolean) getAttribute(StravaProfileDefinition.SUMMIT);
+        return summit != null ? summit : (Boolean) getAttribute(StravaProfileDefinition.PREMIUM);
     }
 
     /**
@@ -116,7 +128,7 @@ public class StravaProfile extends OAuth20Profile {
      * @return a {@link Date} object
      */
     public Date getCreatedAt() {
-        return (Date) getAttribute(StravaProfileDefinition.CREATED_AT);
+        return getAttributeAsDate(StravaProfileDefinition.CREATED_AT);
     }
 
     /**
@@ -125,7 +137,7 @@ public class StravaProfile extends OAuth20Profile {
      * @return a {@link Date} object
      */
     public Date getUpdatedAt() {
-        return (Date) getAttribute(StravaProfileDefinition.UPDATED_AT);
+        return getAttributeAsDate(StravaProfileDefinition.UPDATED_AT);
     }
 
     /**
@@ -170,7 +182,7 @@ public class StravaProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<StravaGear> getBikes() {
-        return (List<StravaGear>) getAttribute(StravaProfileDefinition.BIKES);
+        return (List<StravaGear>) StravaProfileDefinition.GEAR_CONVERTER.convert(getAttribute(StravaProfileDefinition.BIKES));
     }
 
     /**
@@ -179,7 +191,7 @@ public class StravaProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<StravaGear> getShoes() {
-        return (List<StravaGear>) getAttribute(StravaProfileDefinition.SHOES);
+        return (List<StravaGear>) StravaProfileDefinition.GEAR_CONVERTER.convert(getAttribute(StravaProfileDefinition.SHOES));
     }
 
     /**
@@ -188,7 +200,7 @@ public class StravaProfile extends OAuth20Profile {
      * @return a {@link List} object
      */
     public List<StravaClub> getClubs() {
-        return (List<StravaClub>) getAttribute(StravaProfileDefinition.CLUBS);
+        return (List<StravaClub>) StravaProfileDefinition.CLUBS_CONVERTER.convert(getAttribute(StravaProfileDefinition.CLUBS));
     }
 
 }

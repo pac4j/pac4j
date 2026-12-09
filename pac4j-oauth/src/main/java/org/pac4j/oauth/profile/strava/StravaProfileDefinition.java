@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.github.scribejava.core.model.Token;
 import lombok.val;
 import org.pac4j.core.profile.ProfileHelper;
-import org.pac4j.core.profile.converter.AttributeConverter;
 import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.oauth.config.OAuthConfiguration;
 import org.pac4j.oauth.profile.JsonHelper;
@@ -23,6 +22,9 @@ import static org.pac4j.core.profile.AttributeLocation.PROFILE_ATTRIBUTE;
  * @author Adrian Papusoi
  */
 public class StravaProfileDefinition extends OAuthProfileDefinition {
+
+    static final JsonConverter CLUBS_CONVERTER = new JsonConverter(List.class, new TypeReference<List<StravaClub>>() {});
+    static final JsonConverter GEAR_CONVERTER = new JsonConverter(List.class, new TypeReference<List<StravaGear>>() {});
 
     /** Constant <code>ID="id"</code> */
     public static final String ID = "id";
@@ -48,6 +50,7 @@ public class StravaProfileDefinition extends OAuthProfileDefinition {
     // follower
     /** Constant <code>PREMIUM="premium"</code> */
     public static final String PREMIUM = "premium";
+    static final String SUMMIT = "summit";
     /** Constant <code>CREATED_AT="created_at"</code> */
     public static final String CREATED_AT = "created_at";
     /** Constant <code>UPDATED_AT="updated_at"</code> */
@@ -84,13 +87,13 @@ public class StravaProfileDefinition extends OAuthProfileDefinition {
         primary(FOLLOWER_COUNT, Converters.INTEGER);
         primary(FRIEND_COUNT, Converters.INTEGER);
         primary(PREMIUM, Converters.BOOLEAN);
+        primary(SUMMIT, Converters.BOOLEAN);
         primary(SEX, Converters.GENDER);
         primary(CREATED_AT, Converters.DATE_TZ_RFC822);
         primary(UPDATED_AT, Converters.DATE_TZ_RFC822);
-        primary(CLUBS, new JsonConverter(List.class, new TypeReference<List<StravaClub>>() {}));
-        AttributeConverter multiGearConverter = new JsonConverter(List.class, new TypeReference<List<StravaGear>>() {});
-        primary(BIKES, multiGearConverter);
-        primary(SHOES, multiGearConverter);
+        primary(CLUBS, CLUBS_CONVERTER);
+        primary(BIKES, GEAR_CONVERTER);
+        primary(SHOES, GEAR_CONVERTER);
         primary(PROFILE, Converters.URL);
     }
 
