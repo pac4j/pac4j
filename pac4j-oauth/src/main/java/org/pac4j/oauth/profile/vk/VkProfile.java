@@ -1,7 +1,10 @@
 package org.pac4j.oauth.profile.vk;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.profile.Gender;
+import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oauth.profile.OAuth20Profile;
@@ -19,6 +22,9 @@ import java.util.Objects;
  * @author indvdum (gotoindvdum[at]gmail[dot]com)
  * @since 1.5
  */
+@JsonIgnoreProperties(value = {"lastName", "birthDate", "foto50", "foto100", "foto200Orig", "foto200", "foto400Orig",
+    "fotoMax", "fotoMaxOrig", "online", "onlineMobile", "domain", "hasMobile", "mobilePhone", "homePhone", "skype",
+    "site", "canPost", "canSeeAllPost", "canSeeAudio", "canWritePrivateMessage", "status", "commonCount", "relation"}, allowGetters = true)
 public class VkProfile extends OAuth20Profile {
 
     @Serial
@@ -27,7 +33,9 @@ public class VkProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public String getDisplayName() {
-        return String.format("%s %s", getFirstName(), getLastName()).trim();
+        val firstName = getFirstName();
+        val lastName = getLastName();
+        return firstName == null && lastName == null ? null : StringUtils.joinWith(" ", firstName, lastName).trim();
     }
 
     /** {@inheritDoc} */
@@ -42,7 +50,7 @@ public class VkProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public URI getPictureUrl() {
-        return CommonHelper.asURI(getFotoMax());
+        return (URI) Converters.URL.convert(getFotoMax());
     }
 
     /** {@inheritDoc} */
@@ -66,7 +74,7 @@ public class VkProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public Gender getGender() {
-        val gender = (Gender) getAttribute(VkProfileDefinition.SEX);
+        val gender = (Gender) Converters.GENDER.convert(getAttribute(VkProfileDefinition.SEX));
         return Objects.requireNonNullElse(gender, Gender.UNSPECIFIED);
     }
 
@@ -103,7 +111,7 @@ public class VkProfile extends OAuth20Profile {
      * @return a {@link Date} object
      */
     public Date getBirthDate() {
-        return (Date) getAttribute(VkProfileDefinition.BIRTH_DATE);
+        return getAttributeAsDate(VkProfileDefinition.BIRTH_DATE);
     }
 
     /**

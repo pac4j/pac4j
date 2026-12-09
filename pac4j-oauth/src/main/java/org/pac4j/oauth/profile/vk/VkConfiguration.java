@@ -1,6 +1,5 @@
 package org.pac4j.oauth.profile.vk;
 
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -17,7 +16,6 @@ import org.pac4j.oauth.config.OAuth20Configuration;
 @Getter
 @Setter
 @Accessors(chain = true)
-@AllArgsConstructor
 public class VkConfiguration extends OAuth20Configuration {
 
     /** Constant <code>DEFAULT_FIELDS="sex,bdate,photo_50,photo_100,photo_200_"{trunked}</code> */
@@ -35,5 +33,15 @@ public class VkConfiguration extends OAuth20Configuration {
      */
     public VkConfiguration() {
         setScope(DEFAULT_SCOPE);
+    }
+
+    /**
+     * Configures the user fields with the default scope.
+     *
+     * @param fields the fields requested from VK
+     */
+    public VkConfiguration(final String fields) {
+        this();
+        this.fields = fields;
     }
 }

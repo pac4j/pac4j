@@ -1,6 +1,6 @@
 package org.pac4j.oauth.profile.vk;
 
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.github.scribejava.apis.VkontakteApi;
 import com.github.scribejava.core.model.Token;
 import lombok.val;
 import org.pac4j.core.profile.ProfileHelper;
@@ -97,21 +97,21 @@ public class VkProfileDefinition extends OAuthProfileDefinition {
     /** {@inheritDoc} */
     @Override
     public String getProfileUrl(final Token accessToken, final OAuthConfiguration configuration) {
-        return BASE_URL + "?fields=" + ((VkConfiguration) configuration).getFields();
+        return BASE_URL + "?v=" + VkontakteApi.VERSION + "&fields=" + ((VkConfiguration) configuration).getFields();
     }
 
     /** {@inheritDoc} */
     @Override
     public VkProfile extractUserProfile(final String body) {
         val profile = (VkProfile) newProfile();
-        var json = JsonHelper.getFirstNode(body);
+        val json = JsonHelper.getFirstNode(body);
         if (json != null) {
-            var array = (ArrayNode) json.get("response");
-            var userNode = array.get(0);
-            if (userNode == null) {
+            val userNode = json.path("response").path(0);
+            if (!userNode.isObject()) {
                 raiseProfileExtractionJsonError(body, "response");
             }
-            profile.setId(ProfileHelper.sanitizeIdentifier(JsonHelper.getElement(userNode, "uid")));
+            val id = JsonHelper.getElement(userNode, "id");
+            profile.setId(ProfileHelper.sanitizeIdentifier(id != null ? id : JsonHelper.getElement(userNode, "uid")));
             for (val attribute : getPrimaryAttributes()) {
                 convertAndAdd(profile, PROFILE_ATTRIBUTE, attribute, JsonHelper.getElement(userNode, attribute));
             }
