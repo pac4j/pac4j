@@ -105,7 +105,7 @@ public final class OidcCredentialsExtractorTests {
         val claims = Mockito.mock(LogoutTokenClaimsSet.class);
         Mockito.when(claims.getClaim(OidcConstants.NONCE)).thenReturn(null);
         Mockito.when(claims.getClaim("events")).thenReturn(Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of()));
-        Mockito.when(claims.getClaim("sid")).thenReturn("validated-session-id");
+        Mockito.when(claims.getStringClaim("sid")).thenReturn("validated-session-id");
 
         val tokenValidator = Mockito.mock(TokenValidator.class);
         Mockito.when(tokenValidator.validateLogoutToken(Mockito.any())).thenReturn(claims);
@@ -150,12 +150,27 @@ public final class OidcCredentialsExtractorTests {
         val claims = Mockito.mock(LogoutTokenClaimsSet.class);
         Mockito.when(claims.getClaim(OidcConstants.NONCE)).thenReturn(null);
         Mockito.when(claims.getClaim("events")).thenReturn(Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of()));
-        Mockito.when(claims.getClaim("sid")).thenReturn(" ");
+        Mockito.when(claims.getStringClaim("sid")).thenReturn(" ");
         val tokenValidator = Mockito.mock(TokenValidator.class);
         Mockito.when(tokenValidator.validateLogoutToken(Mockito.any())).thenReturn(claims);
         Mockito.when(metadataResolver.getTokenValidator()).thenReturn(tokenValidator);
 
         webContext.addRequestParameter("logout_token", buildPlainJwt(Map.of("sid", "ignored")));
+
+        assertThrows(BadRequestAction.class, () -> extractor.extract(context));
+    }
+
+    @Test
+    public void testBackChannelLogoutRequiresATextualSessionIdEvenWithASubject() throws Exception {
+        val now = new Date();
+        val tokenClaims = new JWTClaimsSet.Builder().issuer("https://issuer.expected").subject("user").audience(CLIENT_ID)
+            .issueTime(now).expirationTime(new Date(now.getTime() + 60_000)).jwtID("logout-id")
+            .claim("events", Map.of(LogoutTokenClaimsSet.EVENT_TYPE, Map.of())).claim("sid", 42).build();
+        val claims = new LogoutTokenClaimsSet(tokenClaims);
+        val tokenValidator = Mockito.mock(TokenValidator.class);
+        Mockito.when(tokenValidator.validateLogoutToken(Mockito.any())).thenReturn(claims);
+        Mockito.when(metadataResolver.getTokenValidator()).thenReturn(tokenValidator);
+        webContext.addRequestParameter("logout_token", new PlainJWT(tokenClaims).serialize());
 
         assertThrows(BadRequestAction.class, () -> extractor.extract(context));
     }

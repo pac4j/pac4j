@@ -90,7 +90,7 @@ public class OidcCredentialsExtractor implements CredentialsExtractor {
                         + " member name for logout requests");
                     throw new BadRequestAction();
                 }
-                val sessionId = (String) claims.getClaim(Pac4jConstants.OIDC_CLAIM_SESSIONID);
+                val sessionId = claims.getStringClaim(Pac4jConstants.OIDC_CLAIM_SESSIONID);
                 if (StringUtils.isBlank(sessionId)) {
                     LOGGER.error("The sid claim is mandatory for logout requests");
                     throw new BadRequestAction();
