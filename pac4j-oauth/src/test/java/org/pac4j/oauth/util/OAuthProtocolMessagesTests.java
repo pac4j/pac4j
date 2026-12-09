@@ -86,6 +86,33 @@ final class OAuthProtocolMessagesTests {
     }
 
     @Test
+    void logsThePublicFieldsOfAJsonTokenRequest() throws Exception {
+        val body = "{\"grant_type\":\"authorization_code\",\"client_secret\":\"sample\",\"code\":\"abc\"}";
+        val headers = Map.of("Content-Type", "application/json; charset=utf-8");
+        val delegate = mock(HttpClient.class);
+        val response = new Response(200, "OK", Map.of(), "{}");
+        when(delegate.execute("pac4j", headers, Verb.POST, TOKEN_URL, body)).thenReturn(response);
+        assertSame(response, OAuthProtocolMessages.httpClient(delegate).execute("pac4j", headers, Verb.POST, TOKEN_URL, body));
+        assertEquals(List.of(">>> OAuth server POST " + TOKEN_URL
+                + " {\"grant_type\":\"authorization_code\",\"client_secret\":\"*****\",\"code\":\"abc\"}",
+            "<<< OAuth server 200 {}"), lines());
+    }
+
+    @Test
+    void recognizesTheContentTypeOfBytePayloadsRegardlessOfCase() throws Exception {
+        val delegate = mock(HttpClient.class);
+        val response = new Response(200, "OK", Map.of(), "{}");
+        when(delegate.execute(any(), any(), eq(Verb.POST), eq(TOKEN_URL), any(byte[].class))).thenReturn(response);
+        val client = OAuthProtocolMessages.httpClient(delegate);
+        client.execute("pac4j", Map.of("content-type", "application/octet-stream"),
+            Verb.POST, TOKEN_URL, new byte[] {1, 2, 3});
+        client.execute("pac4j", Map.of("Content-Type", "Application/X-Www-Form-Urlencoded; charset=UTF-8"),
+            Verb.POST, TOKEN_URL, "code=abc".getBytes(StandardCharsets.UTF_8));
+        assertAll(() -> assertEquals(">>> OAuth server POST " + TOKEN_URL + " <3 bytes of application/octet-stream>", lines().get(0)),
+            () -> assertEquals(">>> OAuth server POST " + TOKEN_URL + " code=abc", lines().get(2)));
+    }
+
+    @Test
     void scribeJavaBuildsItsOwnClientWhenTheMessagesAreNotLogged() {
         logger.setLevel(Level.INFO);
         assertNull(OAuthProtocolMessages.httpClient((HttpClientConfig) null));

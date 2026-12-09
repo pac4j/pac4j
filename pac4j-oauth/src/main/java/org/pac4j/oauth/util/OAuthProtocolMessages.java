@@ -1,5 +1,7 @@
 package org.pac4j.oauth.util;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.scribejava.core.httpclient.HttpClient;
 import com.github.scribejava.core.httpclient.HttpClientConfig;
 import com.github.scribejava.core.httpclient.HttpClientProvider;
@@ -13,8 +15,11 @@ import com.github.scribejava.core.model.Verb;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.UtilityClass;
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.WebContext;
+import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.core.util.ProtocolMessages;
+import org.pac4j.oauth.profile.JsonHelper;
 
 import java.io.File;
 import java.io.IOException;
@@ -29,9 +34,9 @@ import java.util.concurrent.Future;
  * {@code PROTOCOL_MESSAGE.OAUTH} logger, at debug level.
  *
  * <p>The requests to the OAuth server are sent by ScribeJava: they are logged by wrapping its HTTP client, through
- * {@link #httpClient(HttpClientConfig)}, when the logger is enabled. The client secret is masked, in the body of the
- * requests as in their query string (OAuth 2.0, RFC 6749, section 2.3.1); the {@code Authorization} header, carrying
- * the OAuth 1.0 signature or the access token, is not logged.</p>
+ * {@link #httpClient(HttpClientConfig)}, when the logger is enabled. The client secret is masked in query parameters,
+ * forms and top-level JSON object fields. The {@code Authorization} header, carrying the OAuth 1.0 signature or the
+ * access token, is not logged.</p>
  *
  * @author Jerome LELEU
  * @since 6.6.0
@@ -46,8 +51,6 @@ public class OAuthProtocolMessages {
     public static final String OAUTH_SERVER = "OAuth server";
 
     private static final String[] SECRETS = {OAuthConstants.CLIENT_SECRET};
-
-    private static final String FORM_CONTENT_TYPE = "application/x-www-form-urlencoded";
 
     /**
      * <p>Log a message sent to the browser.</p>
@@ -68,7 +71,8 @@ public class OAuthProtocolMessages {
     }
 
     /**
-     * <p>Log a request sent to the OAuth server: its method, its URL and its body, the client secret being masked.</p>
+     * Log the method, URL and body sent to the OAuth server, masking the client secret in query parameters,
+     * form fields and top-level JSON object fields.
      *
      * @param verb the method
      * @param url the URL, query string included
@@ -77,8 +81,24 @@ public class OAuthProtocolMessages {
     public void sent(final Verb verb, final String url, final String body) {
         if (LOGGER.isEnabled()) {
             LOGGER.sent(OAUTH_SERVER, verb + " " + ProtocolMessages.maskUrl(url, SECRETS)
-                + (body == null || body.isEmpty() ? "" : " " + ProtocolMessages.maskForm(body, SECRETS)));
+                + (body == null || body.isEmpty() ? Pac4jConstants.EMPTY_STRING : " " + maskBody(body)));
         }
+    }
+
+    private String maskBody(final String body) {
+        if (body.stripLeading().startsWith("{")) {
+            try {
+                val json = (ObjectNode) JsonHelper.getMapper().readTree(body);
+                if (json.has(OAuthConstants.CLIENT_SECRET)) {
+                    json.put(OAuthConstants.CLIENT_SECRET, ProtocolMessages.MASK);
+                    return json.toString();
+                }
+                return body;
+            } catch (final JsonProcessingException e) {
+                return "<unreadable JSON body>";
+            }
+        }
+        return ProtocolMessages.maskForm(body, SECRETS);
     }
 
     /**
@@ -236,8 +256,9 @@ public class OAuthProtocolMessages {
             if (contents == null || contents.length == 0) {
                 return null;
             }
-            val contentType = headers == null ? null : headers.get(CONTENT_TYPE);
-            return contentType == null || contentType.startsWith(FORM_CONTENT_TYPE)
+            val contentType = headers == null ? null : headers.entrySet().stream()
+                .filter(entry -> CONTENT_TYPE.equalsIgnoreCase(entry.getKey())).findFirst().map(Map.Entry::getValue).orElse(null);
+            return contentType == null || DEFAULT_CONTENT_TYPE.equalsIgnoreCase(StringUtils.substringBefore(contentType, ';').trim())
                 ? new String(contents, StandardCharsets.UTF_8) : "<" + contents.length + " bytes of " + contentType + ">";
         }
 
