@@ -1,5 +1,8 @@
 package org.pac4j.oauth.profile.ok;
 
+import lombok.val;
+import org.pac4j.core.profile.Gender;
+import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
@@ -46,8 +49,15 @@ public class OkProfile extends OAuth20Profile {
 
     /** {@inheritDoc} */
     @Override
+    public Gender getGender() {
+        val gender = getAttribute(OkProfileDefinition.GENDER);
+        return gender instanceof String ? (Gender) Converters.GENDER.convert(gender) : super.getGender();
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public URI getPictureUrl() {
-        return (URI) getAttribute(OkProfileDefinition.PIC_1);
+        return (URI) Converters.URL.convert(getAttribute(OkProfileDefinition.PIC_1));
     }
 
     /** {@inheritDoc} */
@@ -59,8 +69,11 @@ public class OkProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public String getLocation() {
-        return getAttribute(OkProfileDefinition.LOCATION_CITY) +
-                ", " +
-                getAttribute(OkProfileDefinition.LOCATION_COUNTRY);
+        val city = getAttributeAsString(OkProfileDefinition.LOCATION_CITY);
+        val country = getAttributeAsString(OkProfileDefinition.LOCATION_COUNTRY);
+        if (city == null) {
+            return country;
+        }
+        return country == null ? city : city + ", " + country;
     }
 }

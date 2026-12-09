@@ -5,6 +5,7 @@ import com.github.scribejava.core.model.Token;
 import lombok.val;
 import org.pac4j.core.profile.ProfileHelper;
 import org.pac4j.core.profile.converter.Converters;
+import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oauth.config.OAuthConfiguration;
 import org.pac4j.oauth.profile.JsonHelper;
@@ -65,9 +66,15 @@ public class OkProfileDefinition extends OAuthProfileDefinition {
      */
     public OkProfileDefinition() {
         super(x -> new OkProfile());
-        Arrays.stream(new String[] {UID, BIRTHDAY, AGE, NAME, LOCATION_CITY, LOCATION_COUNTRY, LOCATION_COUNTRY_CODE,
-                LOCATION_COUNTRY_NAME, ONLINE, LAST_NAME, HAS_EMAIL, CURRENT_STATUS, CURRENT_STATUS_ID, CURRENT_STATUS_DATE})
-                .forEach(a -> primary(a, Converters.STRING));
+        primary(UID, Converters.STRING);
+        primary(BIRTHDAY, Converters.STRING);
+        primary(AGE, value -> value instanceof Integer ? value.toString() : Converters.STRING.convert(value));
+        Arrays.stream(new String[] {NAME, LOCATION_CITY, LOCATION_COUNTRY, LOCATION_COUNTRY_CODE, LOCATION_COUNTRY_NAME, ONLINE, LAST_NAME})
+            .forEach(a -> primary(a, Converters.STRING));
+        primary(HAS_EMAIL, value -> value instanceof Boolean ? value.toString() : Converters.STRING.convert(value));
+        primary(CURRENT_STATUS, Converters.STRING);
+        primary(CURRENT_STATUS_ID, Converters.STRING);
+        primary(CURRENT_STATUS_DATE, Converters.STRING);
         primary(PIC_1, Converters.URL);
         primary(PIC_2, Converters.URL);
     }
@@ -88,7 +95,7 @@ public class OkProfileDefinition extends OAuthProfileDefinition {
             logger.error(e.getMessage());
             return null;
         }
-        return API_BASE_URL + baseParams + "&access_token=" + accessToken + "&sig=" + finalSign;
+        return API_BASE_URL + baseParams + "&access_token=" + CommonHelper.urlEncode(accessToken) + "&sig=" + finalSign;
     }
 
     /**
