@@ -27,14 +27,15 @@ You need to use the following module: `pac4j-oauth`.
 
 You can use the [`OAuth10Client`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/client/OAuth10Client.java) or the [`OAuth20Client`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/client/OAuth20Client.java) clients to login with an OAuth 1.0 or 2.0 server.
 
-**Example to simulate the `BitbucketClient` (OAuth v1.0):**
+**Example to simulate the `TwitterClient` (OAuth v1.0):**
 
 ```java
 OAuth10Configuration config = new OAuth10Configuration();
-config.setKey("bjEt8BMpLwFDqZUvp6");
-config.setSecret("NN6fVXRTcV2qYVejVLZqxBRqHgn3ygD4");
-config.setApi(new BitBucketApi());
-config.setProfileDefinition(new BitbucketProfileDefinition());
+config.setKey(System.getenv("TWITTER_API_KEY"));
+config.setSecret(System.getenv("TWITTER_API_SECRET"));
+config.setApi(TwitterApi.Authenticate.instance());
+config.setProfileDefinition(new TwitterProfileDefinition());
+config.setHasBeenCancelledFactory(ctx -> ctx.getRequestParameter("denied").isPresent());
 OAuth10Client client = new OAuth10Client();
 client.setCallbackUrl(PAC4J_BASE_URL);
 client.setConfiguration(config);
@@ -84,7 +85,6 @@ By default, many clients are available to login with many identity providers:
 
 | Identity provider | Client | User profile |
 |-------------------|--------|---------|
-| [BitBucket](https://bitbucket.org) | [`BitbucketClient`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/client/BitbucketClient.java) | [`BitbucketProfile`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/profile/bitbucket/BitbucketProfile.java) |
 | [a CAS server using the OAuth protocol](https://apereo.github.io/cas/7.3.x/authentication/OAuth-Authentication.html) | [`CasOAuthWrapperClient`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/client/CasOAuthWrapperClient.java) | [`CasOAuthWrapperProfile`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/profile/casoauthwrapper/CasOAuthWrapperProfile.java) |
 | [DropBox](https://www.dropbox.com) | [`DropBoxClient`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/client/DropBoxClient.java) | [`DropBoxProfile`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/profile/dropbox/DropBoxProfile.java) |
 | [Facebook](https://www.facebook.com/) | [`FacebookClient`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/client/FacebookClient.java) | [`FacebookProfile`](https://github.com/pac4j/pac4j/blob/master/pac4j-oauth/src/main/java/org/pac4j/oauth/profile/facebook/FacebookProfile.java) |
