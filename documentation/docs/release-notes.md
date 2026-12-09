@@ -11,6 +11,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - Updated to JDK21
 - Full code review (dead code/bug)
 - Removed `BitbucketClient` and its profile classes from `pac4j-oauth` because Bitbucket Cloud retired its 1.0 API.
+- Removed `WindowsLiveClient` and its profile classes from `pac4j-oauth` because Microsoft retired the Live Connect API.
 - In custom subclasses of `OidcOpMetadataResolver`, override `createTokenValidator(OIDCProviderMetadata metadata)` and use the supplied metadata to build the validator.
 - Removed `Config.withClients(Clients)`. Use `new Config(clients)` to create a configuration or `config.setClients(clients)` to update an existing one.
 - Removed the `with…` copy methods from `OAuth20Configuration` and its provider-specific subclasses. Use the corresponding setters on the existing instance, for example `config.setWithState(true)` or `facebookConfig.setLimit(50)`.
