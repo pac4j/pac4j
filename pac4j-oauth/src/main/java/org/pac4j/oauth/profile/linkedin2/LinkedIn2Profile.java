@@ -1,17 +1,21 @@
 package org.pac4j.oauth.profile.linkedin2;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.val;
 import org.pac4j.core.util.CommonHelper;
+import org.pac4j.oauth.profile.JsonHelper;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
 import java.io.Serial;
 import java.net.URI;
+import java.util.Map;
 
 /**
  * <p>LinkedIn2Profile class.</p>
  *
  * @author Vassilis Virvilis
  */
+@JsonIgnoreProperties(value = {"localizedFirstName", "localizedLastName", "profilePicture", "profileEmails"}, allowGetters = true)
 public class LinkedIn2Profile extends OAuth20Profile {
     @Serial
     private static final long serialVersionUID = 100L;
@@ -40,7 +44,7 @@ public class LinkedIn2Profile extends OAuth20Profile {
      * @return a {@link LinkedIn2ProfilePicture} object
      */
     public LinkedIn2ProfilePicture getProfilePicture() {
-        return (LinkedIn2ProfilePicture) getAttribute(LinkedIn2ProfileDefinition.PROFILE_PICTURE);
+        return getStructuredAttribute(LinkedIn2ProfileDefinition.PROFILE_PICTURE, LinkedIn2ProfilePicture.class);
     }
 
     /**
@@ -49,7 +53,12 @@ public class LinkedIn2Profile extends OAuth20Profile {
      * @return a {@link LinkedIn2ProfileEmails} object
      */
     public LinkedIn2ProfileEmails getProfileEmails() {
-        return (LinkedIn2ProfileEmails) getAttribute(LinkedIn2ProfileDefinition.PROFILE_EMAILS);
+        return getStructuredAttribute(LinkedIn2ProfileDefinition.PROFILE_EMAILS, LinkedIn2ProfileEmails.class);
+    }
+
+    private <T> T getStructuredAttribute(final String name, final Class<T> type) {
+        val value = getAttribute(name);
+        return value instanceof Map ? JsonHelper.getMapper().convertValue(value, type) : type.cast(value);
     }
 
     /** {@inheritDoc} */
@@ -67,7 +76,12 @@ public class LinkedIn2Profile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public String getDisplayName() {
-        return getFirstName() + " " + getFamilyName();
+        val firstName = getFirstName();
+        val familyName = getFamilyName();
+        if (firstName == null) {
+            return familyName;
+        }
+        return familyName == null ? firstName : firstName + " " + familyName;
     }
 
     /** {@inheritDoc} */

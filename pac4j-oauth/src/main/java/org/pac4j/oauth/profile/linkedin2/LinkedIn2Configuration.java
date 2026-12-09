@@ -1,6 +1,5 @@
 package org.pac4j.oauth.profile.linkedin2;
 
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -18,7 +17,6 @@ import org.pac4j.oauth.config.OAuth20Configuration;
 @Getter
 @Setter
 @Accessors(chain = true)
-@AllArgsConstructor
 public class LinkedIn2Configuration extends OAuth20Configuration {
     /** Constant <code>DEFAULT_SCOPE="r_liteprofile r_emailaddress"</code> */
     public static final String DEFAULT_SCOPE = "r_liteprofile r_emailaddress";
@@ -33,5 +31,15 @@ public class LinkedIn2Configuration extends OAuth20Configuration {
      */
     public LinkedIn2Configuration() {
         setScope(DEFAULT_SCOPE);
+    }
+
+    /**
+     * Configures a custom profile URL with the default LinkedIn scope.
+     *
+     * @param profileUrl the URL used to fetch the profile
+     */
+    public LinkedIn2Configuration(final String profileUrl) {
+        this();
+        this.profileUrl = profileUrl;
     }
 }

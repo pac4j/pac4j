@@ -1,7 +1,6 @@
 package org.pac4j.oauth.profile.linkedin2;
 
 import com.github.scribejava.core.model.Token;
-import com.github.scribejava.core.oauth.OAuth20Service;
 import lombok.val;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.context.CallContext;
@@ -37,25 +36,23 @@ public class LinkedIn2ProfileCreator extends OAuth20ProfileCreator {
     /** {@inheritDoc} */
     @Override
     protected Optional<UserProfile> retrieveUserProfileFromToken(final CallContext context, final Token accessToken) {
-        super.retrieveUserProfileFromToken(context, accessToken);
-        val profileDefinition = (LinkedIn2ProfileDefinition) configuration.getProfileDefinition();
-        val linkedin2Configuration = (LinkedIn2Configuration) configuration;
-        val profileUrl = profileDefinition.getProfileUrl(accessToken, linkedin2Configuration);
-        val service = (OAuth20Service) configuration.buildService(context, client);
+        val profileDefinition = configuration.getProfileDefinition();
+        val profileUrl = profileDefinition.getProfileUrl(accessToken, configuration);
+        val service = configuration.buildService(context, client);
         var body = sendRequestForData(service, accessToken, profileUrl, profileDefinition.getProfileVerb());
         if (body == null) {
-            throw new HttpCommunicationException("Not data found for accessToken: " + accessToken);
+            throw new HttpCommunicationException("No data found for OAuth profile");
         }
         val profile = profileDefinition.extractUserProfile(body);
         addTokenToProfile(profile, accessToken);
 
-        if (profile == null || !linkedin2Configuration.getScope().contains("r_emailaddress")) {
+        if (profile == null || !configuration.getScope().contains("r_emailaddress")) {
             return Optional.ofNullable(profile);
         }
 
         body = sendRequestForData(service, accessToken, EMAIL_URL, profileDefinition.getProfileVerb());
         if (body == null) {
-            throw new HttpCommunicationException("Not email data found for accessToken: " + accessToken);
+            throw new HttpCommunicationException("No data found for LinkedIn email");
         }
 
         try {

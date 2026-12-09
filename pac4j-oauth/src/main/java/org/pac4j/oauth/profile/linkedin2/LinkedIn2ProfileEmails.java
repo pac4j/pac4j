@@ -89,6 +89,6 @@ public class LinkedIn2ProfileEmails implements Serializable {
     /** {@inheritDoc} */
     @Override
     public String toString() {
-        return String.format("{elements: %s}", Arrays.asList(elements));
+        return String.format("{elements: %s}", Arrays.toString(elements));
     }
 }

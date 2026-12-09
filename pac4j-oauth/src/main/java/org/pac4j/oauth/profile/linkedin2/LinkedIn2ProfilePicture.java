@@ -58,7 +58,7 @@ public class LinkedIn2ProfilePicture implements Serializable {
 
             @Override
             public String toString() {
-                return String.format("{count: %d, start: %d, links.length: %s}", count, start, Arrays.asList(links));
+                return String.format("{count: %d, start: %d, links.length: %s}", count, start, Arrays.toString(links));
             }
         }
 
@@ -385,7 +385,7 @@ public class LinkedIn2ProfilePicture implements Serializable {
             @Override
             public String toString() {
                 return String.format("{artifact: %s, authorizationMethod: %s, data: %s, identifiers: %s}", artifact, authorizationMethod,
-                        data, Arrays.asList(identifiers));
+                        data, Arrays.toString(identifiers));
             }
         }
 
@@ -410,7 +410,7 @@ public class LinkedIn2ProfilePicture implements Serializable {
 
         @Override
         public String toString() {
-            return String.format("{paging: %s, elements: %s}", paging, Arrays.asList(elements));
+            return String.format("{paging: %s, elements: %s}", paging, Arrays.toString(elements));
         }
     }
 
@@ -468,6 +468,9 @@ public class LinkedIn2ProfilePicture implements Serializable {
      * @return an array of T[] objects
      */
     public static <T> T[] deepCopy(T[] array) {
+        if (array == null) {
+            return null;
+        }
         val mapper = new ObjectMapper();
         // per https://stackoverflow.com/questions/6349421/how-to-use-jackson-to-deserialise-an-array-of-objects
         // per https://stackoverflow.com/questions/49903859/deep-copy-using-jackson-string-or-jsonnode
