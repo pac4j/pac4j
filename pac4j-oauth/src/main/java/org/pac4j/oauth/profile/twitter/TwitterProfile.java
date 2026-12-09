@@ -1,12 +1,16 @@
 package org.pac4j.oauth.profile.twitter;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.val;
+import org.pac4j.core.profile.Color;
+import org.pac4j.core.profile.converter.Converters;
+import org.pac4j.oauth.profile.OAuth10Profile;
+
 import java.io.Serial;
 import java.net.URI;
 import java.util.Date;
 import java.util.Locale;
-
-import org.pac4j.core.profile.Color;
-import org.pac4j.oauth.profile.OAuth10Profile;
+import java.util.Map;
 
 /**
  * <p>This class is the user profile for Twitter with appropriate getters.</p>
@@ -15,10 +19,28 @@ import org.pac4j.oauth.profile.OAuth10Profile;
  * @author Jerome Leleu
  * @since 1.1.0
  */
+@JsonIgnoreProperties(value = {"contributorsEnabled", "createdAt", "defaultProfile", "defaultProfileImage", "description",
+    "favouritesCount", "followRequestSent", "followersCount", "following", "friendsCount", "geoEnabled", "isTranslator",
+    "listedCount", "notifications", "profileBackgroundColor", "profileBackgroundImageUrl",
+    "profileBackgroundImageUrlHttps", "profileBackgroundTile", "profileImageUrlHttps", "profileLinkColor",
+    "profileSidebarBorderColor", "profileSidebarFillColor", "profileTextColor", "profileUseBackgroundImage", "protected",
+    "showAllInlineMedia", "statusesCount", "timeZone", "utcOffset", "verified"}, allowGetters = true)
 public class TwitterProfile extends OAuth10Profile {
 
     @Serial
     private static final long serialVersionUID = -6473348745856820192L;
+
+    private URI getUriAttribute(final String name) {
+        return (URI) Converters.URL.convert(getAttribute(name));
+    }
+
+    private Color getColorAttribute(final String name) {
+        val value = getAttribute(name);
+        if (value instanceof Map<?, ?> rgb) {
+            return new Color((Integer) rgb.get("red"), (Integer) rgb.get("green"), (Integer) rgb.get("blue"));
+        }
+        return (Color) value;
+    }
 
     /** {@inheritDoc} */
     @Override
@@ -41,13 +63,14 @@ public class TwitterProfile extends OAuth10Profile {
     /** {@inheritDoc} */
     @Override
     public URI getPictureUrl() {
-        return (URI) getAttribute(TwitterProfileDefinition.PROFILE_IMAGE_URL);
+        val picture = getUriAttribute(TwitterProfileDefinition.PROFILE_IMAGE_URL);
+        return picture != null ? picture : getProfileImageUrlHttps();
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getProfileUrl() {
-        return (URI) getAttribute(TwitterProfileDefinition.URL);
+        return getUriAttribute(TwitterProfileDefinition.URL);
     }
 
     /**
@@ -65,7 +88,7 @@ public class TwitterProfile extends OAuth10Profile {
      * @return a {@link Date} object
      */
     public Date getCreatedAt() {
-        return (Date) getAttribute(TwitterProfileDefinition.CREATED_AT);
+        return getAttributeAsDate(TwitterProfileDefinition.CREATED_AT);
     }
 
     /**
@@ -182,7 +205,7 @@ public class TwitterProfile extends OAuth10Profile {
      * @return a {@link Color} object
      */
     public Color getProfileBackgroundColor() {
-        return (Color) getAttribute(TwitterProfileDefinition.PROFILE_BACKGROUND_COLOR);
+        return getColorAttribute(TwitterProfileDefinition.PROFILE_BACKGROUND_COLOR);
     }
 
     /**
@@ -191,7 +214,7 @@ public class TwitterProfile extends OAuth10Profile {
      * @return a {@link URI} object
      */
     public URI getProfileBackgroundImageUrl() {
-        return (URI) getAttribute(TwitterProfileDefinition.PROFILE_BACKGROUND_IMAGE_URL);
+        return getUriAttribute(TwitterProfileDefinition.PROFILE_BACKGROUND_IMAGE_URL);
     }
 
     /**
@@ -200,7 +223,7 @@ public class TwitterProfile extends OAuth10Profile {
      * @return a {@link URI} object
      */
     public URI getProfileBackgroundImageUrlHttps() {
-        return (URI) getAttribute(TwitterProfileDefinition.PROFILE_BACKGROUND_IMAGE_URL_HTTPS);
+        return getUriAttribute(TwitterProfileDefinition.PROFILE_BACKGROUND_IMAGE_URL_HTTPS);
     }
 
     /**
@@ -218,7 +241,7 @@ public class TwitterProfile extends OAuth10Profile {
      * @return a {@link URI} object
      */
     public URI getProfileImageUrlHttps() {
-        return (URI) getAttribute(TwitterProfileDefinition.PROFILE_IMAGE_URL_HTTPS);
+        return getUriAttribute(TwitterProfileDefinition.PROFILE_IMAGE_URL_HTTPS);
     }
 
     /**
@@ -227,7 +250,7 @@ public class TwitterProfile extends OAuth10Profile {
      * @return a {@link Color} object
      */
     public Color getProfileLinkColor() {
-        return (Color) getAttribute(TwitterProfileDefinition.PROFILE_LINK_COLOR);
+        return getColorAttribute(TwitterProfileDefinition.PROFILE_LINK_COLOR);
     }
 
     /**
@@ -236,7 +259,7 @@ public class TwitterProfile extends OAuth10Profile {
      * @return a {@link Color} object
      */
     public Color getProfileSidebarBorderColor() {
-        return (Color) getAttribute(TwitterProfileDefinition.PROFILE_SIDEBAR_BORDER_COLOR);
+        return getColorAttribute(TwitterProfileDefinition.PROFILE_SIDEBAR_BORDER_COLOR);
     }
 
     /**
@@ -245,7 +268,7 @@ public class TwitterProfile extends OAuth10Profile {
      * @return a {@link Color} object
      */
     public Color getProfileSidebarFillColor() {
-        return (Color) getAttribute(TwitterProfileDefinition.PROFILE_SIDEBAR_FILL_COLOR);
+        return getColorAttribute(TwitterProfileDefinition.PROFILE_SIDEBAR_FILL_COLOR);
     }
 
     /**
@@ -254,7 +277,7 @@ public class TwitterProfile extends OAuth10Profile {
      * @return a {@link Color} object
      */
     public Color getProfileTextColor() {
-        return (Color) getAttribute(TwitterProfileDefinition.PROFILE_TEXT_COLOR);
+        return getColorAttribute(TwitterProfileDefinition.PROFILE_TEXT_COLOR);
     }
 
     /**

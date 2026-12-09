@@ -113,7 +113,7 @@ public class TwitterProfileDefinition extends OAuthProfileDefinition {
      */
     public TwitterProfileDefinition(boolean includeEmail) {
         super(x -> new TwitterProfile());
-        Arrays.stream(new String[] {DESCRIPTION, EMAIL, NAME, SCREEN_NAME, TIME_ZONE})
+        Arrays.stream(new String[] {DESCRIPTION, NAME, SCREEN_NAME, TIME_ZONE})
                 .forEach(a -> primary(a, Converters.STRING));
         Arrays.stream(new String[] {CONTRIBUTORS_ENABLED, DEFAULT_PROFILE, DEFAULT_PROFILE_IMAGE, FOLLOW_REQUEST_SENT, FOLLOWING,
                 GEO_ENABLED, IS_TRANSLATOR, NOTIFICATIONS, PROFILE_USE_BACKGROUND_IMAGE, PROTECTED, SHOW_ALL_INLINE_MEDIA,
