@@ -1,7 +1,7 @@
 package org.pac4j.oauth.credentials.extractor;
 
-import com.github.scribejava.core.utils.OAuthEncoder;
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.session.SessionStore;
@@ -42,7 +42,7 @@ public class OAuth20CredentialsExtractor extends OAuthCredentialsExtractor {
                 val sessionState = (String) sessionStore.get(context, stateSessionAttributeName).orElse(null);
                 // clean from session after retrieving it
                 sessionStore.set(context, stateSessionAttributeName, null);
-                logger.debug("sessionState: {} / stateParameter: {}", sessionState, stateParameter);
+                logger.trace("sessionState: {} / stateParameter: {}", sessionState, stateParameter);
                 if (!stateParameter.get().equals(sessionState)) {
                     val message = "State parameter mismatch: session expired or possible threat of cross-site request forgery";
                     throw new OAuthCredentialsException(message);
@@ -54,10 +54,9 @@ public class OAuth20CredentialsExtractor extends OAuthCredentialsExtractor {
 
         }
 
-        val codeParameter = context.getRequestParameter(OAuth20Configuration.OAUTH_CODE);
+        val codeParameter = context.getRequestParameter(OAuth20Configuration.OAUTH_CODE).filter(StringUtils::isNotEmpty);
         if (codeParameter.isPresent()) {
-            val code = OAuthEncoder.decode(codeParameter.get());
-            return Optional.of(new OAuth20Credentials(code));
+            return Optional.of(new OAuth20Credentials(codeParameter.get()));
         } else {
             logger.debug("No credential found");
             return Optional.empty();

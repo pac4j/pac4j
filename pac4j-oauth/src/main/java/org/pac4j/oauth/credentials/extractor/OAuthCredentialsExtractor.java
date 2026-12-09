@@ -51,29 +51,27 @@ abstract class OAuthCredentialsExtractor implements CredentialsExtractor {
         val webContext = ctx.webContext();
         OAuthProtocolMessages.receivedFromBrowser(webContext);
 
-        val hasBeenCancelled = (Boolean) configuration.getHasBeenCancelledFactory().apply(webContext);
         // check if the authentication has been cancelled
-        if (hasBeenCancelled) {
+        if (configuration.getHasBeenCancelledFactory().apply(webContext)) {
             logger.debug("authentication has been cancelled by user");
             return Optional.empty();
         }
         // check errors
         try {
-            var errorFound = false;
-            val oauthCredentialsException =
-                new OAuthCredentialsException("Failed to retrieve OAuth credentials, error parameters found");
+            OAuthCredentialsException error = null;
             for (val key : OAuthCredentialsException.ERROR_NAMES) {
                 val value = webContext.getRequestParameter(key);
                 if (value.isPresent()) {
-                    errorFound = true;
-                    oauthCredentialsException.setErrorMessage(key, value.get());
+                    if (error == null) {
+                        error = new OAuthCredentialsException("Failed to retrieve OAuth credentials, error parameters found");
+                    }
+                    error.setErrorMessage(key, value.get());
                 }
             }
-            if (errorFound) {
-                throw oauthCredentialsException;
-            } else {
-                return getOAuthCredentials(webContext, ctx.sessionStore());
+            if (error != null) {
+                throw error;
             }
+            return getOAuthCredentials(webContext, ctx.sessionStore());
         } catch (final OAuthException e) {
             throw new TechnicalException(e);
         }
