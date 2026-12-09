@@ -1,5 +1,7 @@
 package org.pac4j.oauth.client;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.pac4j.core.util.HttpActionHelper;
 import org.pac4j.oauth.profile.strava.StravaProfileDefinition;
 import org.pac4j.scribe.builder.api.StravaApi20;
@@ -24,6 +26,8 @@ public class StravaClient extends OAuth20Client {
      * approvalPrompt is by default "auto".   <br>
      * If "force", then the authorization dialog is always displayed by Strava.
      */
+    @Getter
+    @Setter
     private String approvalPrompt = "auto";
 
     /**
@@ -52,24 +56,6 @@ public class StravaClient extends OAuth20Client {
             Optional.of(HttpActionHelper.buildRedirectUrlAction(ctx.webContext(), "https://www.strava.com/session")));
 
         super.internalInit(forceReinit);
-    }
-
-    /**
-     * <p>Getter for the field <code>approvalPrompt</code>.</p>
-     *
-     * @return a {@link String} object
-     */
-    public String getApprovalPrompt() {
-        return approvalPrompt;
-    }
-
-    /**
-     * <p>Setter for the field <code>approvalPrompt</code>.</p>
-     *
-     * @param approvalPrompt a {@link String} object
-     */
-    public void setApprovalPrompt(final String approvalPrompt) {
-        this.approvalPrompt = approvalPrompt;
     }
 
     /**

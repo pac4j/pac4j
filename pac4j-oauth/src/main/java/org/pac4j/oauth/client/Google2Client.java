@@ -1,6 +1,8 @@
 package org.pac4j.oauth.client;
 
 import com.github.scribejava.apis.GoogleApi20;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.val;
 import org.pac4j.core.logout.GoogleLogoutActionBuilder;
 import org.pac4j.core.util.CommonHelper;
@@ -32,6 +34,8 @@ public class Google2Client extends OAuth20Client {
     /** Constant <code>EMAIL_SCOPE="email"</code> */
     protected final static String EMAIL_SCOPE = "email";
 
+    @Getter
+    @Setter
     protected Google2Scope scope = Google2Scope.EMAIL_AND_PROFILE;
 
     /**
@@ -78,23 +82,5 @@ public class Google2Client extends OAuth20Client {
         setLogoutActionBuilderIfUndefined(new GoogleLogoutActionBuilder());
 
         super.internalInit(forceReinit);
-    }
-
-    /**
-     * <p>Getter for the field <code>scope</code>.</p>
-     *
-     * @return a {@link Google2Client.Google2Scope} object
-     */
-    public Google2Scope getScope() {
-        return this.scope;
-    }
-
-    /**
-     * <p>Setter for the field <code>scope</code>.</p>
-     *
-     * @param scope a {@link Google2Client.Google2Scope} object
-     */
-    public void setScope(final Google2Scope scope) {
-        this.scope = scope;
     }
 }

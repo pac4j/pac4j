@@ -1,13 +1,16 @@
 package org.pac4j.oauth.client;
 
+import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.profile.converter.*;
 import org.pac4j.oauth.profile.generic.GenericOAuth20ProfileDefinition;
 
+import java.util.Currency;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.pac4j.test.util.TestsConstants.CALLBACK_URL;
 import static org.pac4j.test.util.TestsConstants.ID;
 
@@ -43,6 +46,46 @@ public class GenericOAuth20ClientTest {
         assertTrue(profileDefinition.getConverters().get(BIRTHDAY) instanceof LocaleConverter);
         assertTrue(profileDefinition.getConverters().get(ID) instanceof LongConverter);
         assertTrue(profileDefinition.getConverters().get(BLOG) instanceof UrlConverter);
+    }
+
+    @Test
+    void keepsConfiguredConvertersAfterInitAndReinit() {
+        val client = new GenericOAuth20Client();
+        client.setCallbackUrl(CALLBACK_URL);
+        client.setConverterClasses(List.of(CurrencyConverter.class));
+        client.setProfileAttrs(Map.of("currency", "Currency|currency"));
+        client.init();
+        client.reinit();
+        val definition = (GenericOAuth20ProfileDefinition) client.getConfiguration().getProfileDefinition();
+        val profile = definition.extractUserProfile("{\"id\":\"1\",\"currency\":\"EUR\"}");
+        assertEquals(Currency.getInstance("EUR"), profile.getAttribute("currency"));
+    }
+
+    @Test
+    void addsConverterBeforeInitAlongsideDiscoveredConverters() {
+        val client = new GenericOAuth20Client();
+        client.addAttributeConverter(CurrencyConverter.class);
+        client.setCallbackUrl(CALLBACK_URL);
+        client.init();
+        assertTrue(client.getConverters().contains(CurrencyConverter.class));
+        assertTrue(client.getConverters().contains(IntegerConverter.class));
+    }
+
+    /**
+     * Converts a profile attribute to a currency.
+     *
+     * @author Jerome Leleu
+     * @since 7.0.0
+     */
+    public static final class CurrencyConverter extends AbstractAttributeConverter {
+        public CurrencyConverter() {
+            super(Currency.class);
+        }
+
+        @Override
+        protected Object internalConvert(final Object attribute) {
+            return Currency.getInstance(attribute.toString());
+        }
     }
 
 }

@@ -1,5 +1,6 @@
 package org.pac4j.core.authorization.authorizer;
 
+import lombok.Getter;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.session.SessionStore;
 import org.pac4j.core.profile.UserProfile;
@@ -17,6 +18,7 @@ import java.util.Set;
  */
 public abstract class AbstractRequireElementAuthorizer<E> extends ProfileAuthorizer {
 
+    @Getter
     protected Set<E> elements;
 
     /** {@inheritDoc} */
@@ -36,15 +38,6 @@ public abstract class AbstractRequireElementAuthorizer<E> extends ProfileAuthori
      */
     protected abstract boolean check(final WebContext context, final SessionStore sessionStore,
                                      final UserProfile profile, final E element);
-
-    /**
-     * <p>Getter for the field <code>elements</code>.</p>
-     *
-     * @return a {@link Set} object
-     */
-    public Set<E> getElements() {
-        return elements;
-    }
 
     /**
      * <p>Setter for the field <code>elements</code>.</p>

@@ -69,7 +69,8 @@ public class CasOAuthWrapperClient extends OAuth20Client {
         } else {
             configuration.setResponseType("code");
         }
-        setLogoutActionBuilderIfUndefined(new CasLogoutActionBuilder(casLogoutUrl, "service"));
+        setLogoutActionBuilderIfUndefined((ctx, profile, targetUrl) ->
+            new CasLogoutActionBuilder(casLogoutUrl, "service").getLogoutAction(ctx, profile, targetUrl));
 
         super.internalInit(forceReinit);
     }

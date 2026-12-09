@@ -72,8 +72,6 @@ public class GenericOAuth20Client extends OAuth20Client {
     /** {@inheritDoc} */
     @Override
     protected void internalInit(final boolean forceReinit) {
-        this.converterClasses = findAttributeConverterClasses();
-
         val genApi = new GenericApi20(authUrl, tokenUrl);
         configuration.setApi(genApi);
 
@@ -112,34 +110,38 @@ public class GenericOAuth20Client extends OAuth20Client {
     }
 
     AbstractAttributeConverter getConverter(final String typeName) {
-        try {
-            var acceptableConverters = this.converterClasses.stream()
-                .filter(x -> {
-                    try {
-                        var converter = (AbstractAttributeConverter) x.getDeclaredConstructor().newInstance();
-                        var accept = AbstractAttributeConverter.class.getDeclaredMethod("accept", String.class);
-                        return (Boolean) accept.invoke(converter, typeName);
-                    } catch (ReflectiveOperationException e) {
-                        LOGGER.warn("Ignore type which no parameterless constructor:" + x.getName());
-                    }
-                    return false;
-                });
-            var converterClazz = acceptableConverters.findFirst().orElse(null);
-            if (converterClazz != null) {
-                return converterClazz.getDeclaredConstructor().newInstance();
+        for (val type : getConverterClasses()) {
+            try {
+                val converter = type.getDeclaredConstructor().newInstance();
+                if (Boolean.TRUE.equals(converter.accept(typeName))) {
+                    return converter;
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                LOGGER.warn("Ignoring attribute converter {}: {}", type, e.toString());
             }
-        } catch (Exception e) {
-            LOGGER.warn(e.toString());
         }
         return null;
     }
+
+    public List<Class<? extends AbstractAttributeConverter>> getConverterClasses() {
+        if (converterClasses == null) {
+            converterClasses = findAttributeConverterClasses();
+        }
+        return converterClasses;
+    }
+
+    public GenericOAuth20Client setConverterClasses(final List<Class<? extends AbstractAttributeConverter>> converters) {
+        converterClasses = converters == null ? null : new ArrayList<>(converters);
+        return this;
+    }
+
     /**
      * <p>getConverters.</p>
      *
      * @return a {@link List} object
      */
     public List<Class<? extends AbstractAttributeConverter>> getConverters() {
-        return List.copyOf(converterClasses);
+        return List.copyOf(getConverterClasses());
     }
 
     /**
@@ -147,7 +149,7 @@ public class GenericOAuth20Client extends OAuth20Client {
      *
      * @param converter the converter
      */
-    public void addAttributeConverter(final Class<AbstractAttributeConverter> converter) {
-        this.converterClasses.add(converter);
+    public void addAttributeConverter(final Class<? extends AbstractAttributeConverter> converter) {
+        getConverterClasses().add(converter);
     }
 }

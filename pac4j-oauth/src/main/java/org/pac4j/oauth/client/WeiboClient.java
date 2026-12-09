@@ -1,10 +1,14 @@
 package org.pac4j.oauth.client;
 
+import lombok.Getter;
+import lombok.Setter;
 import lombok.val;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.oauth.exception.OAuthCredentialsException;
 import org.pac4j.oauth.profile.weibo.WeiboProfileDefinition;
 import org.pac4j.scribe.builder.api.WeiboApi20;
+
+import java.util.Locale;
 
 /**
  * <p>This class is the OAuth client to authenticate users in Weibo using OAuth protocol version 2.0.</p>
@@ -36,6 +40,8 @@ public class WeiboClient extends OAuth20Client {
         FOLLOW_APP_OFFICIAL_MICROBLOG // Pay attention to the application of official Weibo
     }
 
+    @Getter
+    @Setter
     protected WeiboScope scope = WeiboScope.EMAIL;
 
     protected String scopeValue;
@@ -61,39 +67,16 @@ public class WeiboClient extends OAuth20Client {
     @Override
     protected void internalInit(final boolean forceReinit) {
         CommonHelper.assertNotNull("scope", this.scope);
-        if (this.scope == null)
-            this.scope = WeiboScope.EMAIL;
-        this.scopeValue = this.scope.toString().toLowerCase();
+        this.scopeValue = this.scope.name().toLowerCase(Locale.ROOT);
         configuration.setApi(new WeiboApi20());
         configuration.setScope(scopeValue);
         configuration.setProfileDefinition(new WeiboProfileDefinition());
         configuration.setWithState(true);
         configuration.setHasBeenCancelledFactory(ctx -> {
             val error = ctx.getRequestParameter(OAuthCredentialsException.ERROR).orElse(null);
-            if ("access_denied".equals(error)) {
-                return true;
-            }
-            return false;
+            return "access_denied".equals(error);
         });
 
         super.internalInit(forceReinit);
-    }
-
-    /**
-     * <p>Getter for the field <code>scope</code>.</p>
-     *
-     * @return a {@link WeiboClient.WeiboScope} object
-     */
-    public WeiboScope getScope() {
-        return this.scope;
-    }
-
-    /**
-     * <p>Setter for the field <code>scope</code>.</p>
-     *
-     * @param scope a {@link WeiboClient.WeiboScope} object
-     */
-    public void setScope(final WeiboScope scope) {
-        this.scope = scope;
     }
 }

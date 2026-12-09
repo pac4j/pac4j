@@ -1,5 +1,7 @@
 package org.pac4j.core.util;
 
+import lombok.Getter;
+import lombok.Setter;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
@@ -20,8 +22,12 @@ import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
  */
 public final class HttpActionHelper {
 
+    @Getter
+    @Setter
     private static boolean useModernHttpCodes = true;
 
+    @Getter
+    @Setter
     private static boolean alwaysUse401ForUnauthenticated = true;
 
     /**
@@ -131,41 +137,5 @@ public final class HttpActionHelper {
         buffer.append("</body>\n");
         buffer.append("</html>\n");
         return buffer.toString();
-    }
-
-    /**
-     * <p>isUseModernHttpCodes.</p>
-     *
-     * @return a boolean
-     */
-    public static boolean isUseModernHttpCodes() {
-        return useModernHttpCodes;
-    }
-
-    /**
-     * <p>Setter for the field <code>useModernHttpCodes</code>.</p>
-     *
-     * @param useModernHttpCodes a boolean
-     */
-    public static void setUseModernHttpCodes(final boolean useModernHttpCodes) {
-        HttpActionHelper.useModernHttpCodes = useModernHttpCodes;
-    }
-
-    /**
-     * <p>isAlwaysUse401ForUnauthenticated.</p>
-     *
-     * @return a boolean
-     */
-    public static boolean isAlwaysUse401ForUnauthenticated() {
-        return alwaysUse401ForUnauthenticated;
-    }
-
-    /**
-     * <p>Setter for the field <code>alwaysUse401ForUnauthenticated</code>.</p>
-     *
-     * @param alwaysUse401ForUnauthenticated a boolean
-     */
-    public static void setAlwaysUse401ForUnauthenticated(final boolean alwaysUse401ForUnauthenticated) {
-        HttpActionHelper.alwaysUse401ForUnauthenticated = alwaysUse401ForUnauthenticated;
     }
 }

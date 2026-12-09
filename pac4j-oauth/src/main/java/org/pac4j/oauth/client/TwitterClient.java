@@ -2,6 +2,8 @@ package org.pac4j.oauth.client;
 
 import com.github.scribejava.apis.TwitterApi;
 import com.github.scribejava.core.builder.api.DefaultApi10a;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.val;
 import org.pac4j.core.util.HttpActionHelper;
 import org.pac4j.oauth.profile.twitter.TwitterProfileDefinition;
@@ -20,6 +22,8 @@ import java.util.Optional;
  * @author Jerome Leleu
  * @since 1.0.0
  */
+@Getter
+@Setter
 public class TwitterClient extends OAuth10Client {
 
     private boolean alwaysConfirmAuthorization = false;
@@ -86,41 +90,5 @@ public class TwitterClient extends OAuth10Client {
             api = TwitterApi.instance();
         }
         return api;
-    }
-
-    /**
-     * <p>isAlwaysConfirmAuthorization.</p>
-     *
-     * @return a boolean
-     */
-    public boolean isAlwaysConfirmAuthorization() {
-        return this.alwaysConfirmAuthorization;
-    }
-
-    /**
-     * <p>Setter for the field <code>alwaysConfirmAuthorization</code>.</p>
-     *
-     * @param alwaysConfirmAuthorization a boolean
-     */
-    public void setAlwaysConfirmAuthorization(final boolean alwaysConfirmAuthorization) {
-        this.alwaysConfirmAuthorization = alwaysConfirmAuthorization;
-    }
-
-    /**
-     * <p>isIncludeEmail.</p>
-     *
-     * @return a boolean
-     */
-    public boolean isIncludeEmail() {
-        return includeEmail;
-    }
-
-    /**
-     * <p>Setter for the field <code>includeEmail</code>.</p>
-     *
-     * @param includeEmail a boolean
-     */
-    public void setIncludeEmail(final boolean includeEmail) {
-        this.includeEmail = includeEmail;
     }
 }

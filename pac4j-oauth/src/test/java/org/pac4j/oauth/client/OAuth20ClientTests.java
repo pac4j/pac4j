@@ -2,6 +2,8 @@ package org.pac4j.oauth.client;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.pac4j.core.client.Client;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.TechnicalException;
@@ -15,6 +17,8 @@ import org.pac4j.test.util.TestsConstants;
 
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.util.List;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -175,5 +179,60 @@ public final class OAuth20ClientTests implements TestsConstants {
         client.setCallbackUrl(CALLBACK_URL);
         client.setScope(null);
         TestsHelper.initShouldFail(client, "scope cannot be blank");
+    }
+
+    @Test
+    @ResourceLock(Resources.LOCALE)
+    void testScopeNamesInTurkishLocale() {
+        val previous = Locale.getDefault();
+        val display = Locale.getDefault(Locale.Category.DISPLAY);
+        val format = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr"));
+            val qq = new QQClient(KEY, SECRET);
+            val wechat = new WechatClient(KEY, SECRET);
+            wechat.addScope(WechatClient.WechatScope.SNSAPI_USERINFO);
+            val weibo = new WeiboClient(KEY, SECRET);
+            assertAll(
+                () -> assertEquals("get_user_info", initializedScope(qq)),
+                () -> assertEquals("snsapi_userinfo", initializedScope(wechat)),
+                () -> assertEquals("email", initializedScope(weibo)));
+        } finally {
+            Locale.setDefault(previous);
+            Locale.setDefault(Locale.Category.DISPLAY, display);
+            Locale.setDefault(Locale.Category.FORMAT, format);
+        }
+    }
+
+    @Test
+    void testAddsScopesAfterSettingImmutableLists() {
+        val qq = new QQClient(KEY, SECRET);
+        qq.setScopes(List.of(QQClient.QQScope.GET_USER_INFO));
+        val wechat = new WechatClient(KEY, SECRET);
+        wechat.setScopes(List.of(WechatClient.WechatScope.SNSAPI_BASE));
+        assertAll(() -> {
+            qq.addScope(QQClient.QQScope.GET_VIP_INFO);
+            assertEquals("get_user_info,get_vip_info", initializedScope(qq));
+        }, () -> {
+            wechat.addScope(WechatClient.WechatScope.SNSAPI_USERINFO);
+            assertEquals("snsapi_base,snsapi_userinfo", initializedScope(wechat));
+        });
+    }
+
+    private String initializedScope(OAuth20Client client) {
+        client.setCallbackUrl(CALLBACK_URL);
+        client.init();
+        return client.getConfiguration().getScope();
+    }
+
+    @Test
+    void testEmptyScopeListsKeepProviderDefaults() {
+        val qq = new QQClient(KEY, SECRET);
+        qq.setScopes(List.of());
+        val wechat = new WechatClient(KEY, SECRET);
+        wechat.setScopes(List.of());
+        assertNull(initializedScope(qq));
+        assertEquals("snsapi_base", initializedScope(wechat));
+        assertEquals(List.of(WechatClient.WechatScope.SNSAPI_BASE), wechat.getScopes());
     }
 }

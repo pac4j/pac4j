@@ -1,5 +1,7 @@
 package org.pac4j.core.credentials.extractor;
 
+import lombok.Getter;
+import lombok.Setter;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -19,6 +21,8 @@ import java.util.Optional;
  * @author Jerome Leleu
  * @since 1.8.0
  */
+@Getter
+@Setter
 public class HeaderExtractor implements CredentialsExtractor {
 
     private static final String[] AUTHENTICATION_PREFIXES = {HttpConstants.BASIC_HEADER_PREFIX,
@@ -30,60 +34,6 @@ public class HeaderExtractor implements CredentialsExtractor {
     private String prefixHeader;
 
     private boolean trimValue;
-
-    /**
-     * <p>Getter for the field <code>headerName</code>.</p>
-     *
-     * @return a {@link String} object
-     */
-    public String getHeaderName() {
-        return headerName;
-    }
-
-    /**
-     * <p>Setter for the field <code>headerName</code>.</p>
-     *
-     * @param headerName a {@link String} object
-     */
-    public void setHeaderName(String headerName) {
-        this.headerName = headerName;
-    }
-
-    /**
-     * <p>Getter for the field <code>prefixHeader</code>.</p>
-     *
-     * @return a {@link String} object
-     */
-    public String getPrefixHeader() {
-        return prefixHeader;
-    }
-
-    /**
-     * <p>Setter for the field <code>prefixHeader</code>.</p>
-     *
-     * @param prefixHeader a {@link String} object
-     */
-    public void setPrefixHeader(String prefixHeader) {
-        this.prefixHeader = prefixHeader;
-    }
-
-    /**
-     * <p>isTrimValue.</p>
-     *
-     * @return a boolean
-     */
-    public boolean isTrimValue() {
-        return trimValue;
-    }
-
-    /**
-     * <p>Setter for the field <code>trimValue</code>.</p>
-     *
-     * @param trimValue a boolean
-     */
-    public void setTrimValue(boolean trimValue) {
-        this.trimValue = trimValue;
-    }
 
     /**
      * <p>Constructor for HeaderExtractor.</p>

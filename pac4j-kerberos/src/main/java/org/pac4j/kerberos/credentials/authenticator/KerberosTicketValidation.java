@@ -1,5 +1,7 @@
 package org.pac4j.kerberos.credentials.authenticator;
 
+import lombok.Getter;
+import lombok.experimental.Accessors;
 import org.ietf.jgss.GSSContext;
 
 import javax.security.auth.Subject;
@@ -15,8 +17,11 @@ import java.util.Set;
  */
 public class KerberosTicketValidation {
 
+    @Getter
+    @Accessors(fluent = true)
     private final String username;
     private final byte[] responseToken;
+    @Getter
     private final GSSContext gssContext;
     private final String servicePrincipal;
 
@@ -40,30 +45,12 @@ public class KerberosTicketValidation {
     }
 
     /**
-     * <p>username.</p>
-     *
-     * @return a {@link String} object
-     */
-    public String username() {
-        return username;
-    }
-
-    /**
      * <p>responseToken.</p>
      *
      * @return a copy of the response token, or {@code null} if none was generated
      */
     public byte[] responseToken() {
         return responseToken != null ? responseToken.clone() : null;
-    }
-
-    /**
-     * <p>Getter for the field <code>gssContext</code>.</p>
-     *
-     * @return a GSSContext object
-     */
-    public GSSContext getGssContext() {
-        return gssContext;
     }
 
     /**

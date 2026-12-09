@@ -1,5 +1,7 @@
 package org.pac4j.core.util;
 
+import lombok.Getter;
+import lombok.Setter;
 import lombok.val;
 import org.pac4j.core.context.HttpConstants;
 
@@ -20,8 +22,12 @@ import java.util.Map;
  */
 public final class HttpUtils {
 
+    @Getter
+    @Setter
     private static int connectTimeout = HttpConstants.DEFAULT_CONNECT_TIMEOUT;
 
+    @Getter
+    @Setter
     private static int readTimeout = HttpConstants.DEFAULT_READ_TIMEOUT;
 
     private HttpUtils() {
@@ -162,41 +168,5 @@ public final class HttpUtils {
         if (connection != null) {
             connection.disconnect();
         }
-    }
-
-    /**
-     * <p>Getter for the field <code>connectTimeout</code>.</p>
-     *
-     * @return a int
-     */
-    public static int getConnectTimeout() {
-        return connectTimeout;
-    }
-
-    /**
-     * <p>Setter for the field <code>connectTimeout</code>.</p>
-     *
-     * @param connectTimeout a int
-     */
-    public static void setConnectTimeout(final int connectTimeout) {
-        HttpUtils.connectTimeout = connectTimeout;
-    }
-
-    /**
-     * <p>Getter for the field <code>readTimeout</code>.</p>
-     *
-     * @return a int
-     */
-    public static int getReadTimeout() {
-        return readTimeout;
-    }
-
-    /**
-     * <p>Setter for the field <code>readTimeout</code>.</p>
-     *
-     * @param readTimeout a int
-     */
-    public static void setReadTimeout(final int readTimeout) {
-        HttpUtils.readTimeout = readTimeout;
     }
 }

@@ -1,11 +1,14 @@
 package org.pac4j.oauth.client;
 
+import lombok.Getter;
 import org.pac4j.oauth.profile.wechat.WechatProfileCreator;
 import org.pac4j.oauth.profile.wechat.WechatProfileDefinition;
 import org.pac4j.scribe.builder.api.WechatApi20;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * <p>This class is the OAuth client to authenticate users in Tencent Wechat.</p>
@@ -31,8 +34,8 @@ public class WechatClient extends OAuth20Client {
         SNSAPI_USERINFO
     }
 
+    @Getter
     protected List<WechatScope> scopes;
-
 
     /**
      * <p>Constructor for WechatClient.</p>
@@ -69,31 +72,10 @@ public class WechatClient extends OAuth20Client {
      * @return a {@link String} object
      */
     protected String getOAuthScope() {
-        StringBuilder builder = null;
         if (scopes == null || scopes.isEmpty()) {
-            scopes = new ArrayList<>();
-            scopes.add(WechatScope.SNSAPI_BASE);
+            scopes = new ArrayList<>(List.of(WechatScope.SNSAPI_BASE));
         }
-        if (scopes != null) {
-            for (var value : scopes) {
-                if (builder == null) {
-                    builder = new StringBuilder();
-                } else {
-                    builder.append(",");
-                }
-                builder.append(value.toString().toLowerCase());
-            }
-        }
-        return builder == null ? null : builder.toString();
-    }
-
-    /**
-     * <p>Getter for the field <code>scopes</code>.</p>
-     *
-     * @return a {@link List} object
-     */
-    public List<WechatScope> getScopes() {
-        return scopes;
+        return scopes.stream().map(scope -> scope.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(","));
     }
 
     /**
@@ -102,7 +84,7 @@ public class WechatClient extends OAuth20Client {
      * @param scopes a {@link List} object
      */
     public void setScopes(List<WechatScope> scopes) {
-        this.scopes = scopes;
+        this.scopes = scopes == null ? null : new ArrayList<>(scopes);
     }
 
     /**

@@ -4,6 +4,11 @@ import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.pac4j.core.context.CallContext;
+import org.pac4j.core.exception.http.FoundAction;
+import org.pac4j.core.logout.CasLogoutActionBuilder;
+import org.pac4j.test.context.MockWebContext;
+import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.oauth.profile.casoauthwrapper.CasOAuthWrapperProfileDefinition;
 
@@ -12,7 +17,7 @@ import java.io.StringWriter;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests the profile parsing from the {@link CasOAuthWrapperClient}.
@@ -21,6 +26,33 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @since 1.9.2
  */
 public final class CasOAuthWrapperClientTests implements TestsConstants {
+
+    @Test
+    void updatesLogoutUrlOnReinit() {
+        val client = new CasOAuthWrapperClient(KEY, SECRET, "https://cas.example/oauth2");
+        client.setCallbackUrl(CALLBACK_URL);
+        client.setCasLogoutUrl("https://cas.example/logout");
+        val context = new CallContext(MockWebContext.create(), new MockSessionStore());
+        val first = (FoundAction) client.getLogoutAction(context, null, null).orElseThrow();
+        assertEquals("https://cas.example/logout", first.getLocation());
+
+        client.setCasLogoutUrl("https://cas.example/new/logout");
+        client.reinit();
+        val second = (FoundAction) client.getLogoutAction(context, null, null).orElseThrow();
+        assertEquals("https://cas.example/new/logout", second.getLocation());
+    }
+
+    @Test
+    void keepsExplicitLogoutActionBuilderOnReinit() {
+        val client = new CasOAuthWrapperClient(KEY, SECRET, "https://cas.example/oauth2");
+        client.setCallbackUrl(CALLBACK_URL);
+        client.init();
+        val custom = new CasLogoutActionBuilder("https://app.example/logout", "return");
+        client.setLogoutActionBuilder(custom);
+        client.setCasLogoutUrl("https://cas.example/logout");
+        client.reinit();
+        assertSame(custom, client.getLogoutActionBuilder());
+    }
 
     @Test
     public void testParsingAttributesCASServerV4_2AndBefore() throws IOException {

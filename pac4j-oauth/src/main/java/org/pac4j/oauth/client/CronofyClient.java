@@ -1,5 +1,7 @@
 package org.pac4j.oauth.client;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oauth.profile.cronofy.CronofyProfileCreator;
 import org.pac4j.oauth.profile.cronofy.CronofyProfileDefinition;
@@ -11,6 +13,8 @@ import org.pac4j.scribe.builder.api.CronofyApi20;
  * @author Jerome LELEU
  * @since 5.3.1
  */
+@Getter
+@Setter
 public class CronofyClient extends OAuth20Client {
 
     private String sdkIdentifier = Pac4jConstants.EMPTY_STRING;
@@ -44,41 +48,5 @@ public class CronofyClient extends OAuth20Client {
         setProfileCreatorIfUndefined(new CronofyProfileCreator(configuration, this));
 
         super.internalInit(forceReinit);
-    }
-
-    /**
-     * <p>Getter for the field <code>scope</code>.</p>
-     *
-     * @return a {@link String} object
-     */
-    public String getScope() {
-        return scope;
-    }
-
-    /**
-     * <p>Setter for the field <code>scope</code>.</p>
-     *
-     * @param scope a {@link String} object
-     */
-    public void setScope(final String scope) {
-        this.scope = scope;
-    }
-
-    /**
-     * <p>Getter for the field <code>sdkIdentifier</code>.</p>
-     *
-     * @return a {@link String} object
-     */
-    public String getSdkIdentifier() {
-        return sdkIdentifier;
-    }
-
-    /**
-     * <p>Setter for the field <code>sdkIdentifier</code>.</p>
-     *
-     * @param sdkIdentifier a {@link String} object
-     */
-    public void setSdkIdentifier(final String sdkIdentifier) {
-        this.sdkIdentifier = sdkIdentifier;
     }
 }

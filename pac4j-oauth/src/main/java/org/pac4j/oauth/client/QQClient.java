@@ -1,11 +1,14 @@
 package org.pac4j.oauth.client;
 
+import lombok.Getter;
 import org.pac4j.oauth.profile.qq.QQProfileCreator;
 import org.pac4j.oauth.profile.qq.QQProfileDefinition;
 import org.pac4j.scribe.builder.api.QQApi20;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * <p>This class is the OAuth client to authenticate users in Tencent QQ Connect.</p>
@@ -52,9 +55,8 @@ public class QQClient extends OAuth20Client {
         GET_TENPAY_ADDR
     }
 
-
+    @Getter
     protected List<QQScope> scopes;
-
 
     /**
      * <p>Constructor for QQClient.</p>
@@ -86,30 +88,11 @@ public class QQClient extends OAuth20Client {
     }
 
     private String getOAuthScope() {
-        StringBuilder builder = null;
-        if (scopes != null) {
-            for (var value : scopes) {
-                if (builder == null) {
-                    builder = new StringBuilder();
-                } else {
-                    builder.append(",");
-                }
-                builder.append(value.toString().toLowerCase());
-            }
-        } else {
-            builder = new StringBuilder();
-            builder.append(QQScope.GET_USER_INFO.toString().toLowerCase());
+        if (scopes == null) {
+            return QQScope.GET_USER_INFO.name().toLowerCase(Locale.ROOT);
         }
-        return builder == null ? null : builder.toString();
-    }
-
-    /**
-     * <p>Getter for the field <code>scopes</code>.</p>
-     *
-     * @return a {@link List} object
-     */
-    public List<QQScope> getScopes() {
-        return scopes;
+        return scopes.isEmpty() ? null
+            : scopes.stream().map(scope -> scope.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(","));
     }
 
     /**
@@ -118,7 +101,7 @@ public class QQClient extends OAuth20Client {
      * @param scopes a {@link List} object
      */
     public void setScopes(List<QQScope> scopes) {
-        this.scopes = scopes;
+        this.scopes = scopes == null ? null : new ArrayList<>(scopes);
     }
 
     /**

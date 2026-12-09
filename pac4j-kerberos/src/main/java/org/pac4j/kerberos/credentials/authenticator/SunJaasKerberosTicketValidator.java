@@ -1,5 +1,6 @@
 package org.pac4j.kerberos.credentials.authenticator;
 
+import lombok.Setter;
 import org.ietf.jgss.*;
 import org.pac4j.core.exception.BadCredentialsException;
 import org.pac4j.core.exception.TechnicalException;
@@ -38,10 +39,52 @@ import java.util.Set;
  */
 public class SunJaasKerberosTicketValidator extends InitializableObject implements KerberosTicketValidator {
 
+    /**
+     * The service principal of the application.
+     * For web apps this is <code>HTTP/full-qualified-domain-name@DOMAIN</code>.
+     * The keytab must contain the key for this principal.
+     *
+     * @param servicePrincipal service principal to use
+     * @see #setKeyTabLocation(Resource)
+     */
+    @Setter
     private String servicePrincipal;
+
+    /**
+     * <p>The location of the keytab. You can use the normal Resource
+     * prefixes like <code>file:</code> or <code>classpath:</code>, but as the
+     * file is later on read by JAAS, we cannot guarantee that <code>classpath</code>
+     * works in every environment, esp. not in Java EE application servers. You
+     * should use <code>file:</code> there.
+     * <p>
+     * This file also needs special protection, which is another reason to
+     * not include it in the classpath but rather use <code>file:/etc/http.keytab</code>
+     * for example.
+     *
+     * @param keyTabLocation The location where the keytab resides
+     */
+    @Setter
     private Resource keyTabLocation;
+
     private Subject serviceSubject;
+
+    /**
+     * Determines whether to hold on to the {@link GSSContext GSS security context} or
+     * otherwise {@link GSSContext#dispose() dispose} of it immediately (the default behaviour).
+     * <p>Holding on to the GSS context allows decrypt and encrypt operations for subsequent
+     * interactions with the principal.
+     *
+     * @param holdOnToGSSContext true if should hold on to context
+     */
+    @Setter
     private boolean holdOnToGSSContext;
+
+    /**
+     * Enables the debug mode of the JAAS Kerberos login module.
+     *
+     * @param debug default is false
+     */
+    @Setter
     private boolean debug = false;
 
     /** {@inheritDoc} */
@@ -106,56 +149,6 @@ public class SunJaasKerberosTicketValidator extends InitializableObject implemen
             }
         }
         return keyTabLocationAsString;
-    }
-
-    /**
-     * The service principal of the application.
-     * For web apps this is <code>HTTP/full-qualified-domain-name@DOMAIN</code>.
-     * The keytab must contain the key for this principal.
-     *
-     * @param servicePrincipal service principal to use
-     * @see #setKeyTabLocation(Resource)
-     */
-    public void setServicePrincipal(String servicePrincipal) {
-        this.servicePrincipal = servicePrincipal;
-    }
-
-    /**
-     * <p>The location of the keytab. You can use the normal Resource
-     * prefixes like <code>file:</code> or <code>classpath:</code>, but as the
-     * file is later on read by JAAS, we cannot guarantee that <code>classpath</code>
-     * works in every environment, esp. not in Java EE application servers. You
-     * should use <code>file:</code> there.
-     * <p>
-     * This file also needs special protection, which is another reason to
-     * not include it in the classpath but rather use <code>file:/etc/http.keytab</code>
-     * for example.
-     *
-     * @param keyTabLocation The location where the keytab resides
-     */
-    public void setKeyTabLocation(Resource keyTabLocation) {
-        this.keyTabLocation = keyTabLocation;
-    }
-
-    /**
-     * Enables the debug mode of the JAAS Kerberos login module.
-     *
-     * @param debug default is false
-     */
-    public void setDebug(boolean debug) {
-        this.debug = debug;
-    }
-
-    /**
-     * Determines whether to hold on to the {@link GSSContext GSS security context} or
-     * otherwise {@link GSSContext#dispose() dispose} of it immediately (the default behaviour).
-     * <p>Holding on to the GSS context allows decrypt and encrypt operations for subsequent
-     * interactions with the principal.
-     *
-     * @param holdOnToGSSContext true if should hold on to context
-     */
-    public void setHoldOnToGSSContext(boolean holdOnToGSSContext) {
-        this.holdOnToGSSContext = holdOnToGSSContext;
     }
 
     /**
