@@ -20,6 +20,22 @@ import java.util.*;
 public final class CommonHelper {
 
     /**
+     * Attach the caught exception as the cause and restore the thread's interrupt flag if it was interrupted.
+     *
+     * @param <T> the type of the exception to propagate
+     * @param exception the new exception whose cause has not yet been initialized
+     * @param cause the exception caught by the current thread
+     * @return the supplied exception with its cause attached
+     */
+    public static <T extends Exception> T withCauseAndRestoreInterrupt(final T exception, final Exception cause) {
+        exception.initCause(cause);
+        if (cause instanceof InterruptedException) {
+            Thread.currentThread().interrupt();
+        }
+        return exception;
+    }
+
+    /**
      * Compare two String to see if they are equals ignoring the case and the blank spaces (both null is ok).
      *
      * @param s1 string

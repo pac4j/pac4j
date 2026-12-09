@@ -19,6 +19,7 @@ import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import org.pac4j.core.util.CommonHelper;
 import org.pac4j.openid4vp.config.CredentialFormat;
 import org.pac4j.openid4vp.config.OpenId4VpConfiguration;
 import org.pac4j.openid4vp.exceptions.OpenId4VpException;
@@ -190,11 +191,8 @@ public class SdJwtVcVerifier extends AbstractCredentialVerifier {
         } catch (final OpenId4VpException e) {
             throw e;
         } catch (final Exception e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
             LOGGER.debug("SD-JWT VC verification rejected", e);
-            throw new OpenId4VpException("SD-JWT VC verification failed", e);
+            throw CommonHelper.withCauseAndRestoreInterrupt(new OpenId4VpException("SD-JWT VC verification failed"), e);
         }
     }
 

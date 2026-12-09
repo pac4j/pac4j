@@ -91,11 +91,11 @@ abstract class OAuthProfileCreator implements ProfileCreator {
         val service = this.configuration.buildService(context, client);
         val body = sendRequestForData(service, accessToken, profileUrl, profileDefinition.getProfileVerb());
         if (body == null) {
-            throw new HttpCommunicationException("No data found for accessToken: " + accessToken);
+            throw new HttpCommunicationException("No data found for OAuth profile");
         }
-        final UserProfile profile = configuration.getProfileDefinition().extractUserProfile(body);
+        final UserProfile profile = profileDefinition.extractUserProfile(body);
         addTokenToProfile(profile, accessToken);
-        return Optional.of(profile);
+        return Optional.ofNullable(profile);
     }
 
     /**
@@ -111,21 +111,18 @@ abstract class OAuthProfileCreator implements ProfileCreator {
         val t0 = System.currentTimeMillis();
         val request = createOAuthRequest(dataUrl, verb);
         signRequest(service, accessToken, request);
-        final String body;
-        final int code;
-        try {
-            var response = service.execute(request);
-            code = response.getCode();
-            body = response.getBody();
+        try (val response = service.execute(request)) {
+            val code = response.getCode();
+            val body = response.getBody();
+            logger.debug("OAuth profile request took {} ms", System.currentTimeMillis() - t0);
+            if (code != 200) {
+                throw new HttpCommunicationException(code, body);
+            }
+            return body;
         } catch (final IOException | InterruptedException | ExecutionException e) {
-            throw new HttpCommunicationException("Error getting body: " + e.getMessage());
+            throw CommonHelper.withCauseAndRestoreInterrupt(
+                new HttpCommunicationException("Error getting body: " + e.getMessage()), e);
         }
-        val t1 = System.currentTimeMillis();
-        logger.debug("Request took: " + (t1 - t0) + " ms for: " + dataUrl);
-        if (code != 200) {
-            throw new HttpCommunicationException(code, body);
-        }
-        return body;
     }
 
     /**
