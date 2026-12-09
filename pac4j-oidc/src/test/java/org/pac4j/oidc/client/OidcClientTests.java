@@ -1,0 +1,134 @@
+package org.pac4j.oidc.client;
+
+import com.nimbusds.jose.util.ResourceRetriever;
+import com.nimbusds.oauth2.sdk.AccessTokenResponse;
+import com.nimbusds.oauth2.sdk.token.BearerAccessToken;
+import com.nimbusds.oauth2.sdk.token.RefreshToken;
+import com.nimbusds.oauth2.sdk.token.Tokens;
+import com.nimbusds.openid.connect.sdk.federation.registration.ClientRegistrationType;
+import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
+import lombok.val;
+import org.junit.jupiter.api.Test;
+import org.pac4j.core.context.CallContext;
+import org.pac4j.oidc.authorization.generator.KeycloakRolesAuthorizationGenerator;
+import org.pac4j.oidc.config.AzureAd2OidcConfiguration;
+import org.pac4j.oidc.config.KeycloakOidcConfiguration;
+import org.pac4j.oidc.config.OidcConfiguration;
+import org.pac4j.oidc.credentials.OidcCredentials;
+import org.pac4j.oidc.federation.config.OidcFederationProperties;
+import org.pac4j.oidc.federation.entity.DefaultEntityConfigurationGenerator;
+import org.pac4j.oidc.federation.entity.EntityConfigurationGenerator;
+import org.pac4j.oidc.metadata.IOidcOpMetadataResolver;
+import org.pac4j.oidc.metadata.registration.FederationClientRegister;
+import org.pac4j.oidc.profile.OidcProfile;
+import org.pac4j.test.context.MockWebContext;
+import org.pac4j.test.context.session.MockSessionStore;
+
+import java.net.URI;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * Tests OIDC client initialization, federation defaults and session profile renewal.
+ *
+ * @author Jerome Leleu
+ * @since 7.0.0
+ */
+class OidcClientTests {
+
+    private static final String CALLBACK = "https://rp.example.org/callback";
+
+    @Test
+    void installsTheDefaultEntityGeneratorWhenSettingTheConfiguration() {
+        val client = new OidcClient();
+        val config = new OidcConfiguration();
+        client.setConfiguration(config);
+        assertInstanceOf(DefaultEntityConfigurationGenerator.class, config.getFederation().getEntityConfigurationGenerator());
+        val custom = mock(EntityConfigurationGenerator.class);
+        config.getFederation().setEntityConfigurationGenerator(custom);
+        client.setConfiguration(config);
+        assertSame(custom, config.getFederation().getEntityConfigurationGenerator());
+    }
+
+    @Test
+    void automaticFederationRegistrationUsesTheCallbackAsTheDefaultEntityId() {
+        val metadata = mock(OIDCProviderMetadata.class);
+        when(metadata.getClientRegistrationTypes()).thenReturn(List.of(ClientRegistrationType.AUTOMATIC));
+        val config = new OidcConfiguration() {
+            @Override
+            protected IOidcOpMetadataResolver createNewOpMetadataResolver() {
+                new FederationClientRegister().register(this, metadata, null);
+                return mock(IOidcOpMetadataResolver.class);
+            }
+        };
+        config.getFederation().setTargetOp("https://op.example.org");
+        val client = new OidcClient(config);
+        client.setCallbackUrl(CALLBACK);
+        client.init();
+        assertEquals(CALLBACK, config.getClientId());
+    }
+
+    @Test
+    void keepsTheDefaultAndIndependentKeycloakRoleGeneratorsInOrderOnReinit() {
+        val config = mock(KeycloakOidcConfiguration.class);
+        when(config.getFederation()).thenReturn(new OidcFederationProperties());
+        when(config.getClientId()).thenReturn("application");
+        val client = new KeycloakOidcClient(config);
+        client.setCallbackUrl(CALLBACK);
+        val otherResource = new KeycloakRolesAuthorizationGenerator(config).setClientId("reporting");
+        client.addAuthorizationGenerator(otherResource);
+        client.init();
+        val defaults = assertInstanceOf(KeycloakRolesAuthorizationGenerator.class, client.getAuthorizationGenerators().getLast());
+        assertNotSame(otherResource, defaults);
+        assertEquals("application", defaults.getClientId());
+
+        when(config.getClientId()).thenReturn("renamed");
+        client.reinit();
+        assertEquals(List.of(otherResource, defaults), client.getAuthorizationGenerators());
+        assertEquals("renamed", defaults.getClientId());
+        assertEquals("reporting", otherResource.getClientId());
+    }
+
+    @Test
+    void keepsAnExplicitAzureResourceRetriever() {
+        val config = new AzureAd2OidcConfiguration();
+        config.setClientId("application");
+        config.setOpMetadataResolver(mock(IOidcOpMetadataResolver.class));
+        val retriever = mock(ResourceRetriever.class);
+        config.setResourceRetriever(retriever);
+        val client = new AzureAd2Client(config);
+        client.setCallbackUrl(CALLBACK);
+        client.init();
+        assertSame(retriever, config.getResourceRetriever());
+    }
+
+    @Test
+    void renewsAStoredProfileOnTheFirstRequest() throws Exception {
+        val config = spy(new OidcConfiguration());
+        config.setClientId("application");
+        val metadata = mock(OIDCProviderMetadata.class);
+        when(metadata.getTokenEndpointURI()).thenReturn(URI.create("https://op.example.org/token"));
+        val resolver = mock(IOidcOpMetadataResolver.class);
+        when(resolver.load()).thenReturn(metadata);
+        config.setOpMetadataResolver(resolver);
+        val tokenResponse = new AccessTokenResponse(new Tokens(new BearerAccessToken("renewed"), null)).toHTTPResponse();
+        doReturn(tokenResponse).when(config).send(any(), any());
+
+        val client = new OidcClient(config);
+        client.setCallbackUrl(CALLBACK);
+        client.setProfileCreator((context, credentials) -> {
+            val renewed = new OidcProfile();
+            renewed.setAccessToken(((OidcCredentials) credentials).toAccessToken());
+            return Optional.of(renewed);
+        });
+        val profile = new OidcProfile();
+        profile.setRefreshToken(new RefreshToken("stored"));
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+
+        val renewed = (OidcProfile) client.renewUserProfile(ctx, profile).orElseThrow();
+        assertEquals("renewed", renewed.getAccessToken().getValue());
+    }
+}

@@ -53,7 +53,9 @@ public class AzureAd2Client extends OidcClient {
     /** {@inheritDoc} */
     @Override
     protected void internalInit(final boolean forceReinit) {
-        getConfiguration().setResourceRetriever(new AzureAdResourceRetriever());
+        if (getConfiguration().getResourceRetriever() == null) {
+            getConfiguration().setResourceRetriever(new AzureAdResourceRetriever());
+        }
         setProfileCreatorIfUndefined(new AzureAdProfileCreator(getConfiguration(), this));
 
         super.internalInit(forceReinit);

@@ -21,6 +21,8 @@ import org.pac4j.oidc.profile.keycloak.KeycloakOidcProfile;
  */
 public class KeycloakOidcClient extends OidcClient {
 
+    private final KeycloakRolesAuthorizationGenerator defaultRolesGenerator = new KeycloakRolesAuthorizationGenerator();
+
     /**
      * <p>Constructor for KeycloakOidcClient.</p>
      */
@@ -43,8 +45,11 @@ public class KeycloakOidcClient extends OidcClient {
         profileCreator.setProfileDefinition(new OidcProfileDefinition(x -> new KeycloakOidcProfile()));
         setProfileCreatorIfUndefined(profileCreator);
 
-        addAuthorizationGenerator(new KeycloakRolesAuthorizationGenerator(getConfiguration()));
-
         super.internalInit(forceReinit);
+
+        defaultRolesGenerator.setConfiguration(getConfiguration()).setClientId(getConfiguration().getClientId());
+        if (!getAuthorizationGenerators().contains(defaultRolesGenerator)) {
+            addAuthorizationGenerator(defaultRolesGenerator);
+        }
     }
 }

@@ -48,16 +48,16 @@ public class OidcClient extends IndirectClient {
      */
     public OidcClient(final OidcConfiguration configuration) {
         setConfiguration(configuration);
-        val federation = configuration.getFederation();
-        if (federation.getEntityConfigurationGenerator() == null) {
-            federation.setEntityConfigurationGenerator(new DefaultEntityConfigurationGenerator(this));
-        }
     }
 
     public void setConfiguration(final OidcConfiguration configuration) {
         assertNotNull("configuration", configuration);
         this.configuration = configuration;
         this.configuration.setOidcClient(this);
+        val federation = configuration.getFederation();
+        if (federation.getEntityConfigurationGenerator() == null) {
+            federation.setEntityConfigurationGenerator(new DefaultEntityConfigurationGenerator(this));
+        }
     }
 
     /** {@inheritDoc} */
@@ -77,12 +77,11 @@ public class OidcClient extends IndirectClient {
         setLogoutProcessorIfUndefined(new OidcLogoutProcessor(configuration, findSessionLogoutHandler()));
         setLogoutActionBuilderIfUndefined(new OidcLogoutActionBuilder(configuration));
 
-        configuration.init(this.getClass().getSimpleName(), forceReinit);
-
         val federation = configuration.getFederation();
         if (federation.getEntityId() == null) {
             federation.setEntityId(callbackUrl);
         }
+        configuration.init(this.getClass().getSimpleName(), forceReinit);
     }
 
     /** {@inheritDoc} */
@@ -91,6 +90,7 @@ public class OidcClient extends IndirectClient {
         val oidcProfile = (OidcProfile) profile;
         val refreshToken = oidcProfile.getRefreshToken();
         if (refreshToken != null) {
+            init();
             val credentials = new OidcCredentials();
             credentials.setRefreshTokenObject(refreshToken);
             val authenticator = (OidcAuthenticator)getAuthenticator();
