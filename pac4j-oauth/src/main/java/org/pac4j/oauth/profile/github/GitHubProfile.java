@@ -1,10 +1,15 @@
 package org.pac4j.oauth.profile.github;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.val;
+import org.pac4j.core.profile.converter.Converters;
+import org.pac4j.oauth.profile.JsonHelper;
+import org.pac4j.oauth.profile.OAuth20Profile;
+
 import java.io.Serial;
 import java.net.URI;
 import java.util.Date;
-
-import org.pac4j.oauth.profile.OAuth20Profile;
+import java.util.Map;
 
 /**
  * <p>This class is the user profile for GitHub with appropriate getters.</p>
@@ -13,6 +18,9 @@ import org.pac4j.oauth.profile.OAuth20Profile;
  * @author Jerome Leleu
  * @since 1.1.0
  */
+@JsonIgnoreProperties(value = {"company", "following", "blog", "publicRepos", "publicGists", "diskUsage", "collaborators",
+    "plan", "ownedPrivateRepos", "totalPrivateRepos", "privateGists", "followers", "createdAt", "updatedAt", "type",
+    "gravatarId", "url", "hireable", "bio"}, allowGetters = true)
 public class GitHubProfile extends OAuth20Profile {
 
     @Serial
@@ -33,13 +41,13 @@ public class GitHubProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public URI getPictureUrl() {
-        return (URI) getAttribute(GitHubProfileDefinition.AVATAR_URL);
+        return (URI) Converters.URL.convert(getAttribute(GitHubProfileDefinition.AVATAR_URL));
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getProfileUrl() {
-        return (URI) getAttribute(GitHubProfileDefinition.HTML_URL);
+        return (URI) Converters.URL.convert(getAttribute(GitHubProfileDefinition.HTML_URL));
     }
 
     /**
@@ -111,7 +119,8 @@ public class GitHubProfile extends OAuth20Profile {
      * @return a {@link GitHubPlan} object
      */
     public GitHubPlan getPlan() {
-        return (GitHubPlan) getAttribute(GitHubProfileDefinition.PLAN);
+        val plan = getAttribute(GitHubProfileDefinition.PLAN);
+        return plan instanceof Map ? JsonHelper.getMapper().convertValue(plan, GitHubPlan.class) : (GitHubPlan) plan;
     }
 
     /**
@@ -156,7 +165,7 @@ public class GitHubProfile extends OAuth20Profile {
      * @return a {@link Date} object
      */
     public Date getCreatedAt() {
-        return (Date) getAttribute(GitHubProfileDefinition.CREATED_AT);
+        return getAttributeAsDate(GitHubProfileDefinition.CREATED_AT);
     }
 
     /**
@@ -165,7 +174,7 @@ public class GitHubProfile extends OAuth20Profile {
      * @return a {@link Date} object
      */
     public Date getUpdatedAt() {
-        return (Date) getAttribute(GitHubProfileDefinition.UPDATED_AT);
+        return getAttributeAsDate(GitHubProfileDefinition.UPDATED_AT);
     }
 
     /**
