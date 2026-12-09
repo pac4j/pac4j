@@ -1,9 +1,15 @@
 package org.pac4j.oauth.profile.google2;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.val;
+import org.pac4j.core.profile.Gender;
+import org.pac4j.core.profile.converter.Converters;
+import org.pac4j.oauth.profile.JsonHelper;
+import org.pac4j.oauth.profile.OAuth20Profile;
+
 import java.io.Serial;
 import java.net.URI;
-
-import org.pac4j.oauth.profile.OAuth20Profile;
+import java.util.Locale;
 
 /**
  * <p>This class is the user profile for Google (using OAuth protocol version 2) with appropriate getters.</p>
@@ -12,6 +18,7 @@ import org.pac4j.oauth.profile.OAuth20Profile;
  * @author Jerome Leleu
  * @since 1.2.0
  */
+@JsonIgnoreProperties(value = "emailVerified", allowGetters = true)
 public class Google2Profile extends OAuth20Profile {
 
     @Serial
@@ -40,13 +47,34 @@ public class Google2Profile extends OAuth20Profile {
 
     /** {@inheritDoc} */
     @Override
+    public Gender getGender() {
+        val gender = getAttribute(Google2ProfileDefinition.GENDER);
+        return gender instanceof String ? (Gender) Converters.GENDER.convert(gender) : super.getGender();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Locale getLocale() {
+        val value = getAttribute(Google2ProfileDefinition.LOCALE);
+        if (value instanceof String text) {
+            // Jackson writes Java's locale representation, including scripts and variants.
+            val locale = JsonHelper.getMapper().convertValue(text, Locale.class);
+            if (locale != null && locale.equals(Locale.forLanguageTag(locale.toLanguageTag()))) {
+                return locale;
+            }
+        }
+        return (Locale) Converters.LOCALE.convert(value);
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public URI getPictureUrl() {
-        return (URI) getAttribute(Google2ProfileDefinition.PICTURE);
+        return (URI) Converters.URL.convert(getAttribute(Google2ProfileDefinition.PICTURE));
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getProfileUrl() {
-        return (URI) getAttribute(Google2ProfileDefinition.PROFILE);
+        return (URI) Converters.URL.convert(getAttribute(Google2ProfileDefinition.PROFILE));
     }
 }
