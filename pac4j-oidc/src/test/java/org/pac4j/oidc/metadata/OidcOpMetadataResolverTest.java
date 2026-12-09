@@ -2,12 +2,15 @@ package org.pac4j.oidc.metadata;
 
 import com.nimbusds.oauth2.sdk.auth.ClientAuthentication;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
+import com.nimbusds.oauth2.sdk.auth.JWTAuthentication;
+import com.nimbusds.oauth2.sdk.id.JWTID;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.oidc.config.OidcConfiguration;
+import org.pac4j.oidc.config.method.ClientSecretJwtClientAuthnMethodConfig;
 import org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig;
 
 import java.net.URISyntaxException;
@@ -99,17 +102,40 @@ public class OidcOpMetadataResolverTest extends OidcOpMetadataResolverTestBase {
             List.of(ClientAuthenticationMethod.PRIVATE_KEY_JWT));
 
         ClientAuthentication authentication = metadataResolver.getClientAuthenticationTokenEndpoint();
+        var tokenId = assertIssuerAudience(authentication);
+        var parId = assertIssuerAudience(metadataResolver.getClientAuthenticationPAREndpoint());
         ClientAuthentication authenticationBeforeExp = metadataResolver.getClientAuthenticationTokenEndpoint();
         // Gets client auth 2 times, must be the same
         assertEquals(authentication, authenticationBeforeExp);
 
         Thread.sleep(2200);
         ClientAuthentication authenticationAfterExp = metadataResolver.getClientAuthenticationTokenEndpoint();
+        assertNotEquals(tokenId, assertIssuerAudience(authenticationAfterExp));
+        assertNotEquals(parId, assertIssuerAudience(metadataResolver.getClientAuthenticationPAREndpoint()));
         // After Expiration the token must be recreated
         assertNotEquals(authentication, authenticationAfterExp);
         Thread.sleep(500);
         // After smaller timeout the token should be the same
         ClientAuthentication authenticationAfterExp2 = metadataResolver.getClientAuthenticationTokenEndpoint();
         assertEquals(authenticationAfterExp, authenticationAfterExp2);
+    }
+
+    @Test
+    public void shouldCreateFreshClientSecretAssertionsForTheIssuerAtBothEndpoints() throws URISyntaxException {
+        var configuration = getOidcConfiguration(Set.of(ClientAuthenticationMethod.CLIENT_SECRET_JWT), null);
+        configuration.setSecret("12345678901234567890123456789012");
+        configuration.setClientSecretJwtClientAuthnMethodConfig(new ClientSecretJwtClientAuthnMethodConfig());
+        var resolver = getStaticMetadataResolverWithTokenEndPoint(configuration, List.of(ClientAuthenticationMethod.CLIENT_SECRET_JWT));
+
+        var tokenId = assertIssuerAudience(resolver.getClientAuthenticationTokenEndpoint());
+        var parId = assertIssuerAudience(resolver.getClientAuthenticationPAREndpoint());
+        assertNotEquals(tokenId, assertIssuerAudience(resolver.getClientAuthenticationTokenEndpoint()));
+        assertNotEquals(parId, assertIssuerAudience(resolver.getClientAuthenticationPAREndpoint()));
+    }
+
+    private JWTID assertIssuerAudience(final ClientAuthentication authentication) {
+        var jwt = assertInstanceOf(JWTAuthentication.class, authentication);
+        assertEquals(ISSUER, jwt.getClientAssertion().getPayload().toJSONObject().get("aud"));
+        return jwt.getJWTAuthenticationClaimsSet().getJWTID();
     }
 }

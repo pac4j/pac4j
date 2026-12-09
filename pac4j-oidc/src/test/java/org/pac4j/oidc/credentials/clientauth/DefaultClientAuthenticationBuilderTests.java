@@ -3,11 +3,15 @@ package org.pac4j.oidc.credentials.clientauth;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
 import com.nimbusds.oauth2.sdk.auth.ClientSecretBasic;
+import com.nimbusds.oauth2.sdk.auth.ClientSecretJWT;
 import com.nimbusds.oauth2.sdk.auth.PrivateKeyJWT;
+import com.nimbusds.oauth2.sdk.id.Audience;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.oidc.config.OidcConfiguration;
@@ -17,6 +21,7 @@ import org.pac4j.oidc.exceptions.OidcUnsupportedClientAuthMethodException;
 
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -69,6 +74,33 @@ public final class DefaultClientAuthenticationBuilderTests {
         """;
 
     @Test
+    public void testExplicitNoneUsesPublicClientAuthentication() throws Exception {
+        val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
+        metadata.setTokenEndpointAuthMethods(List.of(ClientAuthenticationMethod.NONE, ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
+        val configuration = new OidcConfiguration().setClientId("client").setSecret("configured")
+            .setClientAuthenticationMethod(ClientAuthenticationMethod.NONE);
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata);
+        builder.buildClientAuthentication();
+        assertNull(builder.getClientAuthentication());
+
+        configuration.setClientAuthenticationMethod(null).setSupportedClientAuthenticationMethods(Set.of(ClientAuthenticationMethod.NONE));
+        builder.buildClientAuthentication();
+        assertNull(builder.getClientAuthentication());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"none", "private_key_jwt", "client_secret_jwt"})
+    public void testNegotiatesAuthenticationSupportedByClientCredentials(final String method) throws Exception {
+        val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
+        metadata.setTokenEndpointAuthMethods(List.of(ClientAuthenticationMethod.parse(method),
+            ClientAuthenticationMethod.CLIENT_SECRET_BASIC));
+        val configuration = new OidcConfiguration().setClientId("client").setSecret("configured");
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata);
+        builder.buildClientAuthentication();
+        assertInstanceOf(ClientSecretBasic.class, builder.getClientAuthentication());
+    }
+
+    @Test
     public void testBuildClientAuthnClientSecretBasic() throws Exception {
         val configuration = new OidcConfiguration();
         configuration.setClientId("myClient");
@@ -77,7 +109,7 @@ public final class DefaultClientAuthenticationBuilderTests {
 
         val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
 
-        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata);
         builder.buildClientAuthentication();
 
         val auth = builder.getClientAuthentication();
@@ -94,7 +126,7 @@ public final class DefaultClientAuthenticationBuilderTests {
 
         val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
 
-        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata);
         assertThrows(OidcUnsupportedClientAuthMethodException.class, builder::buildClientAuthentication);
     }
 
@@ -106,7 +138,7 @@ public final class DefaultClientAuthenticationBuilderTests {
 
         val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
 
-        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata);
         builder.buildClientAuthentication();
 
         assertEquals(ClientAuthenticationMethod.CLIENT_SECRET_BASIC, builder.getClientAuthentication().getMethod());
@@ -121,7 +153,7 @@ public final class DefaultClientAuthenticationBuilderTests {
 
         val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
 
-        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata);
         val e = assertThrows(OidcUnsupportedClientAuthMethodException.class, () -> {
             builder.buildClientAuthentication();
         });
@@ -138,28 +170,11 @@ public final class DefaultClientAuthenticationBuilderTests {
 
         val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_JWT);
 
-        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata);
         val e = assertThrows(TechnicalException.class, () -> {
             builder.buildClientAuthentication();
         });
         assertEquals("clientSecretJwtConfig cannot be null", e.getMessage());
-    }
-
-    @Test
-    public void testBuildClientAuthnClientSecretJwtWithConfigNoAudience() throws Exception {
-        val configuration = new OidcConfiguration();
-        configuration.setClientId("myClient");
-        configuration.setSecret("mySecret");
-        configuration.setClientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_JWT);
-        configuration.setClientSecretJwtClientAuthnMethodConfig(new ClientSecretJwtClientAuthnMethodConfig(null, JWSAlgorithm.HS256));
-
-        val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_JWT);
-
-        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
-        val e = assertThrows(TechnicalException.class, () -> {
-            builder.buildClientAuthentication();
-        });
-        assertEquals("clientSecretJwtConfig.getAudience() cannot be null", e.getMessage());
     }
 
     @Test
@@ -169,11 +184,11 @@ public final class DefaultClientAuthenticationBuilderTests {
         configuration.setSecret("mySecret");
         configuration.setClientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_JWT);
         configuration.setClientSecretJwtClientAuthnMethodConfig(
-            new ClientSecretJwtClientAuthnMethodConfig(new URI("http://audience"), null));
+            new ClientSecretJwtClientAuthnMethodConfig().setJwsAlgorithm(null));
 
         val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_JWT);
 
-        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata);
         val e = assertThrows(TechnicalException.class, () -> {
             builder.buildClientAuthentication();
         });
@@ -181,23 +196,30 @@ public final class DefaultClientAuthenticationBuilderTests {
     }
 
     @Test
-    public void testBuildClientAuthnClientSecretJwt() throws Exception {
+    @SuppressWarnings("deprecation")
+    public void testLegacyAudienceCannotOverrideIssuerForClientSecretJwt() throws Exception {
         val configuration = new OidcConfiguration();
         configuration.setClientId("myClient");
         configuration.setSecret("12345678901234567890123456789012");
         configuration.setClientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_JWT);
         configuration.setClientSecretJwtClientAuthnMethodConfig(
-            new ClientSecretJwtClientAuthnMethodConfig(new URI("http://audience"), JWSAlgorithm.HS256));
+            new ClientSecretJwtClientAuthnMethodConfig(URI.create("https://op.example.org/token"), JWSAlgorithm.HS256));
 
         val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_JWT);
 
-        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata);
         builder.buildClientAuthentication();
 
-        assertEquals(ClientAuthenticationMethod.CLIENT_SECRET_JWT, builder.getClientAuthentication().getMethod());
+        val first = assertInstanceOf(ClientSecretJWT.class, builder.getClientAuthentication()).getJWTAuthenticationClaimsSet();
+        val second = assertInstanceOf(ClientSecretJWT.class, builder.getClientAuthentication()).getJWTAuthenticationClaimsSet();
+        val expectedAudience = List.of(new Audience(metadata.getIssuer().getValue()));
+        assertEquals(expectedAudience, first.getAudience());
+        assertEquals(expectedAudience, second.getAudience());
+        assertNotEquals(first.getJWTID(), second.getJWTID());
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     public void testGetClientAuthnRenewsExpiredPrivateKeyJwtWhenEnabled(@TempDir Path tempDir) throws Exception {
         val configuration = new OidcConfiguration();
         configuration.setClientId("myClient");
@@ -212,7 +234,8 @@ public final class DefaultClientAuthenticationBuilderTests {
 
         val metadata = OIDCProviderMetadata.parse(METADATA_PRIVATE_KEY_JWT);
 
-        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        val parEndpoint = URI.create("https://op.example.org/par");
+        val builder = new DefaultClientAuthenticationBuilder(configuration, metadata, parEndpoint);
         builder.buildClientAuthentication();
 
         val auth1 = builder.getClientAuthentication();
@@ -229,5 +252,7 @@ public final class DefaultClientAuthenticationBuilderTests {
         val jwtId1 = ((PrivateKeyJWT) auth1).getJWTAuthenticationClaimsSet().getJWTID().toString();
         val jwtId2 = ((PrivateKeyJWT) auth2).getJWTAuthenticationClaimsSet().getJWTID().toString();
         assertNotEquals(jwtId1, jwtId2);
+        val renewedClaims = ((PrivateKeyJWT) auth2).getJWTAuthenticationClaimsSet();
+        assertEquals(List.of(new Audience(metadata.getIssuer().getValue())), renewedClaims.getAudience());
     }
 }

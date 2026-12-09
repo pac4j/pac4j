@@ -1,6 +1,7 @@
 package org.pac4j.oidc.config;
 
 import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.oauth2.sdk.auth.ClientSecretPost;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.store.GuavaStore;
@@ -30,6 +31,20 @@ public class AppleOidcConfigurationTests {
         config.init();
         val metadata = config.getOpMetadataResolver().load();
         assertEquals("https://appleid.apple.com/auth/token", metadata.getTokenEndpointURI().toString());
+    }
+
+    @Test
+    public void testTokenEndpointUsesRenewedAppleSecret() throws Exception {
+        val config = configuration();
+        config.init();
+        val resolver = config.getOpMetadataResolver();
+        val first = assertInstanceOf(ClientSecretPost.class, resolver.getClientAuthenticationTokenEndpoint());
+        assertEquals("first", SignedJWT.parse(first.getClientSecret().getValue()).getHeader().getKeyID());
+
+        config.setPrivateKeyID("second");
+        config.getStore().remove(config.getClientId());
+        val renewed = assertInstanceOf(ClientSecretPost.class, resolver.getClientAuthenticationTokenEndpoint());
+        assertEquals("second", SignedJWT.parse(renewed.getClientSecret().getValue()).getHeader().getKeyID());
     }
 
     @Test

@@ -17,11 +17,11 @@ import org.pac4j.oidc.exceptions.OidcUnsupportedClientAuthMethodException;
 
 import java.net.URI;
 import java.security.PrivateKey;
-import java.security.Provider;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
@@ -49,9 +49,17 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
 
     private final OIDCProviderMetadata metadata;
 
-    private final URI audience;
+    private final AtomicReference<ClientAuthentication> clientAuthenticationRef = new AtomicReference<>();
 
-    private AtomicReference<ClientAuthentication> clientAuthenticationRef = new AtomicReference<>();
+    /**
+     * @deprecated Use {@link #DefaultClientAuthenticationBuilder(OidcConfiguration, OIDCProviderMetadata)}.
+     * The provider issuer supplies the JWT audience.
+     */
+    @Deprecated
+    public DefaultClientAuthenticationBuilder(final OidcConfiguration configuration, final OIDCProviderMetadata metadata,
+                                              final URI audience) {
+        this(configuration, metadata);
+    }
 
     @Override
     public void buildClientAuthentication() {
@@ -60,36 +68,31 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
     }
 
     /**
-     * Gets the clientAuthentication
-     * If the the clientAuthentication is a PrivateKeyJWT, check if it expired
-     * @return In most cases returns clientAuthentication, except for expired PrivateKeyJWT
+     * Returns the authentication for a request, renewing client assertions and rotated secrets as needed.
      */
     @Override
     public ClientAuthentication getClientAuthentication() {
-        // Gets result of super method
-        ClientAuthentication auth = clientAuthenticationRef.get();
-
-        var privateKeyJwtConfig = configuration.getPrivateKeyJwtClientAuthnMethodConfig();
-        if (privateKeyJwtConfig != null
-            && privateKeyJwtConfig.isUseExpiration()
-            && auth instanceof PrivateKeyJWT pvk
-            && isJWTExpired(pvk, privateKeyJwtConfig)) {
-            // We have a private JWT Token configuration and an expired token
-            // recreate expired PrivateKeyJWT tokens
-            val jwsAlgo = privateKeyJwtConfig.getJwsAlgorithm();
-            val privateKey = privateKeyJwtConfig.getPrivateKey();
-            val keyID = privateKeyJwtConfig.getKeyID();
-            val validity = privateKeyJwtConfig.getValidity();
-            try {
-                var newPvk = createPrivateKeyJWT(pvk.getClientID(), this.metadata.getTokenEndpointURI(),
-                    jwsAlgo, privateKey, keyID, validity, null);
-                clientAuthenticationRef.set(newPvk);
-                return newPvk;
-            } catch (final JOSEException e) {
-                throw new OidcException("Cannot renew private key JWT client authentication method", e);
+        val auth = clientAuthenticationRef.get();
+        final String secret;
+        if (auth instanceof ClientSecretJWT) {
+            secret = configuration.getSecret();
+        } else if (auth instanceof PlainClientSecret plain) {
+            secret = configuration.getSecret();
+            if (plain.getClientSecret().getValue().equals(secret)) {
+                return auth;
             }
+        } else if (auth instanceof PrivateKeyJWT jwt) {
+            val config = configuration.getPrivateKeyJwtClientAuthnMethodConfig();
+            if (config == null || !config.isUseExpiration() || !isJWTExpired(jwt, config)) {
+                return auth;
+            }
+            secret = null;
+        } else {
+            return auth;
         }
-        return auth;
+        val renewed = createClientAuthentication(auth.getMethod(), auth.getClientID(), secret);
+        clientAuthenticationRef.set(renewed);
+        return renewed;
     }
 
     /**
@@ -98,70 +101,80 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
      * @return a {@link ClientAuthentication} object
      */
     protected ClientAuthentication computeClientAuthentication() {
-        val _clientID = new ClientID(configuration.getClientId());
-        if (configuration.getSecret() != null || configuration.getPrivateKeyJwtClientAuthnMethodConfig() != null) {
-            // check authentication methods
-            val serverSupportedAuthMethods = this.metadata.getTokenEndpointAuthMethods();
-            val preferredMethod = getPreferredAuthenticationMethod(configuration);
-
-            final ClientAuthenticationMethod chosenMethod;
-            if (!isEmpty(serverSupportedAuthMethods)) {
-                if (preferredMethod != null) {
-                    if (serverSupportedAuthMethods.contains(preferredMethod)) {
-                        chosenMethod = preferredMethod;
-                    } else {
-                        throw new OidcUnsupportedClientAuthMethodException(
-                            "Preferred authentication method (" + preferredMethod + ") not supported "
-                                + "by provider according to provider metadata (" + serverSupportedAuthMethods + ").");
-                    }
-                } else {
-                    chosenMethod = firstSupportedMethod(serverSupportedAuthMethods,
-                        configuration.getSupportedClientAuthenticationMethods());
-                }
-            } else {
-                chosenMethod = preferredMethod != null ? preferredMethod : ClientAuthenticationMethod.getDefault();
-                LOGGER.info("Provider metadata does not provide Token endpoint authentication methods. Using: {}",
-                    chosenMethod);
-            }
-
-            if (ClientAuthenticationMethod.CLIENT_SECRET_POST.equals(chosenMethod)) {
-                val _secret = new Secret(configuration.getSecret());
-                return new ClientSecretPost(_clientID, _secret);
-            } else if (ClientAuthenticationMethod.CLIENT_SECRET_BASIC.equals(chosenMethod)) {
-                val _secret = new Secret(configuration.getSecret());
-                return new ClientSecretBasic(_clientID, _secret);
-            } else if (ClientAuthenticationMethod.CLIENT_SECRET_JWT.equals(chosenMethod)) {
-                val clientSecretJwtConfig = configuration.getClientSecretJwtClientAuthnMethodConfig();
-                assertNotNull("clientSecretJwtConfig", clientSecretJwtConfig);
-                val audience = clientSecretJwtConfig.getAudience();
-                assertNotNull("clientSecretJwtConfig.getAudience()", audience);
-                val jwsAlgo = clientSecretJwtConfig.getJwsAlgorithm();
-                assertNotNull("clientSecretJwtConfig.getJwsAlgorithm()", jwsAlgo);
-                val _secret = new Secret(configuration.getSecret());
-                try {
-                    return new ClientSecretJWT(_clientID, audience, jwsAlgo, _secret);
-                } catch (final JOSEException e) {
-                    throw new OidcException("Cannot instantiate client secret JWT client authentication method", e);
-                }
-            } else if (ClientAuthenticationMethod.PRIVATE_KEY_JWT.equals(chosenMethod)) {
-                val privateKeyJwtConfig = configuration.getPrivateKeyJwtClientAuthnMethodConfig();
-                assertNotNull("privateKeyJwtConfig", privateKeyJwtConfig);
-                val jwsAlgo = privateKeyJwtConfig.getJwsAlgorithm();
-                assertNotNull("privateKeyJwtConfig.getJwsAlgorithm()", jwsAlgo);
-                val privateKey = privateKeyJwtConfig.getPrivateKey();
-                assertNotNull("privateKeyJwtConfig.getPrivateKey()", privateKey);
-                val keyID = privateKeyJwtConfig.getKeyID();
-                val validity = privateKeyJwtConfig.getValidity();
-                try {
-                    return createPrivateKeyJWT(_clientID, audience, jwsAlgo, privateKey, keyID, validity, null);
-                } catch (final JOSEException e) {
-                    throw new OidcException("Cannot instantiate private key JWT client authentication method", e);
-                }
-            } else {
-                throw new OidcUnsupportedClientAuthMethodException("Unsupported client authentication method: " + chosenMethod);
-            }
+        val clientId = new ClientID(configuration.getClientId());
+        val secret = configuration.getSecret();
+        if (secret == null && configuration.getPrivateKeyJwtClientAuthnMethodConfig() == null) {
+            return null;
         }
-        return null;
+        // check authentication methods
+        val serverSupportedAuthMethods = this.metadata.getTokenEndpointAuthMethods();
+        val preferredMethod = getPreferredAuthenticationMethod(configuration);
+
+        final ClientAuthenticationMethod chosenMethod;
+        if (!isEmpty(serverSupportedAuthMethods)) {
+            if (preferredMethod != null) {
+                if (serverSupportedAuthMethods.contains(preferredMethod)) {
+                    chosenMethod = preferredMethod;
+                } else {
+                    throw new OidcUnsupportedClientAuthMethodException(
+                        "Preferred authentication method (" + preferredMethod + ") not supported "
+                            + "by provider according to provider metadata (" + serverSupportedAuthMethods + ").");
+                }
+            } else {
+                chosenMethod = firstSupportedMethod(serverSupportedAuthMethods, secret);
+            }
+        } else {
+            chosenMethod = preferredMethod != null ? preferredMethod : ClientAuthenticationMethod.getDefault();
+            LOGGER.info("Provider metadata does not provide Token endpoint authentication methods. Using: {}",
+                chosenMethod);
+        }
+
+        return createClientAuthentication(chosenMethod, clientId, secret);
+    }
+
+    private ClientAuthentication createClientAuthentication(final ClientAuthenticationMethod chosenMethod,
+                                                           final ClientID clientId, final String secret) {
+        if (ClientAuthenticationMethod.CLIENT_SECRET_POST.equals(chosenMethod)) {
+            val clientSecret = new Secret(secret);
+            return new ClientSecretPost(clientId, clientSecret);
+        } else if (ClientAuthenticationMethod.CLIENT_SECRET_BASIC.equals(chosenMethod)) {
+            val clientSecret = new Secret(secret);
+            return new ClientSecretBasic(clientId, clientSecret);
+        } else if (ClientAuthenticationMethod.CLIENT_SECRET_JWT.equals(chosenMethod)) {
+            val clientSecretJwtConfig = configuration.getClientSecretJwtClientAuthnMethodConfig();
+            assertNotNull("clientSecretJwtConfig", clientSecretJwtConfig);
+            val jwsAlgo = clientSecretJwtConfig.getJwsAlgorithm();
+            assertNotNull("clientSecretJwtConfig.getJwsAlgorithm()", jwsAlgo);
+            val clientSecret = new Secret(secret);
+            try {
+                return new ClientSecretJWT(clientId, clientAssertionAudience(), jwsAlgo, clientSecret);
+            } catch (final JOSEException e) {
+                throw new OidcException("Cannot instantiate client secret JWT client authentication method", e);
+            }
+        } else if (ClientAuthenticationMethod.PRIVATE_KEY_JWT.equals(chosenMethod)) {
+            val privateKeyJwtConfig = configuration.getPrivateKeyJwtClientAuthnMethodConfig();
+            assertNotNull("privateKeyJwtConfig", privateKeyJwtConfig);
+            val jwsAlgo = privateKeyJwtConfig.getJwsAlgorithm();
+            assertNotNull("privateKeyJwtConfig.getJwsAlgorithm()", jwsAlgo);
+            val privateKey = privateKeyJwtConfig.getPrivateKey();
+            assertNotNull("privateKeyJwtConfig.getPrivateKey()", privateKey);
+            val keyID = privateKeyJwtConfig.getKeyID();
+            val validity = privateKeyJwtConfig.getValidity();
+            try {
+                return createPrivateKeyJWT(clientId, jwsAlgo, privateKey, keyID, validity);
+            } catch (final JOSEException e) {
+                throw new OidcException("Cannot instantiate private key JWT client authentication method", e);
+            }
+        } else if (ClientAuthenticationMethod.NONE.equals(chosenMethod)) {
+            return null;
+        } else {
+            throw new OidcUnsupportedClientAuthMethodException("Unsupported client authentication method: " + chosenMethod);
+        }
+    }
+
+    private URI clientAssertionAudience() {
+        // RFC 10070, sections 4 and 5: the authorization server's issuer is the sole audience at both the token and PAR endpoints.
+        return URI.create(metadata.getIssuer().getValue());
     }
 
     private ClientAuthenticationMethod getPreferredAuthenticationMethod(OidcConfiguration config) {
@@ -180,15 +193,27 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
 
     private ClientAuthenticationMethod firstSupportedMethod(
         final Collection<ClientAuthenticationMethod> serverSupportedAuthMethods,
-        final Collection<ClientAuthenticationMethod> clientSupportedAuthMethods) {
-        val supportedMethods = clientSupportedAuthMethods != null ? clientSupportedAuthMethods : SUPPORTED_METHODS;
-        var firstSupported = serverSupportedAuthMethods.stream().filter(supportedMethods::contains).findFirst();
-        if (firstSupported.isPresent()) {
-            return firstSupported.get();
-        } else {
-            throw new OidcUnsupportedClientAuthMethodException("None of the Token endpoint provider metadata authentication methods are "
-                + "supported: " + serverSupportedAuthMethods);
+        final String secret) {
+        val allowedMethods = configuration.getSupportedClientAuthenticationMethods();
+        val supportedMethods = allowedMethods == null ? SUPPORTED_METHODS : allowedMethods;
+        return serverSupportedAuthMethods.stream()
+            .filter(supportedMethods::contains)
+            .filter(method -> canUse(method, secret))
+            .findFirst()
+            .orElseThrow(() -> new OidcUnsupportedClientAuthMethodException(
+                "None of the Token endpoint provider metadata authentication methods are supported: " + serverSupportedAuthMethods));
+    }
+
+    private boolean canUse(final ClientAuthenticationMethod method, final String secret) {
+        if (ClientAuthenticationMethod.PRIVATE_KEY_JWT.equals(method)) {
+            return configuration.getPrivateKeyJwtClientAuthnMethodConfig() != null;
+        } else if (ClientAuthenticationMethod.CLIENT_SECRET_JWT.equals(method)) {
+            return secret != null && configuration.getClientSecretJwtClientAuthnMethodConfig() != null;
+        } else if (ClientAuthenticationMethod.NONE.equals(method)) {
+            return Set.of(ClientAuthenticationMethod.NONE).equals(configuration.getSupportedClientAuthenticationMethods());
         }
+        return secret != null && (ClientAuthenticationMethod.CLIENT_SECRET_BASIC.equals(method)
+            || ClientAuthenticationMethod.CLIENT_SECRET_POST.equals(method));
     }
 
     /**
@@ -198,22 +223,8 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
      */
     private boolean isJWTExpired(PrivateKeyJWT privateKey, PrivateKeyJwtClientAuthnMethodConfig privateKeyJwtConfig) {
         try {
-            // Gets expiration time in claims
-            // (claims can't be null they are built in constructor or it generates an IllegalArgumentException)
-            var expirationTime = privateKey.getJWTAuthenticationClaimsSet().getExpirationTime();
-            // Check if the JWT is expired
-            if (expirationTime == null) {
-                // No expiration date, not expired
-                return false;
-            }
-            // Check if expiration time is greater than now + some seconds (we use the same clock skew used to check idToken)
-            int clockSkew = privateKeyJwtConfig.getKeyClockSkew();
-            var nowWithTolerance = Instant.now();
-            // Adds clockSkew if defined with a positive value
-            if (clockSkew > 0) {
-                nowWithTolerance = nowWithTolerance.plusSeconds(clockSkew);
-            }
-            // Return true for expired if expirationTime is before now
+            val expirationTime = privateKey.getJWTAuthenticationClaimsSet().getExpirationTime();
+            val nowWithTolerance = Instant.now().plusSeconds(Math.max(0, privateKeyJwtConfig.getKeyClockSkew()));
             return expirationTime.before(Date.from(nowWithTolerance));
         } catch (RuntimeException e) {
             throw new OidcException("An unexpected error occured while checking PrivateKeyJWT expiration occurred.", e);
@@ -224,24 +235,21 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
      * Create a private key JWT
      * Permits to sets the validity of the key
      * @param clientID The client identifier. Used to specify the issuer and the subject
-     * @param audienceURI The audience
      * @param jwsAlgorithm The expected RSA or EC signature algorithm (RS256, ...)
      * @param privateKey the private key for signing (RSA ou EC)
      * @param keyID Optional identifier for the key
      * @param keyValidity validity of the key in seconds (the stored validity is no more precise)
-     * @param jcaProvider Optional JCA provider
      */
-    private PrivateKeyJWT createPrivateKeyJWT(final ClientID clientID, final URI audienceURI,
+    private PrivateKeyJWT createPrivateKeyJWT(final ClientID clientID,
                                               final JWSAlgorithm jwsAlgorithm,
                                               final PrivateKey privateKey,
                                               final String keyID,
-                                              final long keyValidity,
-                                              final Provider jcaProvider) throws JOSEException {
+                                              final long keyValidity) throws JOSEException {
 
-        var aud = new Audience(audienceURI);
+        var aud = new Audience(clientAssertionAudience());
         var expirationDate = new Date(new Date().getTime() + keyValidity * 1000L);
         var claimSet = new JWTAuthenticationClaimsSet(clientID, aud.toSingleAudienceList(), expirationDate, null, new Date(), new JWTID());
 
-        return new PrivateKeyJWT(claimSet, jwsAlgorithm, privateKey, keyID, null, null, jcaProvider);
+        return new PrivateKeyJWT(claimSet, jwsAlgorithm, privateKey, keyID, null, null, null);
     }
 }

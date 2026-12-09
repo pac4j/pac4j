@@ -20,6 +20,7 @@ import java.util.Set;
 public class OidcOpMetadataResolverTestBase {
 
     public static final JWSAlgorithm JWS_ALGORITHM = JWSAlgorithm.HS256;
+    protected static final String ISSUER = "https://op.example.org";
 
     protected static OidcConfiguration getOidcConfiguration(Set<ClientAuthenticationMethod> supportedClientAuthenticationMethods,
         String discoveryURI) {
@@ -43,9 +44,8 @@ public class OidcOpMetadataResolverTestBase {
     protected static StaticOidcOpMetadataResolver getStaticMetadataResolverWithTokenEndPoint(OidcConfiguration configuration,
         List<ClientAuthenticationMethod> supportedAuthMethods) throws URISyntaxException {
         OIDCProviderMetadata providerMetadata = getOidcProviderMetadata(supportedAuthMethods);
-        // Sets a fake token endpoint URI to permits private JWT key generation
-        providerMetadata.setTokenEndpointURI(new URI("test"));
-        providerMetadata.setPushedAuthorizationRequestEndpointURI(new URI("par"));
+        providerMetadata.setTokenEndpointURI(URI.create(ISSUER + "/token"));
+        providerMetadata.setPushedAuthorizationRequestEndpointURI(URI.create(ISSUER + "/par"));
         StaticOidcOpMetadataResolver oidcOpMetadataResolver = new StaticOidcOpMetadataResolver(configuration, providerMetadata);
         oidcOpMetadataResolver.init();
         return oidcOpMetadataResolver;
@@ -70,7 +70,8 @@ public class OidcOpMetadataResolverTestBase {
 
     protected static OIDCProviderMetadata getOidcProviderMetadata(List<ClientAuthenticationMethod> supportedClientAuthenticationMethods)
         throws URISyntaxException {
-        OIDCProviderMetadata providerMetadata = new OIDCProviderMetadata(new Issuer("issuer"), List.of(SubjectType.PUBLIC), new URI(""));
+        OIDCProviderMetadata providerMetadata = new OIDCProviderMetadata(new Issuer(ISSUER), List.of(SubjectType.PUBLIC),
+            URI.create(ISSUER + "/jwks"));
         providerMetadata.setIDTokenJWSAlgs(List.of(JWS_ALGORITHM));
         providerMetadata.setTokenEndpointAuthMethods(supportedClientAuthenticationMethods);
         return providerMetadata;

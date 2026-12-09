@@ -66,9 +66,9 @@ public class OidcOpMetadataResolver extends SpringResourceLoader<OIDCProviderMet
     @Override
     protected void internalLoad() {
         val metadata = retrieveMetadata();
-        val tokenAuth = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        val tokenAuth = new DefaultClientAuthenticationBuilder(configuration, metadata);
         tokenAuth.buildClientAuthentication();
-        val parAuth = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getPushedAuthorizationRequestEndpointURI());
+        val parAuth = new DefaultClientAuthenticationBuilder(configuration, metadata);
         parAuth.buildClientAuthentication();
         val validator = createTokenValidator(metadata);
 

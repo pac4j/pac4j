@@ -15,11 +15,13 @@ import java.net.URI;
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
+@AllArgsConstructor(onConstructor_ = @Deprecated)
 @ToString
 @Accessors(chain = true)
 public class ClientSecretJwtClientAuthnMethodConfig {
 
+    /** @deprecated The JWT audience is always the provider issuer. */
+    @Deprecated
     private URI audience;
 
     private JWSAlgorithm jwsAlgorithm = JWSAlgorithm.HS256;

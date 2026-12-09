@@ -113,11 +113,10 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
 
         registerClient();
 
-        this.clientAuthToken = new DefaultClientAuthenticationBuilder(configuration, metadata, metadata.getTokenEndpointURI());
+        this.clientAuthToken = new DefaultClientAuthenticationBuilder(configuration, metadata);
         this.clientAuthToken.buildClientAuthentication();
 
-        this.clientAuthPar = new DefaultClientAuthenticationBuilder(configuration, metadata,
-            metadata.getPushedAuthorizationRequestEndpointURI());
+        this.clientAuthPar = new DefaultClientAuthenticationBuilder(configuration, metadata);
         this.clientAuthPar.buildClientAuthentication();
 
         this.tokenValidator = createTokenValidator();
