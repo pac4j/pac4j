@@ -1,10 +1,12 @@
 package org.pac4j.oidc.logout;
 
+import com.nimbusds.oauth2.sdk.util.URIUtils;
+import com.nimbusds.oauth2.sdk.util.URLUtils;
 import com.nimbusds.openid.connect.sdk.LogoutRequest;
+import lombok.Getter;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.CallContext;
-import org.pac4j.oidc.util.OidcProtocolMessages;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.exception.http.ForbiddenAction;
 import org.pac4j.core.exception.http.RedirectionAction;
@@ -18,9 +20,12 @@ import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oidc.config.OidcConfiguration;
 import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.profile.OidcProfile;
+import org.pac4j.oidc.util.OidcConstants;
+import org.pac4j.oidc.util.OidcProtocolMessages;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -33,6 +38,7 @@ public class OidcLogoutActionBuilder implements LogoutActionBuilder {
 
     protected OidcConfiguration configuration;
 
+    @Getter
     private AjaxRequestResolver ajaxRequestResolver = new DefaultAjaxRequestResolver();
 
     /**
@@ -48,44 +54,47 @@ public class OidcLogoutActionBuilder implements LogoutActionBuilder {
     /** {@inheritDoc} */
     @Override
     public Optional<RedirectionAction> getLogoutAction(final CallContext ctx, final UserProfile currentProfile, final String targetUrl) {
+        if (!(currentProfile instanceof OidcProfile profile)) {
+            return Optional.empty();
+        }
         val logoutUrl = configuration.findLogoutUrl();
-        if (StringUtils.isNotBlank(logoutUrl) && currentProfile instanceof OidcProfile) {
-            try {
-                val endSessionEndpoint = new URI(logoutUrl);
-                val idToken = ((OidcProfile) currentProfile).getIdToken();
-
-                LogoutRequest logoutRequest;
-                if (StringUtils.isNotBlank(targetUrl)) {
-                    logoutRequest = new LogoutRequest(endSessionEndpoint, idToken, new URI(targetUrl), null);
-                } else {
-                    logoutRequest = new LogoutRequest(endSessionEndpoint, idToken);
-                }
-
-                val webContext = ctx.webContext();
-                if (ajaxRequestResolver.isAjax(ctx)) {
-                    ctx.sessionStore().set(webContext, Pac4jConstants.REQUESTED_URL, null);
-                    webContext.setResponseHeader(HttpConstants.LOCATION_HEADER, logoutRequest.toURI().toString());
-                    throw new ForbiddenAction();
-                }
-
-                val endSessionUrl = logoutRequest.toURI().toString();
-                OidcProtocolMessages.sentToBrowser("logout URL: " + endSessionUrl);
-                return Optional.of(HttpActionHelper.buildRedirectUrlAction(webContext, endSessionUrl));
-            } catch (final URISyntaxException e) {
-                throw new OidcException(e);
-            }
+        if (StringUtils.isBlank(logoutUrl)) {
+            return Optional.empty();
         }
 
-        return Optional.empty();
+        final String endSessionUrl;
+        try {
+            val endpoint = new URI(logoutUrl);
+            val redirectUri = StringUtils.isNotBlank(targetUrl) ? new URI(targetUrl) : null;
+            endSessionUrl = buildEndSessionUrl(endpoint, profile, redirectUri);
+        } catch (final URISyntaxException e) {
+            throw new OidcException(e);
+        }
+
+        val webContext = ctx.webContext();
+        if (ajaxRequestResolver.isAjax(ctx)) {
+            ctx.sessionStore().set(webContext, Pac4jConstants.REQUESTED_URL, null);
+            webContext.setResponseHeader(HttpConstants.LOCATION_HEADER, endSessionUrl);
+            throw new ForbiddenAction();
+        }
+
+        OidcProtocolMessages.sentToBrowser("logout URL: " + endSessionUrl);
+        return Optional.of(HttpActionHelper.buildRedirectUrlAction(webContext, endSessionUrl));
     }
 
-    /**
-     * <p>Getter for the field <code>ajaxRequestResolver</code>.</p>
-     *
-     * @return a {@link AjaxRequestResolver} object
-     */
-    public AjaxRequestResolver getAjaxRequestResolver() {
-        return ajaxRequestResolver;
+    private String buildEndSessionUrl(final URI endpoint, final OidcProfile profile, final URI redirectUri) {
+        val logoutRequest = new LogoutRequest(endpoint, profile.getIdToken(), redirectUri, null);
+        // Parse the raw endpoint query so an encoded separator remains part of its parameter value.
+        val params = URLUtils.parseParameters(endpoint.getRawQuery());
+        params.putAll(logoutRequest.toParameters());
+        if (params.containsKey("post_logout_redirect_uri") && !params.containsKey("id_token_hint")) {
+            val clientId = configuration.getClientId();
+            if (StringUtils.isNotBlank(clientId)) {
+                params.putIfAbsent(OidcConstants.CLIENT_ID, List.of(clientId));
+            }
+        }
+        val query = URLUtils.serializeParameters(params);
+        return URIUtils.getBaseURI(endpoint) + (query.isEmpty() ? Pac4jConstants.EMPTY_STRING : "?" + query);
     }
 
     /**
