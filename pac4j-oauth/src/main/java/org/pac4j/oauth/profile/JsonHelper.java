@@ -4,7 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import lombok.val;
+import org.apache.commons.lang3.math.NumberUtils;
 
 import java.io.IOException;
 
@@ -17,12 +20,9 @@ import java.io.IOException;
 @Slf4j
 public final class JsonHelper {
 
-    private static ObjectMapper mapper;
-
-    static {
-        mapper = new ObjectMapper();
-        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-    }
+    @Getter
+    private static final ObjectMapper mapper = new ObjectMapper()
+        .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     private JsonHelper() {}
 
@@ -44,12 +44,12 @@ public final class JsonHelper {
      * @return the first node of the JSON response or null if exception is thrown
      */
     public static JsonNode getFirstNode(final String text, final String path) {
+        if (text == null) {
+            return null;
+        }
         try {
-            var node = mapper.readValue(text, JsonNode.class);
-            if (path != null) {
-                node = (JsonNode) getElement(node, path);
-            }
-            return node;
+            val root = mapper.readValue(text, JsonNode.class);
+            return path == null ? root : findNode(root, path);
         } catch (final IOException e) {
             LOGGER.error("Cannot get first node", e);
         }
@@ -64,32 +64,32 @@ public final class JsonHelper {
      * @return the field
      */
     public static Object getElement(final JsonNode json, final String name) {
-        if (json != null && name != null) {
-            var node = json;
-            for (var nodeName : name.split("\\.")) {
-                if (node != null) {
-                    if (nodeName.matches("\\d+")) {
-                        node = node.get(Integer.parseInt(nodeName));
-                    } else {
-                        node = node.get(nodeName);
-                    }
-                }
-            }
-            if (node != null) {
-                if (node.isNumber()) {
-                    return node.numberValue();
-                } else if (node.isBoolean()) {
-                    return node.booleanValue();
-                } else if (node.isTextual()) {
-                    return node.textValue();
-                } else if (node.isNull()) {
-                    return null;
-                } else {
-                    return node;
-                }
+        val node = findNode(json, name);
+        if (node == null) {
+            return null;
+        } else if (node.isNumber()) {
+            return node.numberValue();
+        } else if (node.isBoolean()) {
+            return node.booleanValue();
+        } else if (node.isTextual()) {
+            return node.textValue();
+        }
+        return node;
+    }
+
+    private static JsonNode findNode(final JsonNode json, final String path) {
+        if (json == null || path == null) {
+            return null;
+        }
+        var node = json;
+        for (val name : path.split("\\.")) {
+            node = node.isArray() && name.matches("\\d+")
+                ? node.get(NumberUtils.toInt(name, -1)) : node.get(name);
+            if (node == null) {
+                return null;
             }
         }
-        return null;
+        return node.isNull() ? null : node;
     }
 
     /**
@@ -105,14 +105,5 @@ public final class JsonHelper {
             LOGGER.error("Cannot to JSON string", e);
         }
         return null;
-    }
-
-    /**
-     * <p>Getter for the field <code>mapper</code>.</p>
-     *
-     * @return a {@link ObjectMapper} object
-     */
-    public static ObjectMapper getMapper() {
-        return mapper;
     }
 }

@@ -14,7 +14,7 @@ public class OAuth10Profile extends OAuth20Profile {
     @Serial
     private static final long serialVersionUID = 3407397824720340476L;
 
-    private transient static final String ACCESS_SECRET = "access_secret";
+    private static final String ACCESS_SECRET = "access_secret";
 
     /**
      * Set the access token secret

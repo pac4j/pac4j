@@ -1,5 +1,6 @@
 package org.pac4j.oauth.profile;
 
+import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.oauth.profile.dropbox.DropBoxProfile;
@@ -31,5 +32,20 @@ public final class OAuthProfileTests implements TestsConstants {
         profile.setAccessToken("testToken");
         profile.removeLoginData();
         assertNull(profile.getAccessToken());
+    }
+
+    @Test
+    void profileDescriptionOmitsLoginData() {
+        val profile = new OAuth10Profile();
+        profile.setId(ID);
+        profile.setAccessToken("sample-access");
+        profile.setRefreshToken("sample-refresh");
+        profile.setAccessSecret("sample-secret");
+
+        val description = profile.toString();
+        assertTrue(description.contains(ID));
+        assertFalse(description.contains("sample-access"));
+        assertFalse(description.contains("sample-refresh"));
+        assertFalse(description.contains("sample-secret"));
     }
 }

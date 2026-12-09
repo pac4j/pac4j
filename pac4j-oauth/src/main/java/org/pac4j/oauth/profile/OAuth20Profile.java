@@ -1,6 +1,5 @@
 package org.pac4j.oauth.profile;
 
-import lombok.ToString;
 import org.pac4j.core.profile.CommonProfile;
 
 import java.io.Serial;
@@ -12,7 +11,6 @@ import java.io.Serial;
  * @author Jerome Leleu
  * @since 1.3.0
  */
-@ToString(callSuper = true)
 public class OAuth20Profile extends CommonProfile {
 
     @Serial
@@ -62,5 +60,11 @@ public class OAuth20Profile extends CommonProfile {
     public void removeLoginData() {
         removeAttribute(ACCESS_TOKEN);
         removeAttribute(REFRESH_TOKEN);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public String toString() {
+        return getClass().getSimpleName() + "(id=" + getId() + ", clientName=" + getClientName() + ")";
     }
 }

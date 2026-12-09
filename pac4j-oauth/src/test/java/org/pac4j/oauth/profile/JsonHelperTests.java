@@ -36,6 +36,36 @@ public final class JsonHelperTests implements TestsConstants {
     }
 
     @Test
+    void selectsScalarNodesWithoutConvertingThem() {
+        assertAll(
+            () -> assertEquals(JsonHelper.getFirstNode(GOOD_TEXT_JSON).get(KEY), JsonHelper.getFirstNode(GOOD_TEXT_JSON, KEY)),
+            () -> assertEquals(JsonHelper.getFirstNode(GOOD_NUMBER_JSON).get(KEY), JsonHelper.getFirstNode(GOOD_NUMBER_JSON, KEY)),
+            () -> assertEquals(JsonHelper.getFirstNode(GOOD_BOOLEAN_JSON).get(KEY), JsonHelper.getFirstNode(GOOD_BOOLEAN_JSON, KEY)));
+    }
+
+    @Test
+    void distinguishesNumericFieldNamesFromArrayIndices() {
+        val json = JsonHelper.getFirstNode("{\"groups\": [{\"0\": \"member\", \"2147483648\": \"editor\"}]}");
+        assertAll(
+            () -> assertEquals("member", JsonHelper.getElement(json, "groups.00.0")),
+            () -> assertEquals("editor", JsonHelper.getElement(json, "groups.0.2147483648")),
+            () -> assertNull(JsonHelper.getElement(json, "groups.2147483648")));
+    }
+
+    @Test
+    void returnsNullForMissingOrNullFields() {
+        val json = "{\"user\": null}";
+        assertNull(JsonHelper.getFirstNode(json, "missing"));
+        assertNull(JsonHelper.getFirstNode(json, "user"));
+        assertTrue(JsonHelper.getFirstNode("null").isNull());
+    }
+
+    @Test
+    void returnsNullWhenThereIsNoJsonText() {
+        assertNull(JsonHelper.getFirstNode(null));
+    }
+
+    @Test
     public void testGetText() {
         assertEquals(VALUE, JsonHelper.getElement(JsonHelper.getFirstNode(GOOD_TEXT_JSON), KEY));
     }
