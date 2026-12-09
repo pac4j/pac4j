@@ -1,6 +1,7 @@
 package org.pac4j.oauth.http;
 
 import com.github.scribejava.core.httpclient.HttpClient;
+import com.github.scribejava.core.httpclient.multipart.MultipartPayload;
 import com.github.scribejava.core.model.Response;
 import com.github.scribejava.core.model.Verb;
 import com.sun.net.httpserver.HttpServer;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.http.interceptor.HttpInterceptor;
@@ -27,6 +29,9 @@ import org.pac4j.scribe.builder.api.GenericApi20;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 
+import java.io.Closeable;
+import java.io.File;
+import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -92,6 +97,25 @@ class InterceptingHttpClientTests {
     @AfterEach
     void stopServer() {
         server.stop(0);
+    }
+
+    @Test
+    void rejectsAsyncRequestsBeforeSending() {
+        val delegate = mock(HttpClient.class);
+        val interceptor = mock(HttpInterceptor.class);
+        val client = new InterceptingHttpClient(delegate, interceptor, ctx);
+        val url = "https://provider.example/profile";
+        val headers = Map.<String, String>of();
+
+        assertThrows(UnsupportedOperationException.class,
+            () -> client.executeAsync("agent", headers, Verb.POST, url, new byte[0], null, null));
+        assertThrows(UnsupportedOperationException.class,
+            () -> client.executeAsync("agent", headers, Verb.POST, url, new MultipartPayload(), null, null));
+        assertThrows(UnsupportedOperationException.class,
+            () -> client.executeAsync("agent", headers, Verb.POST, url, "payload", null, null));
+        assertThrows(UnsupportedOperationException.class,
+            () -> client.executeAsync("agent", headers, Verb.POST, url, new File("payload.txt"), null, null));
+        verifyNoInteractions(delegate, interceptor);
     }
 
     @Test
@@ -209,6 +233,29 @@ class InterceptingHttpClientTests {
 
         assertEquals(2, handled.size());
         verify(delegate, times(2)).execute("agent", Map.of(), Verb.POST, "https://provider.example/token", "payload");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void closesTheResponseIfTheInterceptorFails(final boolean afterRetry) throws Exception {
+        val delegate = mock(HttpClient.class);
+        val interceptor = mock(HttpInterceptor.class);
+        val resource = mock(Closeable.class);
+        val response = new Response(200, "OK", Map.of(), InputStream.nullInputStream(), resource);
+        val failure = new IllegalStateException("Response processing failed");
+        val firstResponse = afterRetry ? new Response(202, "Accepted", Map.of(), "pending") : response;
+        when(delegate.execute(any(), anyMap(), any(), anyString(), anyString())).thenReturn(firstResponse, response);
+        val handling = when(interceptor.handleResponse(any(), any(), same(ctx)));
+        if (afterRetry) {
+            handling.thenReturn(true).thenThrow(failure);
+        } else {
+            handling.thenThrow(failure);
+        }
+
+        val client = new InterceptingHttpClient(delegate, interceptor, ctx);
+        assertSame(failure, assertThrows(IllegalStateException.class,
+            () -> client.execute("agent", Map.of(), Verb.GET, "https://provider.example/profile", "payload")));
+        verify(resource).close();
     }
 
     @Test

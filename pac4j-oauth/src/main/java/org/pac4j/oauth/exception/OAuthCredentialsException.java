@@ -1,5 +1,6 @@
 package org.pac4j.oauth.exception;
 
+import lombok.Getter;
 import org.pac4j.core.exception.CredentialsException;
 
 import java.io.Serial;
@@ -32,6 +33,7 @@ public class OAuthCredentialsException extends CredentialsException {
             new String[] {ERROR, ERROR_REASON, ERROR_DESCRIPTION, ERROR_URI}
     ));
 
+    @Getter
     private final Map<String, String> errorMessages = new HashMap<>();
 
     /**
@@ -51,15 +53,6 @@ public class OAuthCredentialsException extends CredentialsException {
      */
     public void setErrorMessage(final String name, final String message) {
         this.errorMessages.put(name, message);
-    }
-
-    /**
-     * <p>Getter for the field <code>errorMessages</code>.</p>
-     *
-     * @return a {@link Map} object
-     */
-    public Map<String, String> getErrorMessages() {
-        return this.errorMessages;
     }
 
     /**

@@ -22,14 +22,16 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 
 /**
- * A ScribeJava HTTP client applying an {@link HttpInterceptor} to every request before sending it. Being the
- * single point all the requests go through, it leaves their construction to ScribeJava and to the provider services.
+ * A ScribeJava HTTP client applying an {@link HttpInterceptor} to synchronous requests and their responses.
+ * Asynchronous requests throw {@link UnsupportedOperationException} before sending.
  *
  * @author Jerome LELEU
  * @since 6.7.0
  */
 @RequiredArgsConstructor
 public class InterceptingHttpClient implements HttpClient {
+
+    private static final String ASYNC_UNSUPPORTED = "Asynchronous requests are not supported with an OAuth HTTP interceptor";
 
     private final HttpClient delegate;
 
@@ -49,8 +51,7 @@ public class InterceptingHttpClient implements HttpClient {
                                       final String completeUrl, final byte[] bodyContents,
                                       final OAuthAsyncRequestCallback<T> callback,
                                       final OAuthRequest.ResponseConverter<T> converter) {
-        return delegate.executeAsync(userAgent, toRequest(headers, httpVerb, completeUrl).headers(), httpVerb, completeUrl,
-            bodyContents, callback, converter);
+        throw new UnsupportedOperationException(ASYNC_UNSUPPORTED);
     }
 
     /** {@inheritDoc} */
@@ -59,8 +60,7 @@ public class InterceptingHttpClient implements HttpClient {
                                       final String completeUrl, final MultipartPayload bodyContents,
                                       final OAuthAsyncRequestCallback<T> callback,
                                       final OAuthRequest.ResponseConverter<T> converter) {
-        return delegate.executeAsync(userAgent, toRequest(headers, httpVerb, completeUrl).headers(), httpVerb, completeUrl,
-            bodyContents, callback, converter);
+        throw new UnsupportedOperationException(ASYNC_UNSUPPORTED);
     }
 
     /** {@inheritDoc} */
@@ -69,8 +69,7 @@ public class InterceptingHttpClient implements HttpClient {
                                       final String completeUrl, final String bodyContents,
                                       final OAuthAsyncRequestCallback<T> callback,
                                       final OAuthRequest.ResponseConverter<T> converter) {
-        return delegate.executeAsync(userAgent, toRequest(headers, httpVerb, completeUrl).headers(), httpVerb, completeUrl,
-            bodyContents, callback, converter);
+        throw new UnsupportedOperationException(ASYNC_UNSUPPORTED);
     }
 
     /** {@inheritDoc} */
@@ -79,8 +78,7 @@ public class InterceptingHttpClient implements HttpClient {
                                       final String completeUrl, final File bodyContents,
                                       final OAuthAsyncRequestCallback<T> callback,
                                       final OAuthRequest.ResponseConverter<T> converter) {
-        return delegate.executeAsync(userAgent, toRequest(headers, httpVerb, completeUrl).headers(), httpVerb, completeUrl,
-            bodyContents, callback, converter);
+        throw new UnsupportedOperationException(ASYNC_UNSUPPORTED);
     }
 
     /** {@inheritDoc} */
@@ -127,12 +125,12 @@ public class InterceptingHttpClient implements HttpClient {
         throws InterruptedException, ExecutionException, IOException {
         var request = toRequest(headers, verb, url);
         var response = sender.send(request.headers());
-        if (interceptor.handleResponse(request, toResponse(response), context)) {
+        if (handleResponse(request, response)) {
             response.close();
             request = toRequest(headers, verb, url);
             OAuthProtocolMessages.LOGGER.sent(OAuthProtocolMessages.OAUTH_SERVER, "Resending HTTP request");
             response = sender.send(request.headers());
-            interceptor.handleResponse(request, toResponse(response), context);
+            handleResponse(request, response);
         }
         return response;
     }
@@ -147,10 +145,17 @@ public class InterceptingHttpClient implements HttpClient {
     }
 
     /**
-     * Read the response for the interceptor: ScribeJava keeps its body once read, so it stays available.
+     * ScribeJava keeps the body once read. Close the response if it cannot be returned to the caller.
      */
-    private static OAuthHttpResponse toResponse(final Response response) throws IOException {
-        return new OAuthHttpResponse(response.getCode(), caseInsensitive(response.getHeaders()), response.getBody());
+    private boolean handleResponse(final OAuthHttpRequest request, final Response response) throws IOException {
+        try {
+            val received = new OAuthHttpResponse(response.getCode(), caseInsensitive(response.getHeaders()), response.getBody());
+            return interceptor.handleResponse(request, received, context);
+        } catch (final IOException | RuntimeException | Error failure) {
+            try (response) {
+                throw failure;
+            }
+        }
     }
 
     private static Map<String, String> caseInsensitive(final Map<String, String> headers) {

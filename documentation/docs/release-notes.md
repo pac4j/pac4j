@@ -13,6 +13,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - In custom subclasses of `OidcOpMetadataResolver`, override `createTokenValidator(OIDCProviderMetadata metadata)` and use the supplied metadata to build the validator.
 - Removed `Config.withClients(Clients)`. Use `new Config(clients)` to create a configuration or `config.setClients(clients)` to update an existing one.
 - Removed the `with…` copy methods from `OAuth20Configuration` and its provider-specific subclasses. Use the corresponding setters on the existing instance, for example `config.setWithState(true)` or `facebookConfig.setLimit(50)`.
+- `InterceptingHttpClient.executeAsync(...)` now throws `UnsupportedOperationException`. Use synchronous requests when calling ScribeJava with a pac4j OAuth HTTP interceptor.
 - Lombok-generated setters now support chaining across pac4j. Update custom implementations of `UserProfile.setRemembered`, `UserProfile.setClientName`, `UserProfile.setLinkedId` and `Pac4jSAMLResponse.setRedirectUrl` to return `this`.
 - Added `UserProfile.getFullId()` to distinguish users across named clients. Profile type restoration accepts both full IDs and existing typed IDs.
 - Added `getAuthenticationAttribute(String)` and `getAuthenticationAttributes()` to `UserProfile` to read authentication attributes directly. Custom implementations of `UserProfile` must provide both methods or inherit them from `BasicUserProfile`.
