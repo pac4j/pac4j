@@ -1,5 +1,7 @@
 package org.pac4j.oauth.profile.wordpress;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
 import java.io.Serial;
@@ -12,6 +14,7 @@ import java.net.URI;
  * @author Jerome Leleu
  * @since 1.1.0
  */
+@JsonIgnoreProperties(value = {"primaryBlog", "links"}, allowGetters = true)
 public class WordPressProfile extends OAuth20Profile {
 
     @Serial
@@ -20,13 +23,13 @@ public class WordPressProfile extends OAuth20Profile {
     /** {@inheritDoc} */
     @Override
     public URI getPictureUrl() {
-        return (URI) getAttribute(WordPressProfileDefinition.AVATAR_URL);
+        return (URI) Converters.URL.convert(getAttribute(WordPressProfileDefinition.AVATAR_URL));
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getProfileUrl() {
-        return (URI) getAttribute(WordPressProfileDefinition.PROFILE_URL);
+        return (URI) Converters.URL.convert(getAttribute(WordPressProfileDefinition.PROFILE_URL));
     }
 
     /**
@@ -44,6 +47,6 @@ public class WordPressProfile extends OAuth20Profile {
      * @return a {@link WordPressLinks} object
      */
     public WordPressLinks getLinks() {
-        return (WordPressLinks) getAttribute(WordPressProfileDefinition.LINKS);
+        return (WordPressLinks) WordPressProfileDefinition.LINKS_CONVERTER.convert(getAttribute(WordPressProfileDefinition.LINKS));
     }
 }

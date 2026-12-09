@@ -4,7 +4,6 @@ import com.github.scribejava.core.model.Token;
 import lombok.val;
 import org.pac4j.core.profile.ProfileHelper;
 import org.pac4j.core.profile.converter.Converters;
-import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oauth.config.OAuthConfiguration;
 import org.pac4j.oauth.profile.JsonHelper;
 import org.pac4j.oauth.profile.converter.JsonConverter;
@@ -29,16 +28,17 @@ public class WordPressProfileDefinition extends OAuthProfileDefinition {
     /** Constant <code>LINKS="links"</code> */
     public static final String LINKS = "links";
 
+    static final JsonConverter LINKS_CONVERTER = new JsonConverter(WordPressLinks.class);
+
     /**
      * <p>Constructor for WordPressProfileDefinition.</p>
      */
     public WordPressProfileDefinition() {
         super(x -> new WordPressProfile());
-        primary(Pac4jConstants.USERNAME, Converters.STRING);
         primary(PRIMARY_BLOG, Converters.INTEGER);
         primary(AVATAR_URL, Converters.URL);
         primary(PROFILE_URL, Converters.URL);
-        secondary(LINKS, new JsonConverter(WordPressLinks.class));
+        secondary(LINKS, LINKS_CONVERTER);
     }
 
     /** {@inheritDoc} */
