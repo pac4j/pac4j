@@ -13,10 +13,13 @@ import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.keystore.generation.FileSystemKeystoreGenerator;
 import org.pac4j.oidc.client.OidcClient;
 import org.pac4j.oidc.config.OidcConfiguration;
+import org.pac4j.oidc.config.method.ClientSecretJwtClientAuthnMethodConfig;
 import org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig;
 import org.pac4j.oidc.federation.config.OidcFederationProperties;
 import org.pac4j.oidc.federation.config.OidcTrustAnchorProperties;
@@ -115,6 +118,24 @@ public final class DefaultEntityConfigurationGeneratorTests {
     }
 
     @Test
+    public void testRetriesExpiredStatementAfterRequestObjectKeyBecomesAvailableAgain() throws Exception {
+        federation.getJwks().setPath(tmp.resolve("federation.jwks").toString());
+        val rpKeyFile = tmp.resolve("rp.jwks");
+        val generator = newGenerator(config -> {
+            config.getRpJwks().setPath(rpKeyFile.toString());
+            config.setRequestObjectSigningAlgorithm(JWSAlgorithm.RS256);
+        });
+        val first = generator.generateEntityStatement();
+        generator.setExpirationDate(new Date(0));
+        val originalKeys = Files.readString(rpKeyFile);
+        Files.writeString(rpKeyFile, "{\"keys\":[]}");
+        assertThrows(TechnicalException.class, generator::generateEntityStatement);
+
+        Files.writeString(rpKeyFile, originalKeys);
+        assertNotEquals(first, generator.generateEntityStatement());
+    }
+
+    @Test
     public void testGenerateEntityStatementWithoutJwksAndWithoutKeystore() {
         federation.setJwks(null);
         federation.setKeystore(null);
@@ -146,6 +167,8 @@ public final class DefaultEntityConfigurationGeneratorTests {
         assertEquals("entity-statement+jwt", signed.getHeader().getType().toString());
         assertJwksClaimContainsSinglePublicKey(claims.getClaim("jwks"));
         assertRedirectUrisClaim(claims.getClaim("metadata"), REDIRECT_URI);
+        val relyingParty = (Map<?, ?>) claims.getJSONObjectClaim("metadata").get("openid_relying_party");
+        assertFalse(relyingParty.containsKey("client_name"));
     }
 
     @Test
@@ -203,6 +226,7 @@ public final class DefaultEntityConfigurationGeneratorTests {
         when(privateKeyJwtConfig.getJwsAlgorithm()).thenReturn(tokenEndpointAuthSigningAlg);
         when(privateKeyJwtConfig.getJwk()).thenReturn(privateKeyJwtJwk);
         val generator = newGenerator(config -> {
+            config.setClientAuthenticationMethod(new ClientAuthenticationMethod("private_key_jwt"));
             config.setPrivateKeyJwtClientAuthnMethodConfig(privateKeyJwtConfig);
             config.setRequestObjectSigningAlgorithm(requestObjectSigningAlg);
         });
@@ -244,6 +268,54 @@ public final class DefaultEntityConfigurationGeneratorTests {
         assertEquals("private-key-jwt-kid", authnKeys.get(0).get("kid"));
         assertFalse(authnKeys.get(0).containsKey("d"));
     }
+
+    @Test
+    public void testPublishesConfiguredClientSecretJwtSigningAlgorithm() throws Exception {
+        federation.getJwks().setPath(tmp.resolve("federation.jwks").toString());
+        val generator = newGenerator(config -> {
+            config.setClientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_JWT);
+            config.setClientSecretJwtClientAuthnMethodConfig(
+                new ClientSecretJwtClientAuthnMethodConfig().setJwsAlgorithm(JWSAlgorithm.HS384));
+        });
+        val metadata = SignedJWT.parse(generator.generateEntityStatement()).getJWTClaimsSet().getJSONObjectClaim("metadata");
+        val relyingParty = (Map<?, ?>) metadata.get("openid_relying_party");
+        assertEquals("HS384", relyingParty.get("token_endpoint_auth_signing_alg"));
+        assertFalse(relyingParty.containsKey("jwks"));
+    }
+
+    @Test
+    public void testPublishesRequestObjectKeyWhenFederationNegotiatesSigningAlgorithm() throws Exception {
+        federation.setTargetOp("https://op.example.org");
+        federation.getJwks().setPath(tmp.resolve("federation.jwks").toString());
+        val generator = newGenerator(config -> {
+            config.setClientAuthenticationMethod(null);
+            config.getRpJwks().setKid("request-object-key").setPath(tmp.resolve("rp.jwks").toString());
+        });
+        val statement = generator.generateEntityStatement();
+        val metadata = SignedJWT.parse(statement).getJWTClaimsSet().getJSONObjectClaim("metadata");
+        val relyingParty = (Map<?, ?>) metadata.get("openid_relying_party");
+        assertFalse(relyingParty.containsKey("request_object_signing_alg"));
+        val keys = getOpenIdRelyingPartyJwksKeys(statement);
+        assertEquals(1, keys.size());
+        assertEquals("request-object-key", keys.get(0).get("kid"));
+        assertFalse(keys.get(0).containsKey("d"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"none,true", "client_secret_basic,false", "client_secret_post,false", "private_key_jwt,false"})
+    public void testSkipsUnusedRequestObjectKey(final String authMethod, final boolean par) {
+        federation.setTargetOp("https://op.example.org");
+        federation.getJwks().setPath(tmp.resolve("federation.jwks").toString());
+        val rpKeyFile = tmp.resolve("unused.jwks");
+        val generator = newGenerator(config -> {
+            config.setPushedAuthorizationRequest(par);
+            config.setSecret("client-secret").setClientAuthenticationMethodAsString(authMethod);
+            config.getRpJwks().setPath(rpKeyFile.toString());
+        });
+        generator.generateEntityStatement();
+        assertFalse(Files.exists(rpKeyFile));
+    }
+
     @Test
     public void testBuildConfigWithNullRequestObjectSigningAlgAndPrivateKeyJwtPublishesSingleClientAuthKey() throws Exception {
         val jwksFile = tmp.resolve("request-object-null.jwks");

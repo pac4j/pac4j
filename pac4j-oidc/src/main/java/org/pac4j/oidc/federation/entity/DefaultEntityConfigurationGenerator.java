@@ -14,6 +14,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.InitializableObject;
 import org.pac4j.oidc.client.OidcClient;
+import org.pac4j.oidc.config.OidcConfiguration;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -92,7 +93,7 @@ public class DefaultEntityConfigurationGenerator extends InitializableObject imp
 
         val now = new Date();
         long validityMs = (long) federation.getValidityInDays() * 24 * 60 * 60 * 1000L;
-        expirationDate = new Date(now.getTime() + validityMs);
+        val expiration = new Date(now.getTime() + validityMs);
 
         val claimsBuilder = new JWTClaimsSet.Builder()
             .issuer(entityId)
@@ -100,7 +101,7 @@ public class DefaultEntityConfigurationGenerator extends InitializableObject imp
             .jwtID(UUID.randomUUID().toString())
             .issueTime(now)
             .audience(federation.getTargetOp())
-            .expirationTime(expirationDate)
+            .expirationTime(expiration)
             .notBeforeTime(now);
 
         val rpMetadata = new LinkedHashMap<String, Object>();
@@ -113,30 +114,38 @@ public class DefaultEntityConfigurationGenerator extends InitializableObject imp
         val keys = new LinkedHashSet<JWK>();
         if (clientAuth != null) {
             rpMetadata.put("token_endpoint_auth_method", clientAuth.getValue());
-            if (clientAuth == ClientAuthenticationMethod.PRIVATE_KEY_JWT) {
+            if (ClientAuthenticationMethod.PRIVATE_KEY_JWT.equals(clientAuth)) {
                 val clientAuthConfig = config.getPrivateKeyJwtClientAuthnMethodConfig();
                 if (clientAuthConfig != null && clientAuthConfig.getJwsAlgorithm() != null) {
                     rpMetadata.put("token_endpoint_auth_signing_alg", clientAuthConfig.getJwsAlgorithm().getName());
                     val publicKey = clientAuthConfig.getJwk().toPublicJWK();
                     keys.add(publicKey);
                 }
+            } else if (ClientAuthenticationMethod.CLIENT_SECRET_JWT.equals(clientAuth)) {
+                val clientAuthConfig = config.getClientSecretJwtClientAuthnMethodConfig();
+                if (clientAuthConfig != null && clientAuthConfig.getJwsAlgorithm() != null) {
+                    rpMetadata.put("token_endpoint_auth_signing_alg", clientAuthConfig.getJwsAlgorithm().getName());
+                }
             }
         }
         val requestObjectSigningAlg = config.getRequestObjectSigningAlgorithm();
         if (requestObjectSigningAlg != null) {
             rpMetadata.put("request_object_signing_alg", requestObjectSigningAlg.getName());
-            val rpJwks = config.getRpJwks();
-            if (rpJwks != null && rpJwks.isDefined()) {
-                val key = loadJwkFromOrCreateJwks(config.getRpJwks());
-                keys.add(key.toPublicJWK());
-            }
+        }
+        val rpJwks = config.getRpJwks();
+        if (rpJwks != null && rpJwks.isDefined() && (requestObjectSigningAlg != null || requiresSignedRequestObject(config, clientAuth))) {
+            val key = loadJwkFromOrCreateJwks(rpJwks);
+            keys.add(key.toPublicJWK());
         }
         if (!keys.isEmpty()) {
             val jwkSet = new JWKSet(new ArrayList<>(keys));
             rpMetadata.put("jwks", jwkSet.toJSONObject());
         }
         rpMetadata.put("client_registration_types", federation.getClientRegistrationTypes());
-        rpMetadata.put("client_name", federation.getContactName());
+        val clientName = federation.getContactName();
+        if (clientName != null) {
+            rpMetadata.put("client_name", clientName);
+        }
         val contacts = federation.getContactEmails();
         if (contacts != null && contacts.size() > 0) {
             rpMetadata.put("contacts", contacts);
@@ -158,6 +167,17 @@ public class DefaultEntityConfigurationGenerator extends InitializableObject imp
 
         val claims = claimsBuilder.build();
 
-        return buildSignedJwt(claims, signingKey, ENTITY_STATEMENT_TYPE);
+        val statement = buildSignedJwt(claims, signingKey, ENTITY_STATEMENT_TYPE);
+        expirationDate = expiration;
+        return statement;
+    }
+
+    private boolean requiresSignedRequestObject(final OidcConfiguration config, final ClientAuthenticationMethod method) {
+        if (!config.isFederation() || config.isPushedAuthorizationRequest() || ClientAuthenticationMethod.PRIVATE_KEY_JWT.equals(method)) {
+            return false;
+        }
+        val secretAuthentication = ClientAuthenticationMethod.CLIENT_SECRET_BASIC.equals(method)
+            || ClientAuthenticationMethod.CLIENT_SECRET_POST.equals(method);
+        return !secretAuthentication || config.getSecret() == null;
     }
 }
