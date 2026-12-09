@@ -15,7 +15,6 @@ import java.net.URI;
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor(onConstructor_ = @Deprecated)
 @ToString
 @Accessors(chain = true)
 public class ClientSecretJwtClientAuthnMethodConfig {
@@ -25,4 +24,14 @@ public class ClientSecretJwtClientAuthnMethodConfig {
     private URI audience;
 
     private JWSAlgorithm jwsAlgorithm = JWSAlgorithm.HS256;
+
+    /**
+     * @deprecated Use the no-argument constructor and {@code setJwsAlgorithm(...)}.
+     * The provider issuer supplies the JWT audience.
+     */
+    @Deprecated
+    public ClientSecretJwtClientAuthnMethodConfig(final URI audience, final JWSAlgorithm jwsAlgorithm) {
+        this.audience = audience;
+        this.jwsAlgorithm = jwsAlgorithm;
+    }
 }
