@@ -1,10 +1,8 @@
 package org.pac4j.oidc.metadata;
 
-import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthentication;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.AccessLevel;
-import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
@@ -39,7 +37,10 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
         return thread;
     });
 
-    private volatile OIDCProviderMetadata metadata;
+    private volatile FederationChainResolver.ResolutionResult resolution;
+
+    // The registration and validator hooks can inspect the new chain on the loading thread only.
+    private final ThreadLocal<FederationChainResolver.ResolutionResult> pendingResolution = new ThreadLocal<>();
 
     protected volatile ClientAuthenticationBuilder clientAuthToken;
 
@@ -47,7 +48,6 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
 
     protected volatile TokenValidator tokenValidator;
 
-    @Getter
     protected volatile List<String> trustChain;
 
     private final OidcConfiguration configuration;
@@ -60,15 +60,13 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
     @Setter(AccessLevel.PROTECTED)
     private volatile Date chainExpirationTime;
 
-    private volatile JWKSet federationJWKS;
-
     public OidcFederationOpMetadataResolver(final OidcConfiguration configuration) {
         this.configuration = configuration;
     }
 
     @Override
     protected void internalInit(final boolean forceReinit) {
-        if (metadata == null) {
+        if (resolution == null) {
             LOGGER.debug("Blocking load of the provider metadata via federation");
             reloadSynchronously();
         } else {
@@ -78,10 +76,10 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
 
     @Override
     protected boolean shouldInitialize(final boolean forceReinit) {
-        if (backgroundReloadInProgress && metadata != null) {
+        if (backgroundReloadInProgress && resolution != null) {
             return false;
         }
-        if (metadata == null || chainExpirationTime == null || new Date().after(chainExpirationTime)) {
+        if (resolution == null || chainExpirationTime == null || new Date().after(chainExpirationTime)) {
             return true;
         }
         return super.shouldInitialize(forceReinit);
@@ -106,20 +104,24 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
 
     protected void reloadSynchronously() {
         val result = resolveMetadata();
-        this.metadata = result.metadata();
-        this.chainExpirationTime = result.expirationTime();
-        this.federationJWKS = result.federationJWKS();
-        this.trustChain = result.trustChain();
+        pendingResolution.set(result);
+        try {
+            registerClient();
+            val tokenAuth = new DefaultClientAuthenticationBuilder(configuration, result.metadata());
+            tokenAuth.buildClientAuthentication();
+            val parAuth = new DefaultClientAuthenticationBuilder(configuration, result.metadata());
+            parAuth.buildClientAuthentication();
+            val validator = createTokenValidator();
 
-        registerClient();
-
-        this.clientAuthToken = new DefaultClientAuthenticationBuilder(configuration, metadata);
-        this.clientAuthToken.buildClientAuthentication();
-
-        this.clientAuthPar = new DefaultClientAuthenticationBuilder(configuration, metadata);
-        this.clientAuthPar.buildClientAuthentication();
-
-        this.tokenValidator = createTokenValidator();
+            this.clientAuthToken = tokenAuth;
+            this.clientAuthPar = parAuth;
+            this.tokenValidator = validator;
+            this.trustChain = result.trustChain();
+            this.chainExpirationTime = result.expirationTime();
+            this.resolution = result;
+        } finally {
+            pendingResolution.remove();
+        }
     }
 
     protected FederationChainResolver.ResolutionResult resolveMetadata() {
@@ -127,17 +129,29 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
     }
 
     protected void registerClient() {
-        federationClientRegister.register(configuration, metadata, federationJWKS);
+        val result = currentResolution();
+        federationClientRegister.register(configuration, result.metadata(), result.federationJWKS());
     }
 
     protected TokenValidator createTokenValidator() {
-        return new TokenValidator(this.configuration, this.metadata);
+        return new TokenValidator(configuration, currentResolution().metadata());
+    }
+
+    private FederationChainResolver.ResolutionResult currentResolution() {
+        val pending = pendingResolution.get();
+        return pending != null ? pending : resolution;
+    }
+
+    public List<String> getTrustChain() {
+        val pending = pendingResolution.get();
+        return pending != null ? pending.trustChain() : trustChain;
     }
 
     @Override
     public OIDCProviderMetadata load() {
         init();
-        return metadata;
+        val result = currentResolution();
+        return result != null ? result.metadata() : null;
     }
 
     @Override

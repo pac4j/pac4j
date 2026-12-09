@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 import org.pac4j.core.util.JwkHelper;
 import org.pac4j.oidc.config.OidcConfiguration;
+import org.pac4j.oidc.exceptions.OidcUnsupportedClientAuthMethodException;
 import org.pac4j.oidc.federation.entity.EntityConfigurationGenerator;
 import org.pac4j.oidc.metadata.chain.FederationChainResolver;
 import org.pac4j.oidc.profile.creator.TokenValidator;
@@ -105,6 +106,41 @@ public final class OidcFederationOpMetadataResolverTests {
     }
 
     @Test
+    public void shouldKeepThePublishedChainWhenRefreshCannotBuildClientAuthentication() throws Exception {
+        val initial = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
+        val incompatible = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
+        incompatible.setTokenEndpointAuthMethods(List.of(ClientAuthenticationMethod.CLIENT_SECRET_POST));
+        val resolver = new OidcFederationOpMetadataResolver(configuration) {
+            private boolean first = true;
+
+            @Override
+            protected FederationChainResolver.ResolutionResult resolveMetadata() {
+                val metadata = first ? initial : incompatible;
+                val chain = List.of(first ? "initial" : "replacement");
+                first = false;
+                return new FederationChainResolver.ResolutionResult(metadata, new Date(System.currentTimeMillis() + 60_000),
+                    new JWKSet(), chain);
+            }
+
+            @Override
+            protected TokenValidator createTokenValidator() {
+                return mockedTokenValidator;
+            }
+        };
+        assertSame(initial, resolver.load());
+        val tokenAuth = resolver.getClientAuthenticationTokenEndpoint();
+        val parAuth = resolver.getClientAuthenticationPAREndpoint();
+
+        assertThrows(OidcUnsupportedClientAuthMethodException.class, resolver::reloadSynchronously);
+        assertAll(
+            () -> assertSame(initial, resolver.load()),
+            () -> assertEquals(List.of("initial"), resolver.getTrustChain()),
+            () -> assertSame(tokenAuth, resolver.getClientAuthenticationTokenEndpoint()),
+            () -> assertSame(parAuth, resolver.getClientAuthenticationPAREndpoint()),
+            () -> assertSame(mockedTokenValidator, resolver.getTokenValidator()));
+    }
+
+    @Test
     public void testExplicitRegistrationSetsClientId() throws Exception {
         val secretFile = tmp.resolve("federation-secret-resolver-test.txt");
         val explicitConfiguration = new OidcConfiguration();
@@ -172,21 +208,23 @@ public final class OidcFederationOpMetadataResolverTests {
                     return new FederationChainResolver.ResolutionResult(initialMetadata,
                         new Date(System.currentTimeMillis() + 60_000), new JWKSet(), null);
                 }
-                backgroundReloadStarted.countDown();
-                try {
-                    if (!allowBackgroundReloadCompletion.await(2, TimeUnit.SECONDS)) {
-                        throw new IllegalStateException("Timeout waiting for background reload completion signal");
-                    }
-                } catch (final InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException(e);
-                }
                 return new FederationChainResolver.ResolutionResult(refreshedMetadata,
                     new Date(System.currentTimeMillis() + 120_000), new JWKSet(), null);
             }
 
             @Override
             protected TokenValidator createTokenValidator() {
+                if (load() == refreshedMetadata) {
+                    backgroundReloadStarted.countDown();
+                    try {
+                        if (!allowBackgroundReloadCompletion.await(2, TimeUnit.SECONDS)) {
+                            throw new IllegalStateException("Timeout waiting for background reload completion signal");
+                        }
+                    } catch (final InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(e);
+                    }
+                }
                 return mockedTokenValidator;
             }
         };
@@ -201,11 +239,12 @@ public final class OidcFederationOpMetadataResolverTests {
         assertTrue(backgroundReloadStarted.await(1, TimeUnit.SECONDS));
         assertEquals(2, metadataRetrievalCount.get());
 
-        resolver.load();
-        resolver.load();
-        assertEquals(2, metadataRetrievalCount.get());
-
-        allowBackgroundReloadCompletion.countDown();
+        try {
+            assertSame(initialMetadata, resolver.load());
+            assertEquals(2, metadataRetrievalCount.get());
+        } finally {
+            allowBackgroundReloadCompletion.countDown();
+        }
 
         val timeoutAt = System.currentTimeMillis() + 2_000;
         var loaded = resolver.load();

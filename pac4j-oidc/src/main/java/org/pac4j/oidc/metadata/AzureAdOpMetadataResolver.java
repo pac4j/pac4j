@@ -1,7 +1,6 @@
 package org.pac4j.oidc.metadata;
 
 import lombok.val;
-import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 
@@ -21,7 +20,6 @@ import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
  * @author Jerome LELEU
  * @since 6.0.0
  */
-@Slf4j
 public class AzureAdOpMetadataResolver extends OidcOpMetadataResolver {
 
     /**

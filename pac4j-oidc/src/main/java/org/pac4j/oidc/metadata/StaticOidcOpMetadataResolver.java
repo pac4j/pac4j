@@ -25,6 +25,11 @@ public class StaticOidcOpMetadataResolver extends OidcOpMetadataResolver {
     }
 
     @Override
+    public boolean hasChanged() {
+        return super.hasChanged() || loaded == null;
+    }
+
+    @Override
     protected OIDCProviderMetadata retrieveMetadata() {
         return staticMetadata;
     }

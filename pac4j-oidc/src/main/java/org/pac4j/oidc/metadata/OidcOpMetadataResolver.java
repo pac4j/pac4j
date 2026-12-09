@@ -5,7 +5,6 @@ import com.nimbusds.oauth2.sdk.ParseException;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthentication;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.EqualsAndHashCode;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.resource.SpringResourceHelper;
@@ -38,7 +37,6 @@ public class OidcOpMetadataResolver extends SpringResourceLoader<OIDCProviderMet
 
     protected ClientAuthenticationBuilder clientAuthPar;
 
-    @Getter
     protected TokenValidator tokenValidator;
 
     /**
@@ -104,11 +102,30 @@ public class OidcOpMetadataResolver extends SpringResourceLoader<OIDCProviderMet
         return new TokenValidator(configuration, metadata);
     }
 
+    private void ensureLoaded() {
+        if (loaded == null) {
+            init();
+            if (loaded == null) {
+                throw new OidcException("Provider metadata is not available");
+            }
+        }
+    }
+
+    @Override
+    public TokenValidator getTokenValidator() {
+        ensureLoaded();
+        return tokenValidator;
+    }
+
+    @Override
     public ClientAuthentication getClientAuthenticationTokenEndpoint() {
+        ensureLoaded();
         return clientAuthToken.getClientAuthentication();
     }
 
+    @Override
     public ClientAuthentication getClientAuthenticationPAREndpoint() {
+        ensureLoaded();
         return clientAuthPar.getClientAuthentication();
     }
 
@@ -123,6 +140,8 @@ public class OidcOpMetadataResolver extends SpringResourceLoader<OIDCProviderMet
 
         @Override
         protected void customizeConnection(final URLConnection connection) throws IOException {
+            connection.setConnectTimeout(configuration.getConnectTimeout());
+            connection.setReadTimeout(configuration.getReadTimeout());
             if (connection instanceof final HttpsURLConnection httpsConnection) {
                 if (configuration.getHostnameVerifier() != null) {
                     httpsConnection.setHostnameVerifier(configuration.getHostnameVerifier());
