@@ -1,5 +1,6 @@
 package org.pac4j.oauth.profile.figshare;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
 /**
@@ -8,6 +9,7 @@ import org.pac4j.oauth.profile.OAuth20Profile;
  * @author Vassilis Virvilis
  * @since 3.8.0
  */
+@JsonIgnoreProperties(value = "lastName", allowGetters = true)
 public class FigShareProfile extends OAuth20Profile {
     /**
      * <p>getLastName.</p>

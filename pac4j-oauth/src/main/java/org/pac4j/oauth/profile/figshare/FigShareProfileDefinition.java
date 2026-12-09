@@ -25,6 +25,7 @@ public class FigShareProfileDefinition extends OAuthProfileDefinition {
      */
     public FigShareProfileDefinition() {
         super(x -> new FigShareProfile());
+        setProfileId("id");
         primary(LAST_NAME, Converters.STRING);
     }
 
