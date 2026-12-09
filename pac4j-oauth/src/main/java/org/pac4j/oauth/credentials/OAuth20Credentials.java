@@ -12,6 +12,7 @@ import lombok.ToString;
 import lombok.With;
 import lombok.experimental.Accessors;
 import org.pac4j.core.credentials.Credentials;
+import org.pac4j.oauth.util.OAuthHelper;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -81,16 +82,7 @@ public class OAuth20Credentials extends Credentials {
             return new OAuth20AccessToken(accessToken.getAccessToken(),
                 accessToken.getTokenType(), accessToken.getExpiresIn(),
                 accessToken.getRefreshToken(), accessToken.getScope(),
-                rawResponseOf(accessToken));
-        }
-
-        private static String rawResponseOf(final OAuth2AccessToken token) {
-            try {
-                return token.getRawResponse();
-            } catch (final IllegalStateException e) {
-                // ScribeJava throws when the application constructed the token without a raw response.
-                return null;
-            }
+                OAuthHelper.rawResponseOf(accessToken));
         }
     }
 }

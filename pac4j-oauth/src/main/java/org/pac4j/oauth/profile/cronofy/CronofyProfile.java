@@ -1,5 +1,6 @@
 package org.pac4j.oauth.profile.cronofy;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
 import java.io.Serial;
@@ -11,6 +12,7 @@ import java.io.Serial;
  * @author Jerome Leleu
  * @since 5.3.1
  */
+@JsonIgnoreProperties(value = {"accountId", "providerName", "profileId", "profileName", "providerService"}, allowGetters = true)
 public class CronofyProfile extends OAuth20Profile {
 
     @Serial
