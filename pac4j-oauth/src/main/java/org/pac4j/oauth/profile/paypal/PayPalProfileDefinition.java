@@ -54,8 +54,13 @@ public class PayPalProfileDefinition extends OAuthProfileDefinition {
         val profile = (PayPalProfile) newProfile();
         val json = JsonHelper.getFirstNode(body);
         if (json != null) {
-            val userId = (String) JsonHelper.getElement(json, "user_id");
-            profile.setId(StringUtils.substringAfter(userId, "/user/"));
+            val userId = json.path("user_id").textValue();
+            if (StringUtils.isBlank(userId)) {
+                profile.setId(json.path("sub").textValue());
+            } else {
+                profile.setId(userId.contains("/user/") ? StringUtils.substringAfter(userId, "/user/") : userId);
+            }
+            convertAndAdd(profile, PROFILE_ATTRIBUTE, PICTURE_URL, JsonHelper.getElement(json, "picture"));
             for (val attribute : getPrimaryAttributes()) {
                 convertAndAdd(profile, PROFILE_ATTRIBUTE, attribute, JsonHelper.getElement(json, attribute));
             }
