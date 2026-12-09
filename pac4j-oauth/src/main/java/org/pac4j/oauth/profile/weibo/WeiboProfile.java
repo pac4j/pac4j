@@ -1,6 +1,9 @@
 package org.pac4j.oauth.profile.weibo;
 
 import lombok.val;
+import org.apache.commons.lang3.Strings;
+import org.pac4j.core.profile.Gender;
+import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.oauth.profile.OAuth20Profile;
 
@@ -46,18 +49,24 @@ public class WeiboProfile extends OAuth20Profile {
 
     /** {@inheritDoc} */
     @Override
+    public Gender getGender() {
+        val gender = getAttribute(WeiboProfileDefinition.GENDER);
+        return gender instanceof String ? (Gender) Converters.GENDER.convert(gender) : super.getGender();
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public URI getPictureUrl() {
-        return (URI) getAttribute(WeiboProfileDefinition.AVATAR_HD);
+        return (URI) Converters.URL.convert(getAttribute(WeiboProfileDefinition.AVATAR_HD));
     }
 
     /** {@inheritDoc} */
     @Override
     public URI getProfileUrl() {
-        val attribute = (URI) getAttribute(WeiboProfileDefinition.PROFILE_URL);
-        if (attribute.isAbsolute()) {
-            return attribute;
-        } else {
-            return CommonHelper.asURI("http://weibo.com/" + attribute.toString());
+        val url = (URI) Converters.URL.convert(getAttribute(WeiboProfileDefinition.PROFILE_URL));
+        if (url == null || url.isAbsolute()) {
+            return url;
         }
+        return CommonHelper.asURI("http://weibo.com/" + Strings.CS.removeStart(url.toString(), "/"));
     }
 }

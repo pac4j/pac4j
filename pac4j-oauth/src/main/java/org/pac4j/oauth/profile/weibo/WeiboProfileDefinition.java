@@ -1,8 +1,10 @@
 package org.pac4j.oauth.profile.weibo;
 
 import com.github.scribejava.core.exceptions.OAuthException;
+import com.github.scribejava.core.model.OAuth2AccessToken;
 import com.github.scribejava.core.model.Token;
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.exception.http.HttpAction;
 import org.pac4j.core.profile.ProfileHelper;
 import org.pac4j.core.profile.converter.Converters;
@@ -10,6 +12,7 @@ import org.pac4j.core.util.CommonHelper;
 import org.pac4j.oauth.config.OAuthConfiguration;
 import org.pac4j.oauth.profile.JsonHelper;
 import org.pac4j.oauth.profile.definition.OAuthProfileDefinition;
+import org.pac4j.oauth.util.OAuthHelper;
 import org.pac4j.scribe.model.WeiboToken;
 
 import java.util.Arrays;
@@ -171,11 +174,11 @@ public class WeiboProfileDefinition extends OAuthProfileDefinition {
      * <p>Constructor for WeiboProfileDefinition.</p>
      */
     public WeiboProfileDefinition() {
+        super(x -> new WeiboProfile());
         Arrays.stream(new String[]{
             URL,
             PROFILE_IMAGE_URL,
             COVER_IMAGE_PHONE,
-            PROFILE_URL,
             AVATAR_LARGE,
             AVATAR_HD,
         }).forEach(a -> primary(a, Converters.URL));
@@ -183,7 +186,6 @@ public class WeiboProfileDefinition extends OAuthProfileDefinition {
             IDSTR,
             SCREEN_NAME,
             NAME,
-            LOCATION,
             DESCRIPTION,
             DOMAIN,
             WEIHAO,
@@ -212,23 +214,30 @@ public class WeiboProfileDefinition extends OAuthProfileDefinition {
         }).forEach(a -> primary(a, Converters.INTEGER));
         primary(ID, Converters.LONG);
         primary(LANG, Converters.LOCALE);
-        primary(GENDER, Converters.GENDER);
     }
 
     /** {@inheritDoc} */
     @Override
     public String getProfileUrl(final Token accessToken, final OAuthConfiguration configuration) {
-        if (accessToken instanceof WeiboToken) {
-            return CommonHelper.addParameter("https://api.weibo.com/2/users/show.json", "uid",
-                ((WeiboToken) accessToken).getUid());
-        } else
-            throw new OAuthException("Token in getProfileUrl is not an WeiboToken");
+        String uid = null;
+        if (accessToken instanceof WeiboToken token) {
+            uid = token.getUid();
+        } else if (accessToken instanceof OAuth2AccessToken token) {
+            val node = JsonHelper.getFirstNode(OAuthHelper.rawResponseOf(token), "uid");
+            if (node != null && (node.isTextual() || node.isIntegralNumber())) {
+                uid = node.asText();
+            }
+        }
+        if (StringUtils.isBlank(uid)) {
+            throw new OAuthException("Missing UID in Weibo access token");
+        }
+        return CommonHelper.addParameter("https://api.weibo.com/2/users/show.json", "uid", uid);
     }
 
     /** {@inheritDoc} */
     @Override
     public WeiboProfile extractUserProfile(final String body) throws HttpAction {
-        val profile = new WeiboProfile();
+        val profile = (WeiboProfile) newProfile();
         val json = JsonHelper.getFirstNode(body);
         if (json != null) {
             profile.setId(
