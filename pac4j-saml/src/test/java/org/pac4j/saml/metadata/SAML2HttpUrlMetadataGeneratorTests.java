@@ -4,9 +4,14 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import lombok.val;
 import net.shibboleth.shared.resolver.CriteriaSet;
 import org.apache.commons.io.IOUtils;
+import org.apache.hc.client5.http.classic.HttpClient;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.saml.metadata.resolver.impl.HTTPMetadataResolver;
 import org.pac4j.saml.config.SAML2Configuration;
 import org.pac4j.saml.util.ConfigurationManager;
 import org.pac4j.saml.util.DefaultConfigurationManager;
@@ -19,6 +24,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -43,6 +49,28 @@ public class SAML2HttpUrlMetadataGeneratorTests {
         configuration.getIdentityProviderMetadata().setResource(new ClassPathResource("idp-metadata.xml"));
         configuration.init();
         return configuration;
+    }
+
+    @Test
+    public void configuresTheRefreshDelayFactor() throws Exception {
+        val generator = new SAML2HttpUrlMetadataGenerator(new URL("http://localhost/metadata"), Mockito.mock(HttpClient.class));
+        generator.setRefreshDelayFactor(0.6f);
+        val resolver = (HTTPMetadataResolver) generator.createMetadataResolver();
+        try {
+            assertEquals(0.6f, resolver.getRefreshDelayFactor());
+        } finally {
+            resolver.destroy();
+        }
+    }
+
+    @Test
+    public void closesTheResponseProvidedByTheHttpClient() throws Exception {
+        val client = Mockito.mock(HttpClient.class);
+        val response = Mockito.spy(new BasicClassicHttpResponse(200));
+        Mockito.when(client.execute(Mockito.any(HttpPost.class))).thenReturn(response);
+        val generator = new SAML2HttpUrlMetadataGenerator(new URL("http://localhost/metadata"), client);
+        assertTrue(generator.storeMetadata("<metadata/>", true));
+        Mockito.verify(response).close();
     }
 
     @Test

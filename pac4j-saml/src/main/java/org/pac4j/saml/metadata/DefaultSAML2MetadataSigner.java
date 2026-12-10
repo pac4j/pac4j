@@ -1,6 +1,7 @@
 package org.pac4j.saml.metadata;
 
 import lombok.val;
+import net.shibboleth.shared.xml.SerializeSupport;
 import org.opensaml.xmlsec.SignatureSigningParameters;
 import org.opensaml.xmlsec.signature.SignableXMLObject;
 import org.opensaml.xmlsec.signature.support.SignatureConstants;
@@ -67,9 +68,7 @@ public class DefaultSAML2MetadataSigner implements SAML2MetadataSigner {
             val xmlObject = Objects.requireNonNull(unmarshaller).unmarshall(documentElement);
             if (xmlObject instanceof SignableXMLObject root && !root.isSigned()) {
                 sign(root);
-                try (var writer = Configuration.serializeSamlObject(root)) {
-                    return writer.toString().getBytes(StandardCharsets.UTF_8);
-                }
+                return SerializeSupport.nodeToString(root.getDOM()).getBytes(StandardCharsets.UTF_8);
             }
             return metadata;
         }
@@ -93,7 +92,9 @@ public class DefaultSAML2MetadataSigner implements SAML2MetadataSigner {
         try {
             var input = Files.readAllBytes(metadataFile.toPath());
             var result = sign(input);
-            Files.writeString(metadataFile.toPath(), new String(result, StandardCharsets.UTF_8));
+            if (result != input) {
+                Files.write(metadataFile.toPath(), result);
+            }
         } catch (final Exception e) {
             throw new SAMLException(e.getMessage(), e);
         }

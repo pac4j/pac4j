@@ -6,7 +6,6 @@ import org.opensaml.saml.metadata.resolver.MetadataResolver;
 import org.opensaml.saml.metadata.resolver.impl.AbstractMetadataResolver;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.pac4j.saml.exceptions.SAMLException;
-import org.pac4j.saml.util.Configuration;
 
 /**
  * A metadata resolver that delegates to an existing one.
@@ -39,7 +38,7 @@ public class SAML2DelegatingMetadataResolver implements SAML2MetadataResolver {
 
     @Override
     public String getMetadata() {
-        return Configuration.serializeSamlObject(entityDescriptorElement).toString();
+        return SAML2DOMMetadataResolver.serializeMetadata(entityDescriptorElement);
     }
 
 }

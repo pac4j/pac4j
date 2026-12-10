@@ -7,7 +7,6 @@ import lombok.experimental.Accessors;
 import lombok.val;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpResponse;
 import org.apache.hc.core5.http.HttpStatus;
@@ -15,6 +14,7 @@ import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.opensaml.saml.metadata.resolver.impl.AbstractMetadataResolver;
 import org.opensaml.saml.metadata.resolver.impl.HTTPMetadataResolver;
 
+import java.io.Closeable;
 import java.net.URL;
 import java.time.Duration;
 
@@ -32,6 +32,8 @@ public class SAML2HttpUrlMetadataGenerator extends BaseSAML2MetadataGenerator {
     private final HttpClient httpClient;
 
     @Getter
+    @Setter
+    @Accessors(chain = false)
     private float refreshDelayFactor = -1;
     @Getter
     @Setter
@@ -85,8 +87,8 @@ public class SAML2HttpUrlMetadataGenerator extends BaseSAML2MetadataGenerator {
             logger.error("Unable to store metadata successfully via {}", metadataUrl.toExternalForm());
             return false;
         } finally {
-            if (response != null && response instanceof CloseableHttpResponse) {
-                ((CloseableHttpResponse) response).close();
+            if (response instanceof Closeable closeable) {
+                closeable.close();
             }
         }
     }

@@ -4,18 +4,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.saml.metadata.resolver.impl.AbstractMetadataResolver;
-import org.opensaml.saml.metadata.resolver.impl.DOMMetadataResolver;
 import org.pac4j.saml.util.Configuration;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.WritableResource;
 
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.Source;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.stream.StreamResult;
-import javax.xml.transform.stream.StreamSource;
 import java.io.StringReader;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -31,14 +24,8 @@ public class SAML2FileSystemMetadataGenerator extends BaseSAML2MetadataGenerator
 
     @Override
     protected AbstractMetadataResolver createMetadataResolver() throws Exception {
-        if (metadataResource != null
-            && metadataResource.exists()
-            && metadataResource.isReadable()
-            && metadataResource.isFile()) {
-            try (val is = metadataResource.getInputStream()) {
-                var document = Configuration.getParserPool().parse(is);
-                return new DOMMetadataResolver(document.getDocumentElement());
-            }
+        if (metadataResource != null && metadataResource.isReadable()) {
+            return readMetadataResource(metadataResource);
         }
         return null;
     }
@@ -65,16 +52,12 @@ public class SAML2FileSystemMetadataGenerator extends BaseSAML2MetadataGenerator
                     logger.warn("Could not construct the directory structure for metadata: {}", parent.getCanonicalPath());
                 }
             }
-            val transformer = TransformerFactory.newInstance().newTransformer();
-            transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-            transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "4");
-            val result = new StreamResult(new StringWriter());
-            Source source = new StreamSource(new StringReader(metadata));
-            transformer.transform(source, result);
+            // Validate before opening the destination. Reformatting signed XML would invalidate its signature.
+            Configuration.getParserPool().parse(new StringReader(metadata));
 
             val destination = WritableResource.class.cast(metadataResource);
             try (var spMetadataOutputStream = destination.getOutputStream()) {
-                spMetadataOutputStream.write(result.getWriter().toString().getBytes(StandardCharsets.UTF_8));
+                spMetadataOutputStream.write(metadata.getBytes(StandardCharsets.UTF_8));
             }
             if (destination.exists()) {
                 if (isSignMetadata()) {

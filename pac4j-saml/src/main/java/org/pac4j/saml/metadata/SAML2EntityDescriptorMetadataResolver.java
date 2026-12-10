@@ -1,7 +1,6 @@
 package org.pac4j.saml.metadata;
 
 import lombok.Getter;
-import lombok.extern.slf4j.Slf4j;
 import net.shibboleth.shared.resolver.CriteriaSet;
 import net.shibboleth.shared.resolver.ResolverException;
 import org.opensaml.core.criterion.EntityIdCriterion;
@@ -13,7 +12,6 @@ import javax.annotation.Nonnull;
 import java.util.List;
 import java.util.Objects;
 
-@Slf4j
 @Getter
 public final class SAML2EntityDescriptorMetadataResolver extends AbstractBatchMetadataResolver {
     private final EntityDescriptor entityDescriptor;

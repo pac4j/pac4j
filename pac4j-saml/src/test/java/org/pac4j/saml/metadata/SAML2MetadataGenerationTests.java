@@ -1,0 +1,227 @@
+package org.pac4j.saml.metadata;
+
+import lombok.val;
+import net.shibboleth.shared.resolver.CriteriaSet;
+import net.shibboleth.shared.xml.SerializeSupport;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.saml2.metadata.ContactPersonTypeEnumeration;
+import org.opensaml.saml.saml2.metadata.EntityDescriptor;
+import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
+import org.opensaml.saml.saml2.metadata.SPSSODescriptor;
+import org.opensaml.saml.saml2.metadata.impl.EntitiesDescriptorBuilder;
+import org.opensaml.xmlsec.signature.support.SignatureValidator;
+import org.pac4j.core.config.properties.KeystoreProperties;
+import org.pac4j.core.config.properties.ResourceProperties;
+import org.pac4j.saml.config.SAML2Configuration;
+import org.pac4j.saml.exceptions.SAMLException;
+import org.pac4j.saml.util.Configuration;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Tests generation, merging and publication of SAML metadata.
+ *
+ * @author Jerome Leleu
+ * @since 7.0.0
+ */
+public class SAML2MetadataGenerationTests {
+
+    @Test
+    public void marksTheConfiguredDefaultAcsByItsActualIndex() {
+        val generator = new SAML2InMemoryMetadataGenerator();
+        generator.setDefaultACSIndex(0);
+        assertEquals(Boolean.TRUE, sp(generator.buildEntityDescriptor()).getAssertionConsumerServices().getFirst().isDefault());
+        generator.setDefaultACSIndex(1);
+        assertNotEquals(Boolean.TRUE, sp(generator.buildEntityDescriptor()).getAssertionConsumerServices().getFirst().isDefault());
+    }
+
+    @Test
+    public void assignsAnIndexToTheGeneratedAttributeService() throws Exception {
+        val generator = new SAML2InMemoryMetadataGenerator();
+        generator.setRequestedAttributes(List.of(new SAML2ServiceProviderRequestedAttribute("urn:example:email", "email")
+            .setServiceName("Email service").setServiceLang("en")));
+        val xml = generator.getMetadata(generator.buildEntityDescriptor());
+        val entity = (EntityDescriptor) Configuration.deserializeSamlObject(xml).orElseThrow();
+        assertEquals(0, sp(entity).getAttributeConsumingServices().getFirst().getIndex());
+    }
+
+    @Test
+    public void resolvesTheMetadataStoredInMemory() throws Exception {
+        val generator = new SAML2InMemoryMetadataGenerator();
+        generator.setEntityId("urn:pac4j:memory");
+        val original = generator.buildEntityDescriptor();
+        generator.storeMetadata(generator.getMetadata(original), true);
+        val entity = generator.buildMetadataResolver().resolveSingle(new CriteriaSet(new EntityIdCriterion(original.getEntityID())));
+        assertEquals(original.getID(), entity.getID());
+    }
+
+    @Test
+    public void loadsMetadataFromAReadableResourceWithoutAFile() throws Exception {
+        val generator = new SAML2InMemoryMetadataGenerator();
+        generator.setEntityId("urn:pac4j:resource");
+        val original = generator.buildEntityDescriptor();
+        generator.storeMetadata(generator.getMetadata(original), true);
+        val reader = new SAML2FileSystemMetadataGenerator(generator.getMetadataResource());
+        val entity = reader.buildMetadataResolver().resolveSingle(new CriteriaSet(new EntityIdCriterion(original.getEntityID())));
+        assertNotNull(entity);
+        assertEquals(original.getID(), entity.getID());
+    }
+
+    @Test
+    public void preservesTheContactTypeUnderTurkishLocale() {
+        val previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr"));
+            val contact = new SAML2MetadataContactPerson();
+            contact.setType("BILLING");
+            val generator = new SAML2InMemoryMetadataGenerator();
+            generator.setContactPersons(List.of(contact));
+            val person = sp(generator.buildEntityDescriptor()).getContactPersons().getFirst();
+            assertEquals(ContactPersonTypeEnumeration.BILLING, person.getType());
+        } finally {
+            Locale.setDefault(previous);
+        }
+    }
+
+    @Test
+    public void publishesTheMergedEndpoints(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        configuration.setCallbackUrl("https://sp.example.org/first");
+        new SAML2ServiceProviderMetadataResolver(configuration);
+        configuration.setCallbackUrl("https://sp.example.org/second");
+        val resolver = new SAML2ServiceProviderMetadataResolver(configuration);
+        val descriptor = (EntityDescriptor) Configuration.deserializeSamlObject(resolver.getMetadata()).orElseThrow();
+        assertEquals(1, sp(descriptor).getAssertionConsumerServices().stream().filter(acs -> Boolean.TRUE.equals(acs.isDefault())).count());
+        assertEquals(List.of("https://sp.example.org/first", "https://sp.example.org/second"),
+            sp(descriptor).getAssertionConsumerServices().stream().map(service -> service.getLocation()).toList());
+    }
+
+    @Test
+    public void signsTheMergedMetadata(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        configuration.setSignMetadata(true);
+        new SAML2ServiceProviderMetadataResolver(configuration);
+        configuration.setCallbackUrl("https://sp.example.org/second");
+        new SAML2ServiceProviderMetadataResolver(configuration);
+        val xml = Files.readString(directory.resolve("metadata.xml"));
+        val entity = (EntityDescriptor) Configuration.deserializeSamlObject(xml).orElseThrow();
+        assertEquals(2, sp(entity).getAssertionConsumerServices().size());
+        verifySignature(configuration, xml);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    public void onlyRejectsChangesToSignedMetadataWhenSigningIsDisabled(final boolean signGroup, @TempDir final Path directory)
+        throws Exception {
+        val configuration = configuration(directory);
+        val entity = configuration.toMetadataGenerator().buildEntityDescriptor();
+        val group = new EntitiesDescriptorBuilder().buildObject();
+        if (signGroup) {
+            group.getEntityDescriptors().add(entity);
+        }
+        val root = signGroup ? group : entity;
+        new DefaultSAML2MetadataSigner(configuration).sign(root);
+        val file = directory.resolve("metadata.xml");
+        val signedXml = SerializeSupport.nodeToString(root.getDOM());
+        Files.writeString(file, signedXml);
+
+        assertDoesNotThrow(() -> new SAML2ServiceProviderMetadataResolver(configuration));
+        assertEquals(signedXml, Files.readString(file));
+
+        configuration.setCallbackUrl("https://sp.example.org/new-callback");
+        val error = assertThrows(SAMLException.class, () -> new SAML2ServiceProviderMetadataResolver(configuration));
+        assertTrue(error.getCause().getMessage().contains("signMetadata=false"));
+        assertEquals(signedXml, Files.readString(file));
+    }
+
+    @Test
+    public void preservesTheSignatureOfStoredMetadata(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        configuration.setSignMetadata(true);
+        val resolver = new SAML2ServiceProviderMetadataResolver(configuration);
+        verifySignature(configuration, Files.readString(directory.resolve("metadata.xml")));
+        verifySignature(configuration, resolver.getMetadata());
+    }
+
+    @Test
+    public void preservesTheSignatureOfTheSuppliedDescriptor(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        configuration.setSignMetadata(true);
+        val descriptor = configuration.toMetadataGenerator().buildEntityDescriptor();
+        verifySignature(configuration, new SAML2DelegatingMetadataResolver(descriptor).getMetadata());
+    }
+
+    @Test
+    public void preservesTheSignatureOfSingleRoleIdentityProviderMetadata(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        val metadata = new ClassPathResource("idp-metadata.xml").getContentAsString(StandardCharsets.UTF_8);
+        val entity = (EntityDescriptor) Configuration.deserializeSamlObject(metadata).orElseThrow();
+        entity.getRoleDescriptors().removeIf(role -> !(role instanceof IDPSSODescriptor));
+        new DefaultSAML2MetadataSigner(configuration).sign(entity);
+        val signed = SerializeSupport.nodeToString(entity.getDOM());
+        verifySignature(configuration, signed);
+        configuration.getIdentityProviderMetadata().setResource(new ByteArrayResource(signed.getBytes(StandardCharsets.UTF_8)));
+        val resolver = new SAML2IdentityProviderMetadataResolver(configuration);
+        resolver.resolve();
+        verifySignature(configuration, resolver.getMetadata());
+    }
+
+    @Test
+    public void generatesSignedMetadataWhenAnExternalResolverReleasedTheDom(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        configuration.setSignMetadata(true);
+        val external = configuration.toMetadataGenerator().buildEntityDescriptor();
+        external.releaseDOM();
+        external.releaseChildrenDOM(true);
+        val resolver = new SAML2ServiceProviderMetadataResolver(configuration) {
+            @Override
+            public EntityDescriptor getEntityDescriptorElement() {
+                return external;
+            }
+        };
+        verifySignature(configuration, resolver.getMetadata());
+    }
+
+    @Test
+    public void returnsVerifiableSignedXml(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        val generator = configuration.toMetadataGenerator();
+        val metadata = generator.getMetadata(generator.buildEntityDescriptor());
+        verifySignature(configuration, new DefaultSAML2MetadataSigner(configuration).sign(metadata));
+    }
+
+    private static SAML2Configuration configuration(final Path directory) {
+        val configuration = new SAML2Configuration(new KeystoreProperties("classpath:samlKeystore.jks")
+            .setKeystorePassword("pac4j-demo-passwd").setPrivateKeyPassword("pac4j-demo-passwd"),
+            new ResourceProperties("classpath:idp-metadata.xml"));
+        configuration.setServiceProviderEntityId("urn:pac4j:sp");
+        configuration.setCallbackUrl("https://sp.example.org/callback");
+        configuration.getServiceProviderMetadata().setResource(new FileSystemResource(directory.resolve("metadata.xml")));
+        configuration.init();
+        return configuration;
+    }
+
+    private static SPSSODescriptor sp(final EntityDescriptor descriptor) {
+        return descriptor.getSPSSODescriptor(SAMLConstants.SAML20P_NS);
+    }
+
+    private static void verifySignature(final SAML2Configuration configuration, final String xml) throws Exception {
+        val descriptor = (EntityDescriptor) Configuration.deserializeSamlObject(xml).orElseThrow();
+        assertNotNull(descriptor.getSignature());
+        SignatureValidator.validate(descriptor.getSignature(), configuration.getCredentialProvider().getCredential());
+    }
+}

@@ -6,6 +6,7 @@ import net.shibboleth.shared.resolver.ResolverException;
 import org.opensaml.core.criterion.EntityIdCriterion;
 import org.opensaml.core.xml.XMLObject;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
+import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.pac4j.saml.config.SAML2Configuration;
 import org.pac4j.saml.exceptions.SAMLException;
 
@@ -35,7 +36,7 @@ public class SAML2ServiceProviderMetadataResolver implements SAML2MetadataResolv
                 val metadata = metadataGenerator.getMetadata(entity);
                 metadataGenerator.storeMetadata(metadata,
                     configuration.isForceServiceProviderMetadataGeneration());
-            } else if (resource.exists() && metadataGenerator.canMerge()) {
+            } else if (metadataGenerator.canMerge()) {
                 metadataGenerator.merge(configuration);
             }
             return metadataGenerator.buildMetadataResolver();
@@ -61,8 +62,13 @@ public class SAML2ServiceProviderMetadataResolver implements SAML2MetadataResolv
     public String getMetadata() {
         try {
             val metadataGenerator = configuration.toMetadataGenerator();
-            val entity = metadataGenerator.buildEntityDescriptor();
-            return metadataGenerator.getMetadata(entity);
+            val entity = getEntityDescriptorElement();
+            if (entity instanceof EntityDescriptor descriptor
+                && (descriptor.getSignature() == null || descriptor.getSignature().getDOM() != null)) {
+                return metadataGenerator.getMetadata(descriptor);
+            }
+            // Some external resolvers discard the signed XML. Generate it as before in that case.
+            return metadataGenerator.getMetadata(metadataGenerator.buildEntityDescriptor());
         } catch (final Exception e) {
             throw new SAMLException("Unable to fetch metadata", e);
         }

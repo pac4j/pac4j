@@ -19,7 +19,7 @@ public class SAML2InMemoryMetadataGenerator extends BaseSAML2MetadataGenerator {
 
     @Override
     protected AbstractMetadataResolver createMetadataResolver() throws Exception {
-        return null;
+        return metadataResource.contentLength() == 0 ? null : readMetadataResource(metadataResource);
     }
 
     @Override

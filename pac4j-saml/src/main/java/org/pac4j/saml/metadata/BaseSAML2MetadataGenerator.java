@@ -9,6 +9,7 @@ import net.shibboleth.shared.resolver.CriteriaSet;
 import net.shibboleth.shared.xml.SerializeSupport;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.core.xml.XMLObject;
 import org.opensaml.core.xml.XMLObjectBuilderFactory;
 import org.opensaml.core.xml.io.MarshallerFactory;
 import org.opensaml.core.xml.io.UnmarshallerFactory;
@@ -55,8 +56,10 @@ import org.opensaml.xmlsec.signature.KeyInfo;
 import org.opensaml.xmlsec.signature.SignableXMLObject;
 import org.pac4j.saml.config.SAML2Configuration;
 import org.pac4j.saml.crypto.CredentialProvider;
+import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.util.Configuration;
 import org.pac4j.saml.util.SAML2Utils;
+import org.springframework.core.io.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,6 +68,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -137,7 +141,7 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
         if (resolver == null) {
             val md = buildEntityDescriptor();
             val entityDescriptorElement = Objects.requireNonNull(this.marshallerFactory.getMarshaller(md)).marshall(md);
-            resolver = new DOMMetadataResolver(entityDescriptorElement);
+            resolver = new SAML2DOMMetadataResolver(entityDescriptorElement);
         }
         resolver.setRequireValidMetadata(true);
         resolver.setFailFastInitialization(true);
@@ -149,8 +153,18 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
 
     protected abstract AbstractMetadataResolver createMetadataResolver() throws Exception;
 
+    static DOMMetadataResolver readMetadataResource(final Resource resource) throws Exception {
+        try (val stream = resource.getInputStream()) {
+            val document = Configuration.getParserPool().parse(stream);
+            return new SAML2DOMMetadataResolver(document.getDocumentElement());
+        }
+    }
+
     @Override
     public String getMetadata(final EntityDescriptor entityDescriptor) throws Exception {
+        if (entityDescriptor.getDOM() != null) {
+            return SerializeSupport.nodeToString(entityDescriptor.getDOM());
+        }
         val entityDescriptorElement = Objects.requireNonNull(this.marshallerFactory
             .getMarshaller(EntityDescriptor.DEFAULT_ELEMENT_NAME)).marshall(entityDescriptor);
         return SerializeSupport.nodeToString(entityDescriptorElement);
@@ -209,13 +223,28 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
                         );
                     if (!alreadyPresent) {
                         service.detach();
-                        service.setIndex(existingSP.getAssertionConsumerServices().size());
+                        val used = existingSP.getAssertionConsumerServices().stream().map(AssertionConsumerService::getIndex)
+                            .collect(Collectors.toSet());
+                        int index = 0;
+                        while (used.contains(index)) {
+                            index++;
+                        }
+                        service.setIndex(index);
+                        if (existingSP.getDefaultAssertionConsumerService() != null) {
+                            service.setIsDefault((Boolean) null);
+                        }
                         existingSP.getAssertionConsumerServices().add(service);
                         logger.debug("Adding assertion consumer service {} to existing entity", service.getLocation());
                         currentEntityHasChanged.set(true);
                     }
                 });
                 if (currentEntityHasChanged.get()) {
+                    if (signMetadata) {
+                        existingEntity.setSignature(null);
+                        signMetadata(existingEntity);
+                    } else {
+                        checkMetadataIsUnsigned(existingSP);
+                    }
                     var metadata = getMetadata(existingEntity);
                     logger.debug("Storing metadata after the merge: {}", metadata);
                     return storeMetadata(metadata, true);
@@ -229,6 +258,14 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
                 } catch (final Exception e) {
                     logger.error("Error destroying metadata resolver", e);
                 }
+            }
+        }
+    }
+
+    private void checkMetadataIsUnsigned(final SPSSODescriptor descriptor) {
+        for (XMLObject element = descriptor; element instanceof SignableXMLObject signable; element = element.getParent()) {
+            if (signable.getSignature() != null) {
+                throw new SAMLException("Cannot merge signed metadata for " + entityId + " with signMetadata=false");
             }
         }
     }
@@ -326,9 +363,8 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
 
         spDescriptor.getNameIDFormats().addAll(buildNameIDFormat());
 
-        var index = 0;
         spDescriptor.getAssertionConsumerServices()
-            .add(getAssertionConsumerService(responseBindingType, index++, this.defaultACSIndex == index));
+            .add(getAssertionConsumerService(responseBindingType, 0, this.defaultACSIndex == 0));
         spDescriptor.getSingleLogoutServices().add(getSingleLogoutService(SAMLConstants.SAML2_POST_BINDING_URI));
         spDescriptor.getSingleLogoutServices().add(getSingleLogoutService(SAMLConstants.SAML2_POST_SIMPLE_SIGN_BINDING_URI));
         spDescriptor.getSingleLogoutServices().add(getSingleLogoutService(SAMLConstants.SAML2_REDIRECT_BINDING_URI));
@@ -346,6 +382,7 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
 
             val attributeService =
                 Objects.requireNonNull(attrServiceBuilder).buildObject(AttributeConsumingService.DEFAULT_ELEMENT_NAME);
+            attributeService.setIndex(0);
             for (val attr : this.requestedAttributes) {
                 val attrBuilder = (SAMLObjectBuilder<RequestedAttribute>) this.builderFactory
                     .getBuilder(RequestedAttribute.DEFAULT_ELEMENT_NAME);
@@ -377,7 +414,7 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
                 .getBuilder(ContactPerson.DEFAULT_ELEMENT_NAME);
         this.contactPersons.forEach(p -> {
             val person = Objects.requireNonNull(contactPersonBuilder).buildObject();
-            switch (p.getType().toLowerCase()) {
+            switch (p.getType().toLowerCase(Locale.ROOT)) {
                 case "technical" -> person.setType(ContactPersonTypeEnumeration.TECHNICAL);
                 case "administrative" -> person.setType(ContactPersonTypeEnumeration.ADMINISTRATIVE);
                 case "billing" -> person.setType(ContactPersonTypeEnumeration.BILLING);
