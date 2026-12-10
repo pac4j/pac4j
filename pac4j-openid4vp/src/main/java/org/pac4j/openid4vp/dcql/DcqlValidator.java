@@ -138,12 +138,14 @@ public class DcqlValidator {
                     }
                     if (segment == null) {
                         next.addAll(array);
-                    } else if (segment instanceof Integer index && index >= 0) {
+                    } else {
+                        val index = DcqlMembers.pathIndex(segment);
+                        if (index < 0) {
+                            return false;
+                        }
                         if (index < array.size()) {
                             next.add(array.get(index));
                         }
-                    } else {
-                        return false;
                     }
                 }
             }

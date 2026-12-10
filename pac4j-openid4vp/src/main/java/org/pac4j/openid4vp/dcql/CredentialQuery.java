@@ -84,6 +84,21 @@ public class CredentialQuery {
     /** "Which combinations of claims for the Credential are requested", each as a list of claim identifiers. */
     private List<List<String>> claimSets = new ArrayList<>();
 
+    public CredentialQuery setMeta(final Map<String, Object> meta) {
+        this.meta = meta == null ? null : new LinkedHashMap<>(meta);
+        return this;
+    }
+
+    public CredentialQuery setClaims(final List<ClaimsQuery> claims) {
+        this.claims = claims == null ? null : new ArrayList<>(claims);
+        return this;
+    }
+
+    public CredentialQuery setTrustedAuthorities(final List<TrustedAuthority> trustedAuthorities) {
+        this.trustedAuthorities = trustedAuthorities == null ? null : new ArrayList<>(trustedAuthorities);
+        return this;
+    }
+
     /**
      * <p>Constructor for CredentialQuery.</p>
      *
@@ -247,7 +262,7 @@ public class CredentialQuery {
         val query = new CredentialQuery(DcqlMembers.string(json, ID), format);
         query.setMultiple(DcqlMembers.bool(json, MULTIPLE));
         if (json.get(META) != null) {
-            query.setMeta(new LinkedHashMap<>(DcqlMembers.object(json.get(META))));
+            query.setMeta(DcqlMembers.object(json.get(META)));
         }
         DcqlMembers.list(json, TRUSTED_AUTHORITIES)
             .forEach(item -> query.addTrustedAuthority(TrustedAuthority.fromJson(DcqlMembers.object(item))));

@@ -63,13 +63,25 @@ class DcqlMembers {
         throw new TechnicalException("a boolean was expected for the DCQL member " + member + ", got: " + value);
     }
 
-    /** A path segment: a string, an integer (parsed as a long) or null. */
+    /** A supported Java list index, or -1 for any other path segment. */
+    int pathIndex(final Object segment) {
+        if (segment instanceof Integer index && index >= 0) {
+            return index;
+        }
+        if (segment instanceof Long index && index >= 0 && index <= Integer.MAX_VALUE) {
+            return index.intValue();
+        }
+        return -1;
+    }
+
+    /** Normalize an integer index in a parsed path. */
     Object pathSegment(final Object value) {
-        if (value instanceof Long number) {
-            if (number < 0 || number > Integer.MAX_VALUE) {
+        if (value instanceof Integer || value instanceof Long) {
+            final int index = pathIndex(value);
+            if (index < 0) {
                 throw new TechnicalException("a claim path index is outside the supported range");
             }
-            return number.intValue();
+            return index;
         }
         return value;
     }

@@ -1,5 +1,13 @@
 package org.pac4j.openid4vp.dcql;
 
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.StreamReadConstraints;
+import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import lombok.Getter;
 import lombok.Setter;
@@ -8,7 +16,6 @@ import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 
-import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -37,6 +44,12 @@ import static org.pac4j.core.util.CommonHelper.assertTrue;
 @Accessors(chain = true)
 public class DcqlQuery {
 
+    // Keep the nesting limit of the original Nimbus reader while retaining exact integer claim values.
+    private static final ObjectReader JSON_READER = new ObjectMapper(JsonFactory.builder()
+        .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(255).build())
+        .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
+        .readerFor(new TypeReference<Map<String, Object>>() { }).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+
     /** JSON member names. */
     public static final String CREDENTIALS = "credentials";
     public static final String CREDENTIAL_SETS = "credential_sets";
@@ -46,6 +59,16 @@ public class DcqlQuery {
 
     /** "A non-empty array of Credential Set Queries [...] additional constraints on which of the requested Credentials to return." */
     private List<CredentialSetQuery> credentialSets = new ArrayList<>();
+
+    public DcqlQuery setCredentials(final List<CredentialQuery> credentials) {
+        this.credentials = credentials == null ? null : new ArrayList<>(credentials);
+        return this;
+    }
+
+    public DcqlQuery setCredentialSets(final List<CredentialSetQuery> credentialSets) {
+        this.credentialSets = credentialSets == null ? null : new ArrayList<>(credentialSets);
+        return this;
+    }
 
     /**
      * <p>Add a credential query.</p>
@@ -135,9 +158,13 @@ public class DcqlQuery {
      */
     public static DcqlQuery parse(final String json) {
         try {
-            return fromJson(JSONObjectUtils.parse(json));
-        } catch (final ParseException e) {
-            throw new TechnicalException("dcqlQuery is not a JSON object: " + e.getMessage(), e);
+            final Map<String, Object> object = json == null ? null : JSON_READER.readValue(json);
+            if (object == null) {
+                throw new TechnicalException("dcqlQuery is not a JSON object: null");
+            }
+            return fromJson(object);
+        } catch (final JsonProcessingException e) {
+            throw new TechnicalException("dcqlQuery is not a JSON object: Invalid JSON object", e);
         }
     }
 

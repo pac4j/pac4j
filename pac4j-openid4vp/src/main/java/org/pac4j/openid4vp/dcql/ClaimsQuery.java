@@ -84,7 +84,7 @@ public class ClaimsQuery {
         // "A claims path pointer MUST be a non-empty array of strings, nulls and non-negative integers"
         // https://openid.net/specs/openid-4-verifiable-presentations-1_0.html#section-7
         for (val segment : path) {
-            assertTrue(segment == null || segment instanceof String || (segment instanceof Integer index && index >= 0),
+            assertTrue(segment == null || segment instanceof String || DcqlMembers.pathIndex(segment) >= 0,
                 "a claim query path segment must be a string, a non-negative integer or null: " + segment);
         }
         if (values != null) {

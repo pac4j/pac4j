@@ -47,6 +47,11 @@ public class CredentialSetQuery {
     /** A string or an object describing the purpose, for the End-User. */
     private Object purpose;
 
+    public CredentialSetQuery setOptions(final List<List<String>> options) {
+        this.options = options == null ? null : new ArrayList<>(options);
+        return this;
+    }
+
     /**
      * <p>Constructor for CredentialSetQuery.</p>
      *

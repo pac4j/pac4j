@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.test.util.TestsHelper;
 import org.pac4j.openid4vp.config.CredentialFormat;
+import org.pac4j.openid4vp.verifier.VerifiedCredential;
 
+import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +21,61 @@ import static org.pac4j.openid4vp.profile.EudiPidProfileDefinition.*;
  * @since 6.6.0
  */
 class DcqlQueryTests {
+
+    @Test
+    void testCredentialsAndTheirAlternativesCanBeExtendedAfterConfiguration() {
+        val pid = EudiPidQuery.sdJwtVcCredential();
+        val mdl = new CredentialQuery("mdl", CredentialFormat.MSO_MDOC).setDoctypeValue("org.iso.mDL");
+        val firstSet = new CredentialSetQuery().addOption("pid");
+        val secondSet = new CredentialSetQuery().addOption("mdl");
+        assertAll(
+            () -> assertEquals(List.of(pid, mdl), new DcqlQuery().setCredentials(List.of(pid)).addCredential(mdl).getCredentials()),
+            () -> assertEquals(List.of(firstSet, secondSet), new DcqlQuery().setCredentialSets(List.of(firstSet))
+                .addCredentialSet(secondSet).getCredentialSets()),
+            () -> assertEquals(List.of(List.of("pid"), List.of("mdl")), new CredentialSetQuery()
+                .setOptions(List.of(List.of("pid"))).addOption("mdl").getOptions())
+        );
+    }
+
+    @Test
+    void testCredentialConstraintsCanBeExtendedAfterConfiguration() {
+        val pid = EudiPidQuery.sdJwtVcCredential();
+        val name = new ClaimsQuery("given_name");
+        val birth = new ClaimsQuery("birth_date");
+        val first = new TrustedAuthority(TrustedAuthority.AKI, "first");
+        val second = new TrustedAuthority(TrustedAuthority.AKI, "second");
+        assertAll(
+            () -> assertEquals(List.of(name, birth), pid.setClaims(List.of(name)).addClaim(birth).getClaims()),
+            () -> assertEquals(List.of(first, second), pid.setTrustedAuthorities(List.of(first)).addTrustedAuthority(second)
+                .getTrustedAuthorities()),
+            () -> assertEquals(List.of(PID_VCT), pid.setMeta(Map.of()).setVctValues(PID_VCT).getMeta().get(CredentialQuery.VCT_VALUES))
+        );
+    }
+
+    @Test
+    void testAJavaLongIndexSelectsTheSameItemAsTheJsonQuery() {
+        val query = EudiPidQuery.sdJwtVcCredential();
+        query.addClaim(new ClaimsQuery("nationalities", 1L).withValues("FR"));
+        val saved = DcqlQuery.parse(new DcqlQuery().addCredential(query).toJsonString()).getCredentials().getFirst();
+        val verified = new VerifiedCredential().setFormat(CredentialFormat.SD_JWT_VC).setType(PID_VCT)
+            .setCryptographicHolderBinding(true).setClaims(Map.of("nationalities", List.of("BE", "FR")));
+        for (val candidate : List.of(query, saved)) {
+            candidate.check();
+            new DcqlValidator().validateCredential(candidate, verified);
+        }
+    }
+
+    @Test
+    void testAnIntegerClaimValueSurvivesSavingAndReadingTheQuery() {
+        val accountNumber = new BigInteger("123456789012345678901");
+        val query = new DcqlQuery().addCredential(EudiPidQuery.sdJwtVcCredential()
+            .addClaim(new ClaimsQuery("account_number").withValues(accountNumber)));
+        query.check();
+        val saved = DcqlQuery.parse(query.toJsonString());
+
+        assertEquals(List.of(accountNumber), saved.getCredentials().getFirst().getClaims().getFirst().getValues());
+        saved.check();
+    }
 
     @Test
     void testAQueryBuiltProgrammaticallyWritesTheJsonOfTheSpecification() {
@@ -148,6 +205,7 @@ class DcqlQueryTests {
 
     @Test
     void testAMalformedJsonIsRefusedWithItsMember() {
+        assertThrows(TechnicalException.class, () -> DcqlQuery.parse("null"));
         TestsHelper.expectException(() -> DcqlQuery.parse("{\"credentials\":{}}"), TechnicalException.class,
             "a JSON array was expected for the DCQL member credentials, got: {}");
         TestsHelper.expectException(() -> DcqlQuery.parse("{\"credentials\":[{\"id\":\"pid\",\"format\":\"unknown\"}]}"),
