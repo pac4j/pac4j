@@ -153,7 +153,14 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
 
     protected abstract AbstractMetadataResolver createMetadataResolver() throws Exception;
 
-    static DOMMetadataResolver readMetadataResource(final Resource resource) throws Exception {
+    /**
+     * Reads stored metadata while preserving the original XML of a signed entity.
+     *
+     * @param resource the stored metadata
+     * @return the resolver for the parsed document
+     * @throws Exception if the metadata cannot be read or parsed
+     */
+    protected static DOMMetadataResolver readMetadataResource(final Resource resource) throws Exception {
         try (val stream = resource.getInputStream()) {
             val document = Configuration.getParserPool().parse(stream);
             return new SAML2DOMMetadataResolver(document.getDocumentElement());

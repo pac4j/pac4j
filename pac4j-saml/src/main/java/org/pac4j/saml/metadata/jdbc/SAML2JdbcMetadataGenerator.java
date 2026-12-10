@@ -1,22 +1,20 @@
 package org.pac4j.saml.metadata.jdbc;
 
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.saml.metadata.resolver.impl.AbstractMetadataResolver;
-import org.opensaml.saml.metadata.resolver.impl.DOMMetadataResolver;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.metadata.BaseSAML2MetadataGenerator;
 import org.pac4j.saml.util.Configuration;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 
-import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -29,7 +27,6 @@ import java.util.Map;
  * @author Misagh Moayyed
  * @since 5.7.0
  */
-@RequiredArgsConstructor
 @Getter
 @Setter
 @Accessors(chain = true)
@@ -40,16 +37,16 @@ public class SAML2JdbcMetadataGenerator extends BaseSAML2MetadataGenerator {
 
     private final String entityId;
 
+    public SAML2JdbcMetadataGenerator(final JdbcTemplate template, final String entityId) {
+        this.template = template;
+        this.entityId = entityId;
+        super.setEntityId(entityId);
+    }
+
     /** {@inheritDoc} */
     @Override
-    @SuppressWarnings("PMD.NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE")
     public AbstractMetadataResolver createMetadataResolver() throws Exception {
-        var metadata = fetchMetadata();
-        try (var is = new ByteArrayInputStream(metadata)) {
-            var document = Configuration.getParserPool().parse(is);
-            var root = document.getDocumentElement();
-            return new DOMMetadataResolver(root);
-        }
+        return readMetadataResource(new ByteArrayResource(fetchMetadata()));
     }
 
     /** {@inheritDoc} */
@@ -73,8 +70,8 @@ public class SAML2JdbcMetadataGenerator extends BaseSAML2MetadataGenerator {
         }
 
         try {
-            var sql = String.format("SELECT entityId FROM %s WHERE entityId='%s'", this.tableName, this.entityId);
-            var entityId = template.queryForObject(sql, String.class);
+            var sql = "SELECT entityId FROM " + tableName + " WHERE entityId=?";
+            var entityId = template.queryForObject(sql, String.class, this.entityId);
             logger.debug("Updating metadata entity [{}]", entityId);
             return updateMetadata(metadataToUse);
         } catch (final EmptyResultDataAccessException e) {
@@ -89,9 +86,8 @@ public class SAML2JdbcMetadataGenerator extends BaseSAML2MetadataGenerator {
      * @return a boolean
      */
     protected boolean updateMetadata(final String metadataToUse) {
-        var updateSql = String.format("UPDATE %s SET metadata='%s' WHERE entityId='%s'", this.tableName,
-            encodeMetadata(metadataToUse), this.entityId);
-        var count = template.update(updateSql);
+        var updateSql = "UPDATE " + tableName + " SET metadata=? WHERE entityId=?";
+        var count = template.update(updateSql, encodeMetadata(metadataToUse), entityId);
         return count > 0;
     }
 
@@ -103,7 +99,7 @@ public class SAML2JdbcMetadataGenerator extends BaseSAML2MetadataGenerator {
      */
     protected boolean insertMetadata(String metadataToUse) {
         var insert = new SimpleJdbcInsert(this.template)
-            .withTableName(String.format("%s", this.tableName))
+            .withTableName(tableName)
             .usingColumns("entityId", "metadata");
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("entityId", this.entityId);
@@ -117,8 +113,8 @@ public class SAML2JdbcMetadataGenerator extends BaseSAML2MetadataGenerator {
      * @return an array of {@code byte} objects
      */
     protected byte[] fetchMetadata() {
-        var sql = String.format("SELECT metadata FROM %s WHERE entityId='%s'", this.tableName, this.entityId);
-        return decodeMetadata(template.queryForObject(sql, String.class));
+        var sql = "SELECT metadata FROM " + tableName + " WHERE entityId=?";
+        return decodeMetadata(template.queryForObject(sql, String.class, entityId));
     }
 
     /**

@@ -2,21 +2,23 @@ package org.pac4j.saml.metadata.jdbc;
 
 import lombok.val;
 import net.shibboleth.shared.resolver.CriteriaSet;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.xmlsec.signature.support.SignatureValidator;
 import org.pac4j.saml.config.SAML2Configuration;
-import org.pac4j.saml.metadata.SAML2MetadataGenerator;
+import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.util.ConfigurationManager;
 import org.pac4j.saml.util.DefaultConfigurationManager;
 import org.pac4j.test.util.TestsConstants;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * This is {@link SAML2JdbcMetadataGeneratorTests}.
@@ -27,16 +29,53 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class SAML2JdbcMetadataGeneratorTests implements TestsConstants {
     private static final String ENTITY_ID = "org:pac4j:example";
 
-    private SAML2MetadataGenerator jdbcMetadataGenerator;
+    private EmbeddedDatabase dataSource;
+    private JdbcTemplate template;
+    private SAML2JdbcMetadataGenerator jdbcMetadataGenerator;
 
     @BeforeEach
     public void setUp() {
-        var dataSource = new EmbeddedDatabaseBuilder()
+        dataSource = new EmbeddedDatabaseBuilder()
+            .generateUniqueName(true)
             .setType(EmbeddedDatabaseType.H2)
             .build();
-        var template = new JdbcTemplate(dataSource);
+        template = new JdbcTemplate(dataSource);
         template.execute("CREATE TABLE sp_metadata (entityId VARCHAR(255), metadata CHARACTER LARGE OBJECT)");
         jdbcMetadataGenerator = new SAML2JdbcMetadataGenerator(template, ENTITY_ID);
+    }
+
+    @AfterEach
+    public void tearDown() {
+        dataSource.shutdown();
+    }
+
+    @Test
+    public void buildsMetadataForTheConstructorEntityId() throws Exception {
+        val entity = jdbcMetadataGenerator.buildEntityDescriptor();
+        assertEquals(ENTITY_ID, entity.getEntityID());
+        assertTrue(jdbcMetadataGenerator.storeMetadata(jdbcMetadataGenerator.getMetadata(entity), false));
+    }
+
+    @Test
+    public void keepsTheStorageIdWhenConfigurationSpecifiesADifferentEntity() throws Exception {
+        jdbcMetadataGenerator.setEntityId("urn:pac4j:another");
+        val entity = jdbcMetadataGenerator.buildEntityDescriptor();
+        val metadata = jdbcMetadataGenerator.getMetadata(entity);
+        assertThrows(SAMLException.class, () -> jdbcMetadataGenerator.storeMetadata(metadata, false));
+    }
+
+    @Test
+    public void storesAndUpdatesAnEntityIdWithAnApostrophe() throws Exception {
+        val id = "https://sp.example.org/o'connor";
+        val generator = new SAML2JdbcMetadataGenerator(template, id);
+        generator.setEntityId(id);
+        val entity = generator.buildEntityDescriptor();
+        assertTrue(generator.storeMetadata(generator.getMetadata(entity), false));
+        val updated = generator.buildEntityDescriptor();
+        assertTrue(generator.storeMetadata(generator.getMetadata(updated), false));
+        val result = generator.buildMetadataResolver().resolveSingle(new CriteriaSet(new EntityIdCriterion(id)));
+        assertNotNull(result);
+        assertEquals(updated.getID(), result.getID());
     }
 
     @Test
@@ -66,6 +105,10 @@ public class SAML2JdbcMetadataGeneratorTests implements TestsConstants {
         assertNotNull(resolver);
         var entityDescriptor = resolver.resolveSingle(new CriteriaSet(new EntityIdCriterion(configuration.getServiceProviderEntityId())));
         assertNotNull(entityDescriptor);
+
+        assertEquals(entity.getID(), entityDescriptor.getID());
+        assertNotNull(entityDescriptor.getSignature());
+        SignatureValidator.validate(entityDescriptor.getSignature(), configuration.getCredentialProvider().getCredential());
 
         // now update
         assertTrue(metadataGenerator.storeMetadata(metadata, true));
