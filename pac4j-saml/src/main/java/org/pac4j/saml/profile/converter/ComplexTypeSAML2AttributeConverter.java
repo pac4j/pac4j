@@ -1,17 +1,14 @@
 package org.pac4j.saml.profile.converter;
 
 import lombok.val;
-import org.opensaml.core.xml.XMLObject;
 import org.opensaml.saml.saml2.core.Attribute;
 import org.pac4j.core.profile.converter.AttributeConverter;
-import org.pac4j.saml.credentials.SAML2AuthenticationCredentials;
+import org.pac4j.saml.credentials.SAML2AuthenticationCredentials.SAMLAttribute;
 import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
+import org.w3c.dom.Text;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * An attribute converter for SAML2 complex types.
@@ -26,61 +23,43 @@ public class ComplexTypeSAML2AttributeConverter implements AttributeConverter {
     public Object convert(final Object a) {
         val attribute = (Attribute) a;
 
-        List<SAML2AuthenticationCredentials.SAMLAttribute> extractedAttributes = new ArrayList<>();
-
-        // collect all complex values
-        attribute.getAttributeValues().stream()
-            .filter(XMLObject::hasChildren)
-            .forEach(attributeValue -> {
-                val attrs = collectAttributesFromNodeList(attributeValue.getDOM().getChildNodes());
-                extractedAttributes.addAll(attrs);
-            });
-        // collect all simple values
-        SAML2AuthenticationCredentials.SAMLAttribute simpleValues = from(attribute);
+        val extractedAttributes = new ArrayList<SAMLAttribute>();
+        val simpleValues = new SAMLAttribute().setFriendlyName(attribute.getFriendlyName())
+            .setName(attribute.getName()).setNameFormat(attribute.getNameFormat());
+        for (val value : attribute.getAttributeValues()) {
+            val element = SimpleSAML2AttributeConverter.valueElement(value);
+            if (value.hasChildren()) {
+                collectAttributes(element, extractedAttributes);
+            } else {
+                simpleValues.getAttributeValues().add(element.getTextContent());
+            }
+        }
         if (!simpleValues.getAttributeValues().isEmpty()) {
             extractedAttributes.add(simpleValues);
         }
-
         return extractedAttributes;
     }
 
-    private SAML2AuthenticationCredentials.SAMLAttribute from(Attribute attribute) {
-        val samlAttribute = new SAML2AuthenticationCredentials.SAMLAttribute();
-        samlAttribute.setFriendlyName(attribute.getFriendlyName());
-        samlAttribute.setName(attribute.getName());
-        samlAttribute.setNameFormat(attribute.getNameFormat());
-        List<String> values = attribute.getAttributeValues()
-            .stream()
-            .filter(val -> !val.hasChildren())
-            .map(XMLObject::getDOM)
-            .filter(dom -> dom != null && dom.getTextContent() != null)
-            .map(Element::getTextContent)
-            .collect(Collectors.toList());
-        samlAttribute.setAttributeValues(values);
-        return samlAttribute;
-    }
-
-    private List<SAML2AuthenticationCredentials.SAMLAttribute> collectAttributesFromNodeList(NodeList nodeList)  {
-
-        List<SAML2AuthenticationCredentials.SAMLAttribute> results = new ArrayList<>();
-
-        if (nodeList == null) {
-            return results;
-        }
-
-        for (int i = 0; i < nodeList.getLength(); i++) {
-            Node node = nodeList.item(i);
-
-            if (node.hasChildNodes()) {
-                results.addAll(collectAttributesFromNodeList(node.getChildNodes()));
-            } else if (!node.getTextContent().isBlank()) {
-                SAML2AuthenticationCredentials.SAMLAttribute samlAttribute = new SAML2AuthenticationCredentials.SAMLAttribute();
-                samlAttribute.setName(node.getParentNode().getLocalName());
-                samlAttribute.getAttributeValues().add(node.getTextContent());
-                results.add(samlAttribute);
+    private void collectAttributes(final Element element, final List<SAMLAttribute> results) {
+        val text = new StringBuilder();
+        for (var node = element.getFirstChild(); node != null; node = node.getNextSibling()) {
+            if (node instanceof Element child) {
+                addTextAttribute(element, text.toString(), results);
+                text.setLength(0);
+                collectAttributes(child, results);
+            } else if (node instanceof Text value) {
+                text.append(value.getData());
             }
         }
+        addTextAttribute(element, text.toString(), results);
+    }
 
-        return results;
+    private void addTextAttribute(final Element element, final String text, final List<SAMLAttribute> results) {
+        if (!text.isBlank()) {
+            val attribute = new SAMLAttribute();
+            attribute.setName(element.getLocalName());
+            attribute.getAttributeValues().add(text);
+            results.add(attribute);
+        }
     }
 }
