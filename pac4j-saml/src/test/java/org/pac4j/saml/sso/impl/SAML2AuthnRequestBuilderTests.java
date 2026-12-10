@@ -16,14 +16,14 @@ import org.pac4j.core.redirect.RedirectionActionBuilder;
 import org.pac4j.saml.client.AbstractSAML2ClientTests;
 import org.pac4j.saml.client.SAML2Client;
 import org.pac4j.saml.config.SAML2Configuration;
+import org.pac4j.saml.context.SAML2ConfigurationContext;
 import org.pac4j.saml.context.SAML2MessageContext;
 import org.pac4j.saml.profile.api.SAML2ObjectBuilder;
 import org.pac4j.test.context.MockWebContext;
 
 import java.util.Collections;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -95,7 +95,10 @@ public class SAML2AuthnRequestBuilderTests extends AbstractSAML2ClientTests {
         configuration.setNameIdPolicyAllowCreate(null);
         SAML2ObjectBuilder<AuthnRequest> builder = new SAML2AuthnRequestBuilder();
         val context = buildContext();
-        assertNotNull(builder.build(context));
+        assertNull(builder.build(context).getNameIDPolicy().getAllowCreateXSBoolean());
+        context.getCallContext().webContext()
+            .setRequestAttribute(SAML2ConfigurationContext.REQUEST_ATTR_NAME_ID_POLICY_ALLOW_CREATE, false);
+        assertEquals(Boolean.FALSE, builder.build(context).getNameIDPolicy().getAllowCreateXSBoolean().getValue());
     }
 
     @Test

@@ -155,15 +155,15 @@ public class SAML2MessageContext {
         val spssoDescriptor = getSPSSODescriptor();
         val services = spssoDescriptor.getAssertionConsumerServices();
 
-        // Get by index
         if (response != null && StringUtils.isNotEmpty(response.getDestination())) {
-            for (val service : services) {
-                if (response.getDestination().equals(service.getLocation())) {
-                    return service;
-                }
+            val candidates = services.stream().filter(service -> response.getDestination().equals(service.getLocation())).toList();
+            if (candidates.isEmpty()) {
+                throw new SAMLException("Assertion consumer service with destination " + response.getDestination()
+                    + " could not be found for spDescriptor " + spssoDescriptor);
             }
-            throw new SAMLException("Assertion consumer service with destination " + response.getDestination()
-                + " could not be found for spDescriptor " + spssoDescriptor);
+            val binding = getSAMLBindingContext().getBindingUri();
+            return candidates.stream().filter(service -> binding == null || binding.equals(service.getBinding()))
+                .findFirst().orElse(candidates.getFirst());
         }
 
         return getSPAssertionConsumerService(spssoDescriptor, services);
@@ -205,8 +205,9 @@ public class SAML2MessageContext {
         final Collection<AssertionConsumerService> services) {
 
         // Get default
-        if (spssoDescriptor.getDefaultAssertionConsumerService() != null) {
-            return spssoDescriptor.getDefaultAssertionConsumerService();
+        val defaultService = spssoDescriptor.getDefaultAssertionConsumerService();
+        if (defaultService != null) {
+            return defaultService;
         }
 
         // Get first

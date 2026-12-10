@@ -12,7 +12,6 @@ import org.opensaml.saml.common.messaging.context.SAMLMetadataContext;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
-import org.opensaml.saml.saml2.metadata.RoleDescriptor;
 import org.opensaml.saml.saml2.metadata.SPSSODescriptor;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.WebContext;
@@ -24,9 +23,9 @@ import org.pac4j.saml.metadata.SAML2MetadataResolver;
 import org.pac4j.saml.store.SAMLMessageStoreFactory;
 import org.pac4j.saml.transport.DefaultPac4jSAMLResponse;
 import org.pac4j.saml.transport.Pac4jSAMLResponse;
-import org.pac4j.saml.util.SAML2Utils;
 
 import javax.xml.namespace.QName;
+import java.util.List;
 
 /**
  * Responsible for building a {@link SAML2MessageContext} from given SAML2 properties (idpEntityId and metadata
@@ -80,8 +79,7 @@ public class SAML2ContextProvider implements SAMLContextProvider {
         profile.setOutboundMessageContext(prepareOutboundMessageContext(webContext));
         context.getSAMLProtocolContext().setProtocol(SAMLConstants.SAML20P_NS);
 
-        val request = context.getProfileRequestContext();
-        request.setProfileId(SAML2_WEBSSO_PROFILE_URI);
+        profile.setProfileId(SAML2_WEBSSO_PROFILE_URI);
 
         if (this.samlMessageStoreFactory != null) {
             LOGGER.debug("Creating message store by {}", this.samlMessageStoreFactory.getClass().getName());
@@ -135,31 +133,40 @@ public class SAML2ContextProvider implements SAMLContextProvider {
      */
     protected final void addContext(final SAML2MetadataResolver metadata, final BaseContext parentContext,
                                     final QName elementName) {
-        final EntityDescriptor entityDescriptor;
-        final RoleDescriptor roleDescriptor;
-        try {
-            val set = new CriteriaSet();
-            val entityId = metadata.getEntityId();
-            set.add(new EntityIdCriterion(entityId));
-
-            entityDescriptor = SAML2Utils.buildChainingMetadataResolver(this.idpEntityId, this.spEntityId).resolveSingle(set);
-            if (entityDescriptor == null) {
-                throw new SAMLException("Cannot find entity " + entityId + " in metadata provider");
-            }
-            val list = entityDescriptor.getRoleDescriptors(elementName,
-                    SAMLConstants.SAML20P_NS);
-            roleDescriptor = CommonHelper.isEmpty(list) ? null : list.get(0);
-
-            if (roleDescriptor == null) {
-                throw new SAMLException("Cannot find entity " + entityId + " or role "
-                        + elementName + " in metadata provider");
-            }
-
-        } catch (final ResolverException e) {
-            throw new SAMLException("An error occurred while getting IDP descriptors", e);
+        val entityId = metadata.getEntityId();
+        val criteria = new CriteriaSet(new EntityIdCriterion(entityId));
+        val resolvers = metadata == spEntityId ? List.of(spEntityId, idpEntityId) : List.of(idpEntityId, spEntityId);
+        val entityDescriptor = resolveEntity(resolvers, criteria);
+        if (entityDescriptor == null) {
+            throw new SAMLException("Cannot find entity " + entityId + " in metadata provider");
         }
+        val roles = entityDescriptor.getRoleDescriptors(elementName, SAMLConstants.SAML20P_NS);
+        val roleDescriptor = CommonHelper.isEmpty(roles) ? null : roles.get(0);
+        if (roleDescriptor == null) {
+            throw new SAMLException("Cannot find entity " + entityId + " or role "
+                    + elementName + " in metadata provider");
+        }
+
         val mdCtx = parentContext.getSubcontext(SAMLMetadataContext.class, true);
         mdCtx.setEntityDescriptor(entityDescriptor);
         mdCtx.setRoleDescriptor(roleDescriptor);
+    }
+
+    private EntityDescriptor resolveEntity(final List<SAML2MetadataResolver> sources, final CriteriaSet criteria) {
+        for (val source : sources) {
+            val resolver = source.resolve();
+            if (resolver == null) {
+                continue;
+            }
+            try {
+                val entity = resolver.resolveSingle(criteria);
+                if (entity != null) {
+                    return entity;
+                }
+            } catch (final ResolverException e) {
+                LOGGER.warn("Error resolving SAML entity metadata", e);
+            }
+        }
+        return null;
     }
 }

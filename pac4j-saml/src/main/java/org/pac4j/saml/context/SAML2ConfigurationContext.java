@@ -1,6 +1,5 @@
 package org.pac4j.saml.context;
 
-import org.apache.commons.lang3.BooleanUtils;
 import org.opensaml.messaging.context.BaseContext;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.redirect.RedirectionActionBuilder;
@@ -127,7 +126,7 @@ public class SAML2ConfigurationContext extends BaseContext {
      */
     public Boolean isNameIdPolicyAllowCreate() {
         return (Boolean) webContext.getRequestAttribute(REQUEST_ATTR_NAME_ID_POLICY_ALLOW_CREATE)
-            .orElse(BooleanUtils.toBoolean(configuration.getNameIdPolicyAllowCreate()));
+            .orElse(configuration.getNameIdPolicyAllowCreate());
     }
 
     /**
@@ -157,7 +156,7 @@ public class SAML2ConfigurationContext extends BaseContext {
      */
     public Boolean isUseNameQualifier() {
         return (Boolean) webContext.getRequestAttribute(REQUEST_ATTR_USE_NAME_QUALIFIER)
-            .orElse(BooleanUtils.toBoolean(configuration.isUseNameQualifier()));
+            .orElse(configuration.isUseNameQualifier());
     }
 
 
@@ -178,7 +177,7 @@ public class SAML2ConfigurationContext extends BaseContext {
      */
     public Boolean isPassive() {
         return webContext.getRequestAttribute(RedirectionActionBuilder.ATTRIBUTE_PASSIVE).isPresent()
-            || BooleanUtils.toBoolean(configuration.isPassive());
+            || configuration.isPassive();
     }
 
     /**
@@ -188,7 +187,7 @@ public class SAML2ConfigurationContext extends BaseContext {
      */
     public Boolean isForceAuth() {
         return webContext.getRequestAttribute(RedirectionActionBuilder.ATTRIBUTE_FORCE_AUTHN).isPresent()
-            || BooleanUtils.toBoolean(configuration.isForceAuth());
+            || configuration.isForceAuth();
     }
 
     /**
@@ -208,7 +207,7 @@ public class SAML2ConfigurationContext extends BaseContext {
      */
     public Boolean isWantsAssertionsSigned() {
         return (Boolean) webContext.getRequestAttribute(REQUEST_ATTR_WANTS_ASSERTIONS_SIGNED)
-            .orElse(BooleanUtils.toBoolean(configuration.isWantsAssertionsSigned()));
+            .orElse(configuration.isWantsAssertionsSigned());
     }
 
     /**

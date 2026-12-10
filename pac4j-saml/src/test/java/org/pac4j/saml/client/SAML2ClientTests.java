@@ -14,12 +14,14 @@ import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.redirect.RedirectionActionBuilder;
 import org.pac4j.core.util.generator.ValueGenerator;
 import org.pac4j.saml.config.SAML2Configuration;
+import org.pac4j.saml.context.SAML2ContextProvider;
 import org.pac4j.saml.context.SAML2MessageContext;
 import org.pac4j.saml.credentials.SAML2AuthenticationCredentials;
 import org.pac4j.saml.credentials.SAML2Credentials;
 import org.pac4j.saml.crypto.CredentialProvider;
 import org.pac4j.saml.crypto.KeyStoreCredentialProvider;
 import org.pac4j.saml.metadata.SAML2InMemoryMetadataGenerator;
+import org.pac4j.saml.metadata.SAML2MetadataResolver;
 import org.pac4j.saml.profile.api.SAML2ResponseValidator;
 import org.pac4j.saml.replay.ReplayCacheProvider;
 import org.pac4j.saml.sso.artifact.SOAPPipelineProvider;
@@ -242,6 +244,31 @@ public final class SAML2ClientTests {
             () -> assertSame(redirect, client.getRedirectionActionBuilder()),
             () -> assertSame(extractor, client.getCredentialsExtractor()),
             () -> assertSame(authenticator, client.getAuthenticator()));
+    }
+
+    @Test
+    public void buildsServiceProviderContextWhenIdentityProviderIsUnavailable() {
+        val client = getClient();
+        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        client.init();
+        val idp = Mockito.mock(SAML2MetadataResolver.class);
+        Mockito.when(idp.resolve()).thenThrow(new TechnicalException("Identity provider metadata unavailable"));
+        val provider = new SAML2ContextProvider(idp, client.getServiceProviderMetadataResolver(), null);
+        val context = provider.buildServiceProviderContext(new CallContext(MockWebContext.create(), new MockSessionStore()), client);
+        assertEquals(client.getConfiguration().resolveAssertionConsumerServiceUrl(), context.getSPAssertionConsumerService().getLocation());
+    }
+
+    @Test
+    public void findsTheServiceProviderEntityInTheSecondSourceWhenMissingFromTheFirst() {
+        val client = getClient();
+        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        client.init();
+        val sp = Mockito.mock(SAML2MetadataResolver.class);
+        Mockito.when(sp.getEntityId()).thenReturn(client.getConfiguration().getServiceProviderEntityId());
+        Mockito.when(sp.resolve()).thenReturn(client.getIdentityProviderMetadataResolver().resolve());
+        val provider = new SAML2ContextProvider(client.getServiceProviderMetadataResolver(), sp, null);
+        val context = provider.buildServiceProviderContext(new CallContext(MockWebContext.create(), new MockSessionStore()), client);
+        assertEquals(client.getConfiguration().resolveAssertionConsumerServiceUrl(), context.getSPAssertionConsumerService().getLocation());
     }
 
     private static void internalTestIdpMetadataParsing(final Resource resource) {
