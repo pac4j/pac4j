@@ -8,12 +8,14 @@ import org.pac4j.openid4vp.config.CredentialFormat;
 import org.pac4j.openid4vp.credentials.VerifiablePresentationCredentials;
 import org.pac4j.openid4vp.dcql.CredentialQuery;
 import org.pac4j.openid4vp.dcql.DcqlQuery;
+import org.pac4j.openid4vp.dcql.DcqlValidator;
 import org.pac4j.openid4vp.exceptions.OpenId4VpException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
@@ -77,10 +79,22 @@ public class IssuerAndClaimProfileIdResolver implements ProfileIdResolver {
      */
     @Override
     public void check(final DcqlQuery query) {
-        assertTrue(query.getCredentials().stream().anyMatch(this::mayReturnClaim),
+        val candidates = query.getCredentials().stream().filter(this::mayReturnClaim).toList();
+        assertTrue(!candidates.isEmpty(),
             "no SD-JWT VC credential query of the DCQL query can return the claim " + claim
                 + " used as profile identifier: request it, or configure another profileIdResolver");
+        assertTrue(candidates.stream().anyMatch(candidate -> canSatisfyQueryAlone(query, candidate)),
+            "the issuer and claim profile identifier requires a DCQL query that can be satisfied by one SD-JWT VC containing " + claim);
         LOGGER.debug("profile identifier mapping checked: subject claim={}", claim);
+    }
+
+    private boolean canSatisfyQueryAlone(final DcqlQuery query, final CredentialQuery candidate) {
+        try {
+            new DcqlValidator().validateSelection(query, Set.of(candidate.getId()));
+            return true;
+        } catch (final OpenId4VpException e) {
+            return false;
+        }
     }
 
     private boolean mayReturnClaim(final CredentialQuery credential) {

@@ -3,7 +3,10 @@ package org.pac4j.openid4vp.profile;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.exception.TechnicalException;
+import org.pac4j.openid4vp.config.CredentialFormat;
 import org.pac4j.openid4vp.credentials.VerifiablePresentationCredentials;
+import org.pac4j.openid4vp.dcql.CredentialQuery;
+import org.pac4j.openid4vp.dcql.CredentialSetQuery;
 import org.pac4j.openid4vp.dcql.DcqlQuery;
 import org.pac4j.openid4vp.exceptions.OpenId4VpException;
 import org.pac4j.openid4vp.verifier.VerifiedCredential;
@@ -74,6 +77,19 @@ class IssuerAndClaimProfileIdResolverTests {
         // a nested path is not the top-level claim this resolver reads
         assertThrows(TechnicalException.class,
             () -> resolver.check(DcqlQuery.parse(query(",\"claims\":[{\"path\":[\"address\",\"sub\"]}]"))));
+    }
+
+    @Test
+    void testTheQueryCanBeSatisfiedByASingleCredentialCarryingTheSubject() {
+        val query = DcqlQuery.parse(query(",\"claims\":[{\"path\":[\"sub\"]}]"));
+        query.addCredential(new CredentialQuery("other", CredentialFormat.SD_JWT_VC).setVctValues("urn:other").addClaim("sub"));
+        assertThrows(TechnicalException.class, () -> resolver.check(query));
+
+        query.addCredentialSet(new CredentialSetQuery().addOption("pid", "other"));
+        assertThrows(TechnicalException.class, () -> resolver.check(query));
+
+        query.getCredentialSets().getFirst().addOption("other");
+        assertDoesNotThrow(() -> resolver.check(query));
     }
 
     @Test

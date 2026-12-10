@@ -253,7 +253,6 @@ class OpenId4VpRequestObjectBuilderTests {
 
     @Test
     void testAnUnrequestedCommonFormatDoesNotAllowTheRequest() {
-        configuration.setProfileIdResolver(credentials -> "user");
         configuration.setDcqlQuery(new DcqlQuery().addCredential(mdocQuery()));
         assertUnsupportedSelection();
     }
@@ -266,7 +265,6 @@ class OpenId4VpRequestObjectBuilderTests {
 
     @Test
     void testAScopeAlsoChecksTheRequiredFormats() {
-        configuration.setProfileIdResolver(credentials -> "user");
         configuration.setScope("com.example.mdl_presentation");
         configuration.setDcqlQuery(new DcqlQuery().addCredential(mdocQuery()));
         assertUnsupportedSelection();
@@ -326,6 +324,7 @@ class OpenId4VpRequestObjectBuilderTests {
     }
 
     private void assertUnsupportedSelection() {
+        configuration.setProfileIdResolver(credentials -> "user");
         val transaction = openTransaction().setWalletMetadata(WalletSimulator.WALLET_METADATA_JSON);
         val e = assertThrows(OpenId4VpException.class, () -> requestObjectOf(transaction));
         assertEquals("the wallet's supported credential formats [dc+sd-jwt] cannot satisfy the required DCQL "

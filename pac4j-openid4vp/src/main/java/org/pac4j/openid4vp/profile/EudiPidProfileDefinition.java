@@ -1,5 +1,6 @@
 package org.pac4j.openid4vp.profile;
 
+import org.pac4j.core.profile.converter.AttributeConverter;
 import org.pac4j.core.profile.converter.Converters;
 
 /**
@@ -41,6 +42,13 @@ public class EudiPidProfileDefinition extends OpenId4VpProfileDefinition {
     public static final String ISSUANCE_DATE = "issuance_date";
     public static final String EXPIRY_DATE = "expiry_date";
 
+    static final AttributeConverter PID_AGE = value -> {
+        if (value instanceof Long years) {
+            return years >= Integer.MIN_VALUE && years <= Integer.MAX_VALUE ? years.intValue() : null;
+        }
+        return Converters.INTEGER.convert(value);
+    };
+
     /**
      * <p>Constructor for EudiPidProfileDefinition.</p>
      */
@@ -49,7 +57,7 @@ public class EudiPidProfileDefinition extends OpenId4VpProfileDefinition {
         primary(GIVEN_NAME, Converters.STRING);
         primary(BIRTH_DATE, Converters.STRING);
         primary(AGE_OVER_18, Converters.BOOLEAN);
-        primary(AGE_IN_YEARS, Converters.INTEGER);
+        primary(AGE_IN_YEARS, PID_AGE);
         primary(BIRTH_PLACE, Converters.STRING);
         primary(NATIONALITY, Converters.STRING);
         primary(RESIDENT_ADDRESS, Converters.STRING);
