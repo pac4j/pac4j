@@ -241,6 +241,28 @@ public class SAML2DefaultResponseValidatorTests {
         assertThrows(SAMLAuthnContextClassRefException.class, () -> validator.validate(context));
     }
 
+    @Test
+    public void acceptsTheSameRequiredClassReferenceConfiguredTwice() {
+        val configuration = getSaml2Configuration(false, false);
+        configuration.setAuthnContextClassRefs(List.of(AuthnContext.PPT_AUTHN_CTX, AuthnContext.PPT_AUTHN_CTX));
+        val context = new SAML2MessageContext(new CallContext(MockWebContext.create(), new MockSessionStore()));
+        context.setSaml2Configuration(configuration);
+        val validator = createResponseValidatorWithSigningValidationOf(configuration);
+        assertDoesNotThrow(() -> validator.validateAuthnContextClassRefs(context, List.of(AuthnContext.PPT_AUTHN_CTX)));
+    }
+
+    @Test
+    public void findsTheSessionIndexWhenAnEarlierStatementOmitsIt() throws Exception {
+        val assertion = getResponse().getAssertions().getFirst();
+        val statement = assertion.getAuthnStatements().getFirst();
+        val withIndex = XMLObjectSupport.cloneXMLObject(statement);
+        assertion.getAuthnStatements().add(withIndex);
+        statement.setSessionIndex(null);
+        val validator = createResponseValidatorWithSigningValidationOf(getSaml2Configuration(false, false));
+        assertNotNull(withIndex.getSessionIndex());
+        assertEquals(withIndex.getSessionIndex(), validator.getSessionIndex(assertion));
+    }
+
     private static final String REQUEST_ID = "_5815d22eaf804954b84ce1418f16edad3018926";
 
     private static SAML2MessageContext buildInResponseToContext(final SAML2Configuration saml2Configuration, final Response response) {

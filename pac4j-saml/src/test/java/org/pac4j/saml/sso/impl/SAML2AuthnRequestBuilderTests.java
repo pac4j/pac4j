@@ -4,6 +4,7 @@ import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.saml2.core.AuthnContext;
 import org.opensaml.saml.saml2.core.AuthnRequest;
 import org.opensaml.saml.saml2.metadata.AssertionConsumerService;
 import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
@@ -18,6 +19,7 @@ import org.pac4j.saml.client.SAML2Client;
 import org.pac4j.saml.config.SAML2Configuration;
 import org.pac4j.saml.context.SAML2ConfigurationContext;
 import org.pac4j.saml.context.SAML2MessageContext;
+import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.profile.api.SAML2ObjectBuilder;
 import org.pac4j.test.context.MockWebContext;
 
@@ -99,6 +101,29 @@ public class SAML2AuthnRequestBuilderTests extends AbstractSAML2ClientTests {
         context.getCallContext().webContext()
             .setRequestAttribute(SAML2ConfigurationContext.REQUEST_ATTR_NAME_ID_POLICY_ALLOW_CREATE, false);
         assertEquals(Boolean.FALSE, builder.build(context).getNameIDPolicy().getAllowCreateXSBoolean().getValue());
+    }
+
+    @Test
+    public void requestsClassReferencesWithTheDefaultComparison() {
+        configuration.getAuthnContextClassRefs().add(AuthnContext.PPT_AUTHN_CTX);
+        val requested = new SAML2AuthnRequestBuilder().build(buildContext()).getRequestedAuthnContext();
+        assertNotNull(requested);
+        assertEquals(AuthnContext.PPT_AUTHN_CTX, requested.getAuthnContextClassRefs().getFirst().getURI());
+    }
+
+    @Test
+    public void omitsRequestedContextWhenOnlyComparisonIsConfigured() {
+        configuration.setComparisonType("exact");
+        assertNull(new SAML2AuthnRequestBuilder().build(buildContext()).getRequestedAuthnContext());
+    }
+
+    @Test
+    public void looksUpExplicitServiceIndexZeroInMetadata() {
+        val context = buildContext();
+        configuration.setAssertionConsumerServiceIndex(0);
+        val builder = new SAML2AuthnRequestBuilder();
+        assertThrows(SAMLException.class, () -> builder.build(context));
+        assertEquals(0, builder.build(buildContext()).getAssertionConsumerServiceIndex());
     }
 
     @Test

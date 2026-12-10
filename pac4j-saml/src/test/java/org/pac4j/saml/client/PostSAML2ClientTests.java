@@ -3,6 +3,7 @@ package org.pac4j.saml.client;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.saml2.core.AuthnContext;
 import org.opensaml.saml.saml2.core.AuthnContextComparisonTypeEnumeration;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.WebContext;
@@ -91,6 +92,7 @@ public final class PostSAML2ClientTests extends AbstractSAML2ClientTests {
     @Test
     public void testSetComparisonTypeWithPostBinding() {
         val client = getClient();
+        client.getConfiguration().getAuthnContextClassRefs().add(AuthnContext.PPT_AUTHN_CTX);
         client.getConfiguration().setComparisonType(AuthnContextComparisonTypeEnumeration.EXACT.toString());
         val action = (AutomaticFormPostAction) client.getRedirectionAction(
             new CallContext(MockWebContext.create(), new MockSessionStore())).get();

@@ -47,12 +47,10 @@ public class SAML2AuthnRequestBuilder implements SAML2ObjectBuilder<AuthnRequest
         val configContext = context.getConfigurationContext();
 
         val ssoService = context.getIDPSingleSignOnService(configContext.getAuthnRequestBindingType());
-        val idx = configContext.getAssertionConsumerServiceIndex() > 0
-            ? String.valueOf(configContext.getAssertionConsumerServiceIndex())
-            : null;
+        val index = configContext.getAssertionConsumerServiceIndex();
+        val idx = index >= 0 ? String.valueOf(index) : null;
         val assertionConsumerService = context.getSPAssertionConsumerService(idx);
-        val authnRequest = buildAuthnRequest(context, assertionConsumerService, ssoService);
-        return authnRequest;
+        return buildAuthnRequest(context, assertionConsumerService, ssoService);
     }
 
     protected final AuthnRequest buildAuthnRequest(final SAML2MessageContext context,
@@ -63,15 +61,15 @@ public class SAML2AuthnRequestBuilder implements SAML2ObjectBuilder<AuthnRequest
             .getBuilder(AuthnRequest.DEFAULT_ELEMENT_NAME);
         val request = builder.buildObject();
 
-        val comparisonType = getComparisonTypeEnumFromString(configContext.getComparisonType());
-        if (comparisonType != null) {
+        val comparison = configContext.getComparisonType();
+        val comparisonType = getComparisonTypeEnumFromString(comparison);
+        val classRefs = configContext.getAuthnContextClassRefs();
+        if (classRefs != null && !classRefs.isEmpty() && (comparison == null || comparisonType != null)) {
             val authnContext = new RequestedAuthnContextBuilder().buildObject();
             authnContext.setComparison(comparisonType);
 
-            if (configContext.getAuthnContextClassRefs() != null && !configContext.getAuthnContextClassRefs().isEmpty()) {
-                val refs = authnContext.getAuthnContextClassRefs();
-                configContext.getAuthnContextClassRefs().forEach(r -> refs.add(buildAuthnContextClassRef(r)));
-            }
+            val refs = authnContext.getAuthnContextClassRefs();
+            classRefs.forEach(r -> refs.add(buildAuthnContextClassRef(r)));
             request.setRequestedAuthnContext(authnContext);
         }
 
@@ -154,9 +152,7 @@ public class SAML2AuthnRequestBuilder implements SAML2ObjectBuilder<AuthnRequest
                 scoping.getIDPList().getIDPEntrys().add(idpEntry);
             });
 
-            if (!scoping.getIDPList().getIDPEntrys().isEmpty()) {
-                request.setScoping(scoping);
-            }
+            request.setScoping(scoping);
         }
         return buildAuthnRequestSubject(context, request);
     }

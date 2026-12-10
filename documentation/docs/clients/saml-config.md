@@ -42,6 +42,8 @@ cfg.setResponseBindingType(SAMLConstants.SAML2_POST_BINDING_URI);
 
 Notice that the SP metadata will define the POST binding for the IdP logout request.
 
+To request password authentication over a protected transport, use `cfg.setAuthnContextClassRefs(List.of(AuthnContext.PPT_AUTHN_CTX))`. The default comparison is `exact`. To request another comparison, set `comparisonType` together with at least one class reference. When validating the response, pac4j requires every configured class reference to be present.
+
 ### a) Authentication lifetime and clock skew
 
 Once you have an authenticated web session on the Identity Provider, usually it won't prompt you again to enter your credentials and it will automatically generate a new assertion for you. By default, the SAML client will accept assertions based on a previous authentication for one hour. If you want to change this behavior, set the `maximumAuthenticationLifetime` parameter:
@@ -96,7 +98,7 @@ To allow the authentication request sent to the identity provider to specify an 
 cfg.setAssertionConsumerServiceIndex(1);
 ```
 
-This will also guide *pac4j* to pick the ACS URL from the metadata indicated by this index.
+The index must exist in the SP metadata. Index `0` selects the service with that index, even when another service is marked as the default.
 
 ### d) Signatures
 
@@ -156,7 +158,7 @@ By default, the profile ID is the SAML `NameID`. To use an attribute instead, ca
 - The authentication method(s) asserted by the IdP (`getAuthenticationAttribute("authnContext")` or `SAML2Profile.getAuthnContexts()`)
 - The NotBefore SAML Condition (`getAuthenticationAttribute("notBefore")` or `SAML2Profile.getNotBefore()`)
 - The NotOnOrAfter SAML Condition (`getAuthenticationAttribute("notOnOrAfter")` or `SAML2Profile.getNotOnOrAfter()`)
-- the session index.
+- the first `SessionIndex` supplied by an authentication statement (`SAML2Profile.getSessionIndex()`), used for single logout.
 
 ## 3) Single logout
 

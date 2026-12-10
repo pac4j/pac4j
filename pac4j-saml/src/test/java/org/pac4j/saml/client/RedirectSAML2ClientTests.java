@@ -4,6 +4,7 @@ import lombok.val;
 import org.apache.hc.core5.net.URLEncodedUtils;
 import org.junit.jupiter.api.Test;
 import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.saml2.core.AuthnContext;
 import org.opensaml.saml.saml2.core.AuthnContextComparisonTypeEnumeration;
 import org.opensaml.saml.saml2.metadata.Endpoint;
 import org.pac4j.core.context.CallContext;
@@ -99,6 +100,7 @@ public final class RedirectSAML2ClientTests extends AbstractSAML2ClientTests {
     @Test
     public void testSetComparisonTypeWithRedirectBinding() {
         val client = getClient();
+        client.getConfiguration().getAuthnContextClassRefs().add(AuthnContext.PPT_AUTHN_CTX);
         client.getConfiguration().setComparisonType(AuthnContextComparisonTypeEnumeration.EXACT.toString());
         WithLocationAction action = (FoundAction) client.getRedirectionAction(
             new CallContext(MockWebContext.create(), new MockSessionStore())).get();

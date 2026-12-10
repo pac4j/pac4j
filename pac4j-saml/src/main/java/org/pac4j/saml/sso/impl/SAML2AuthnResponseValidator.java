@@ -30,7 +30,6 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Class responsible for executing every required checks for validating a SAML response.
@@ -192,10 +191,11 @@ public class SAML2AuthnResponseValidator extends AbstractSAML2ResponseValidator 
      */
     protected String getSessionIndex(final Assertion subjectAssertion) {
         val authnStatements = subjectAssertion.getAuthnStatements();
-        if (authnStatements != null && !authnStatements.isEmpty()) {
-            val statement = authnStatements.get(0);
-            if (statement != null) {
-                return statement.getSessionIndex();
+        if (authnStatements != null) {
+            for (val statement : authnStatements) {
+                if (statement != null && statement.getSessionIndex() != null) {
+                    return statement.getSessionIndex();
+                }
             }
         }
         return null;
@@ -362,8 +362,7 @@ public class SAML2AuthnResponseValidator extends AbstractSAML2ResponseValidator 
                 logger.debug("NameID will be determined from attribute {}", configContext.getNameIdAttribute());
             } else {
                 XSString nameIdentifier = (NameID) context.getSAMLSubjectNameIdentifierContext().getSubjectNameIdentifier();
-                if ((nameIdentifier == null || nameIdentifier.getValue() == null) && context.getBaseID() == null
-                    && (subjectConfirmations == null || subjectConfirmations.isEmpty())) {
+                if ((nameIdentifier == null || nameIdentifier.getValue() == null) && context.getBaseID() == null) {
                     throw new SAMLException(
                         "Subject NameID, BaseID and EncryptedID cannot be all null at the same time without Subject Confirmations.");
                 }
@@ -724,16 +723,12 @@ public class SAML2AuthnResponseValidator extends AbstractSAML2ResponseValidator 
      * @param providedAuthnContextClassRefs a {@link List} object
      */
     protected void validateAuthnContextClassRefs(final SAML2MessageContext context, final List<String> providedAuthnContextClassRefs) {
-        var configContext = context.getConfigurationContext();
-        if (!configContext.getAuthnContextClassRefs().isEmpty()) {
-            logger.debug("Required authentication context class refs are {}", configContext.getAuthnContextClassRefs());
+        val requiredClassRefs = context.getConfigurationContext().getAuthnContextClassRefs();
+        if (!requiredClassRefs.isEmpty()) {
+            logger.debug("Required authentication context class refs are {}", requiredClassRefs);
             logger.debug("Found authentication context class refs are {}", providedAuthnContextClassRefs);
 
-            var results = configContext.getAuthnContextClassRefs().stream()
-                .distinct()
-                .filter(providedAuthnContextClassRefs::contains)
-                .collect(Collectors.toSet());
-            if (results.size() != configContext.getAuthnContextClassRefs().size()) {
+            if (!providedAuthnContextClassRefs.containsAll(requiredClassRefs)) {
                 throw new SAMLAuthnContextClassRefException("Requested authentication context class refs do not match "
                     + " those in authentication statements from IDP.");
             }
