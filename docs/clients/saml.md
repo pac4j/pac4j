@@ -42,6 +42,8 @@ After a successful authentication, a [`SAML2Profile`](https://github.com/pac4j/p
 
 The `SAML2Client` configures a `ReplayCache`, which protects against replay attacks. This `ReplayCache` must keep state between authentications. Therefore a single instance of the `SAML2Client` must be used. If this is not possible, you can override the `initSAMLReplayCache` method to create a custom `ReplayCacheProvider`.
 
+The default in-memory cache rejects a repeated message ID until its entry expires. To reclaim memory in long-running clients, every 1,024 successful insertions it removes expired entries across all replay contexts. Each entry keeps its own expiration time.
+
 ## 3) Configuration guides
 
 - [Authentication, profiles and logout](saml-config.html)
