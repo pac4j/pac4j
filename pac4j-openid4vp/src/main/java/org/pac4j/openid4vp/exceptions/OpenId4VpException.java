@@ -1,8 +1,11 @@
 package org.pac4j.openid4vp.exceptions;
 
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.pac4j.core.exception.TechnicalException;
 
 import java.io.Serial;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Exception dedicated to the OpenID4VP support.
@@ -51,12 +54,6 @@ public class OpenId4VpException extends TechnicalException {
      * @return the reasons
      */
     public static String reasons(final Throwable e) {
-        final var reasons = new StringBuilder(String.valueOf(e.getMessage()));
-        var cause = e.getCause();
-        while (cause != null && cause != e) {
-            reasons.append(" <- ").append(cause.getMessage());
-            cause = cause.getCause() == cause ? null : cause.getCause();
-        }
-        return reasons.toString();
+        return ExceptionUtils.stream(Objects.requireNonNull(e)).map(Throwable::getMessage).collect(Collectors.joining(" <- "));
     }
 }
