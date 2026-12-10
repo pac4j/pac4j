@@ -6,11 +6,11 @@ import org.pac4j.core.util.ProtocolMessages;
 
 /**
  * The messages exchanged with the browser, the wallet and the page using the digital credentials API, logged raw on
- * the {@value #PROTOCOL_MESSAGE_LOGGER} logger, at debug level, each line naming the transaction.
+ * the {@value #PROTOCOL_MESSAGE_LOGGER} logger, at debug level, with the transaction identifier when available.
  *
- * <p>Nothing is masked: the application never sends a secret of its own. An encrypted response stays encrypted here:
- * what the wallet presented only shows on the logs of the authenticator, at trace level. The changes of status of a
- * transaction are logged apart, by {@link org.pac4j.openid4vp.transaction.VpTransaction#logTransition}.</p>
+ * <p>A clear wallet response includes the disclosed data. When browser redirects are enabled, the response to the
+ * wallet also includes the temporary {@code response_code}. Encrypted responses are logged as received.
+ * {@link org.pac4j.openid4vp.transaction.VpTransaction#logTransition} logs transaction status changes.</p>
  *
  * @author Jerome LELEU
  * @since 6.6.0
@@ -67,6 +67,6 @@ public class OpenId4VpProtocolMessages {
     }
 
     private String exchange(final String transactionId) {
-        return "tx " + transactionId;
+        return transactionId == null ? null : "tx " + transactionId;
     }
 }

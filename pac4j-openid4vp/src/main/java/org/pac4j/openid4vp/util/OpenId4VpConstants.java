@@ -8,7 +8,7 @@ package org.pac4j.openid4vp.util;
  */
 public interface OpenId4VpConstants {
 
-    /** The only response type defined by OpenID4VP. */
+    /** The response type requested by the OpenID4VP client. */
     String RESPONSE_TYPE_VP_TOKEN = "vp_token";
 
     /** Authorization request parameters. */
