@@ -117,6 +117,28 @@ class OpenId4VpAuthenticatorTests {
     }
 
     @Test
+    void distinguishesAWalletRefusalFromAnUnansweredTransaction() {
+        val credentials = new VerifiablePresentationCredentials(transaction);
+        assertTrue(authenticator.validate(null, credentials).isEmpty());
+
+        transaction.setError("access_denied");
+        val refusal = assertThrows(OpenId4VpException.class, () -> authenticator.validate(null, credentials));
+        assertEquals("the wallet returned an error", refusal.getMessage());
+        assertTrue(verifiedInputs.isEmpty());
+    }
+
+    @Test
+    void reusesTheProfileOfALiveTransactionWithoutVerifyingItAgain() {
+        clear("{\"pid\":[\"Alice\"]}");
+        val validated = validate();
+        transaction.setValidatedVpToken(validated.getVpToken()).setVerifiedCredentials(validated.getVerifiedCredentials())
+            .setUserProfile(validated.getUserProfile());
+
+        assertSame(validated.getUserProfile(), validate().getUserProfile());
+        assertEquals(List.of("Alice"), verifiedInputs);
+    }
+
+    @Test
     void buildsTheProfileFromAllVerifiedCredentials() throws Exception {
         encrypted(response());
         val profile = assertInstanceOf(VerifiableCredentialProfile.class, validate().getUserProfile());

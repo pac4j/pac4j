@@ -81,9 +81,15 @@ public class OpenId4VpAuthenticator extends ProfileDefinitionAware implements Au
         vpCredentials.setVerifiedCredentials(new LinkedHashMap<>());
         vpCredentials.setUserProfile(null);
         val transaction = vpCredentials.getTransaction();
-        if (transaction == null || (transaction.getRawResponse() == null && transaction.getRawVpToken() == null)) {
+        if (transaction == null || !transaction.isAnswered()) {
             LOGGER.debug("no wallet response available for validation");
             return Optional.empty();
+        }
+        if (transaction.getExpiresAt() == null || !Instant.now().isBefore(transaction.getExpiresAt())) {
+            throw new OpenId4VpException("the presentation transaction has expired");
+        }
+        if (transaction.getError() != null) {
+            throw new OpenId4VpException("the wallet returned an error");
         }
         // the answer was validated when the wallet posted it: the browser takes the result, nothing is verified twice
         if (transaction.isValidated()) {
@@ -94,15 +100,9 @@ public class OpenId4VpAuthenticator extends ProfileDefinitionAware implements Au
                 + "verified again", transaction.getId());
             return Optional.of(vpCredentials);
         }
-        if (transaction.getExpiresAt() == null || !Instant.now().isBefore(transaction.getExpiresAt())) {
-            throw new OpenId4VpException("the presentation transaction has expired");
-        }
         if (transaction.getRequestParameters() == null || transaction.getDcqlQuery() == null
             || transaction.getResponseMode() == null || transaction.getNonce() == null) {
             throw new OpenId4VpException("the presentation transaction has no saved authorization request");
-        }
-        if (transaction.getError() != null) {
-            throw new OpenId4VpException("the wallet returned an error");
         }
         val query = DcqlQuery.parse(transaction.getDcqlQuery());
         // Recheck the saved query: the mutable configuration may have changed after initialization.
