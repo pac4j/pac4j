@@ -17,9 +17,7 @@ import org.pac4j.core.credentials.extractor.CredentialsExtractor;
 import org.pac4j.core.logout.LogoutType;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.saml.client.SAML2Client;
-import org.pac4j.saml.config.SAML2Configuration;
 import org.pac4j.saml.context.SAML2MessageContext;
-import org.pac4j.saml.context.SAMLContextProvider;
 import org.pac4j.saml.credentials.SAML2Credentials;
 import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.metadata.SAML2MetadataResolver;
@@ -40,11 +38,7 @@ import java.util.Optional;
  */
 public class SAML2CredentialsExtractor implements CredentialsExtractor {
 
-    private final SAMLContextProvider contextProvider;
-
     private final SAML2Client saml2Client;
-
-    private final SAML2Configuration saml2Configuration;
 
     private final SAML2MetadataResolver idpMetadataResolver;
 
@@ -64,8 +58,6 @@ public class SAML2CredentialsExtractor implements CredentialsExtractor {
                                      final SAML2MetadataResolver spMetadataResolver, final SOAPPipelineProvider soapPipelineProvider) {
         this.saml2Client = client;
 
-        this.saml2Configuration = client.getConfiguration();
-        this.contextProvider = client.getContextProvider();
         this.idpMetadataResolver = idpMetadataResolver;
         this.spMetadataResolver = spMetadataResolver;
         this.soapPipelineProvider = soapPipelineProvider;
@@ -74,8 +66,8 @@ public class SAML2CredentialsExtractor implements CredentialsExtractor {
     /** {@inheritDoc} */
     @Override
     public Optional<Credentials> extract(final CallContext ctx) {
-        val samlContext = this.contextProvider.buildContext(ctx, this.saml2Client);
-        samlContext.setSaml2Configuration(saml2Configuration);
+        val samlContext = saml2Client.getContextProvider().buildContext(ctx, saml2Client);
+        samlContext.setSaml2Configuration(saml2Client.getConfiguration());
         val peerContext = samlContext.getSAMLPeerEntityContext();
 
         peerContext.setRole(IDPSSODescriptor.DEFAULT_ELEMENT_NAME);
@@ -110,47 +102,28 @@ public class SAML2CredentialsExtractor implements CredentialsExtractor {
      */
     protected AbstractPac4jDecoder getDecoder(final CallContext callContext) {
         final AbstractPac4jDecoder decoder;
-        val artifact = callContext.webContext().getRequestParameter("SAMLart");
-        // artifact binding
-        if (artifact.isPresent()) {
+        final String binding;
+        if (callContext.webContext().getRequestParameter("SAMLart").isPresent()) {
             decoder = new SAML2ArtifactBindingDecoder(callContext, idpMetadataResolver,
                 spMetadataResolver, soapPipelineProvider);
-            try {
-                decoder.setParserPool(Configuration.getParserPool());
-                decoder.initialize();
-                decoder.decode();
-            } catch (final Exception e) {
-                throw new SAMLException("Error decoding Artifact SAML message", e);
-            }
-
-        // POST / SOAP binding
+            binding = "Artifact";
         } else if (WebContextHelper.isPost(callContext.webContext())) {
             decoder = new Pac4jHTTPPostDecoder(callContext);
-            try {
-                decoder.setParserPool(Configuration.getParserPool());
-                decoder.initialize();
-                decoder.decode();
-
-            } catch (final Exception e) {
-                throw new SAMLException("Error decoding POST SAML message", e);
-            }
-
-        // HTTP Redirect binding
+            binding = "POST";
         } else if (WebContextHelper.isGet(callContext.webContext())) {
             decoder = new Pac4jHTTPRedirectDeflateDecoder(callContext);
-
-            try {
-                decoder.setParserPool(Configuration.getParserPool());
-                decoder.initialize();
-                decoder.decode();
-
-            } catch (final Exception e) {
-                throw new SAMLException("Error decoding HTTP-Redirect SAML message", e);
-            }
+            binding = "HTTP-Redirect";
         } else {
             throw new SAMLException("Unsupported binding");
         }
-        return decoder;
+        try {
+            decoder.setParserPool(Configuration.getParserPool());
+            decoder.initialize();
+            decoder.decode();
+            return decoder;
+        } catch (final Exception e) {
+            throw new SAMLException("Error decoding " + binding + " SAML message", e);
+        }
     }
 
     /**
@@ -162,27 +135,32 @@ public class SAML2CredentialsExtractor implements CredentialsExtractor {
      */
     protected SAML2MessageContext prepareDecodedContext(final SAML2MessageContext context, final AbstractPac4jDecoder decoder) {
         val decodedCtx = new SAML2MessageContext(decoder.getCallContext());
-        decodedCtx.setSaml2Configuration(saml2Configuration);
+        decodedCtx.setSaml2Configuration(saml2Client.getConfiguration());
 
         decodedCtx.setMessageContext(decoder.getMessageContext());
         val message = (SAMLObject) decoder.getMessageContext().getMessage();
         if (message == null) {
             throw new SAMLException("Response from the context cannot be null");
         }
-        decodedCtx.getMessageContext().setMessage(message);
         context.getMessageContext().setMessage(message);
         decodedCtx.setSamlMessageStore(context.getSamlMessageStore());
 
         val bindingContext = prepareBindingContext(context, decoder, decodedCtx);
 
-        val metadata = context.getSAMLPeerMetadataContext().getEntityDescriptor();
+        val peerMetadata = context.getSAMLPeerMetadataContext();
+        val metadata = peerMetadata.getEntityDescriptor();
         if (metadata == null) {
             throw new SAMLException("IDP Metadata cannot be null");
         }
 
+        decodedCtx.getSAMLPeerMetadataContext().setEntityDescriptor(metadata);
+        decodedCtx.getSAMLPeerMetadataContext().setRoleDescriptor(peerMetadata.getRoleDescriptor());
+        decodedCtx.getSAMLPeerEntityContext().setRole(context.getSAMLPeerEntityContext().getRole());
+        decodedCtx.getSAMLProtocolContext().setProtocol(context.getSAMLProtocolContext().getProtocol());
         preparePeerEntityContext(decoder, decodedCtx, bindingContext, metadata);
         prepareSelfEntityContext(context, decodedCtx);
 
+        decodedCtx.getSAMLSelfMetadataContext().setEntityDescriptor(context.getSAMLSelfMetadataContext().getEntityDescriptor());
         decodedCtx.getSAMLSelfMetadataContext().setRoleDescriptor(context.getSPSSODescriptor());
         return decodedCtx;
     }
@@ -197,6 +175,7 @@ public class SAML2CredentialsExtractor implements CredentialsExtractor {
         decodedCtx.getSAMLSelfEntityContext().setEntityId(context.getSAMLSelfEntityContext().getEntityId());
         decodedCtx.getSAMLSelfEndpointContext().setEndpoint(context.getSAMLSelfEndpointContext().getEndpoint());
         decodedCtx.getSAMLSelfEntityContext().setRole(context.getSAMLSelfEntityContext().getRole());
+        decodedCtx.getSAMLSelfProtocolContext().setProtocol(context.getSAMLSelfProtocolContext().getProtocol());
     }
 
     /**
@@ -212,7 +191,6 @@ public class SAML2CredentialsExtractor implements CredentialsExtractor {
                                             final SAMLBindingContext bindingContext,
                                             final EntityDescriptor metadata) {
         val decodedPeerContext = decoder.getMessageContext().getSubcontext(SAMLPeerEntityContext.class);
-        CommonHelper.assertNotNull("SAMLPeerEntityContext", bindingContext);
 
         decodedCtx.getSAMLPeerEntityContext().setEntityId(metadata.getEntityID());
         decodedCtx.getSAMLPeerEntityContext().setAuthenticated(decodedPeerContext != null && decodedPeerContext.isAuthenticated());
@@ -231,14 +209,15 @@ public class SAML2CredentialsExtractor implements CredentialsExtractor {
                                                        final SAML2MessageContext decodedCtx) {
         val bindingContext = decoder.getMessageContext().getSubcontext(SAMLBindingContext.class);
         CommonHelper.assertNotNull("SAMLBindingContext", bindingContext);
-        decodedCtx.getSAMLBindingContext().setBindingDescriptor(bindingContext.getBindingDescriptor());
-        decodedCtx.getSAMLBindingContext().setBindingUri(bindingContext.getBindingUri());
-        decodedCtx.getSAMLBindingContext().setHasBindingSignature(bindingContext.hasBindingSignature());
-        decodedCtx.getSAMLBindingContext().setIntendedDestinationEndpointURIRequired(bindingContext
-                .isIntendedDestinationEndpointURIRequired());
-        val relayState = bindingContext.getRelayState();
-        decodedCtx.getSAMLBindingContext().setRelayState(relayState);
-        context.getSAMLBindingContext().setRelayState(relayState);
+        val target = decodedCtx.getSAMLBindingContext();
+        if (target != bindingContext) {
+            target.setBindingDescriptor(bindingContext.getBindingDescriptor());
+            target.setBindingUri(bindingContext.getBindingUri());
+            target.setHasBindingSignature(bindingContext.hasBindingSignature());
+            target.setIntendedDestinationEndpointURIRequired(bindingContext.isIntendedDestinationEndpointURIRequired());
+            target.setRelayState(bindingContext.getRelayState());
+        }
+        context.getSAMLBindingContext().setRelayState(bindingContext.getRelayState());
         return bindingContext;
     }
 }

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
+import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.config.properties.ResourceProperties;
 import org.pac4j.core.context.CallContext;
@@ -18,6 +19,7 @@ import org.pac4j.saml.context.SAML2ContextProvider;
 import org.pac4j.saml.context.SAML2MessageContext;
 import org.pac4j.saml.credentials.SAML2AuthenticationCredentials;
 import org.pac4j.saml.credentials.SAML2Credentials;
+import org.pac4j.saml.credentials.extractor.SAML2CredentialsExtractor;
 import org.pac4j.saml.crypto.CredentialProvider;
 import org.pac4j.saml.crypto.KeyStoreCredentialProvider;
 import org.pac4j.saml.metadata.SAML2InMemoryMetadataGenerator;
@@ -181,6 +183,48 @@ public final class SAML2ClientTests {
             .addRequestParameter("SAMLResponse", Base64.getEncoder().encodeToString(response));
         val result = client.getCredentials(new CallContext(webContext, new MockSessionStore())).orElseThrow();
         assertSame(store, ((SAML2Credentials) result).getContext().getSamlMessageStore());
+    }
+
+    @Test
+    public void callbackRetainsTheEntityMetadataAndProtocol() throws IOException {
+        val client = getClient();
+        val configuration = client.getConfiguration();
+        configuration.setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        configuration.setAssertionConsumerServiceUrl("https://auth.izslt.it/cas/login?client_name=idptest");
+        client.init();
+
+        val context = extractPostCallbackContext(client);
+        val idp = (EntityDescriptor) client.getIdentityProviderMetadataResolver().getEntityDescriptorElement();
+        val sp = client.getServiceProviderMetadataResolver().getEntityDescriptorElement();
+        assertAll(
+            () -> assertSame(idp, context.getSAMLPeerMetadataContext().getEntityDescriptor()),
+            () -> assertSame(idp.getIDPSSODescriptor(SAMLConstants.SAML20P_NS), context.getIDPSSODescriptor()),
+            () -> assertSame(sp, context.getSAMLSelfMetadataContext().getEntityDescriptor()),
+            () -> assertEquals(IDPSSODescriptor.DEFAULT_ELEMENT_NAME, context.getSAMLPeerEntityContext().getRole()),
+            () -> assertEquals(SAMLConstants.SAML20P_NS, context.getSAMLSelfProtocolContext().getProtocol()),
+            () -> assertEquals(SAMLConstants.SAML20P_NS, context.getSAMLProtocolContext().getProtocol()),
+            () -> assertEquals(SAMLConstants.SAML2_POST_BINDING_URI, context.getSAMLBindingContext().getBindingUri()),
+            () -> assertEquals("state-123", context.getSAMLBindingContext().getRelayState()));
+    }
+
+    @Test
+    public void installsACredentialsExtractorBeforeClientInitialization() throws IOException {
+        val client = getClient();
+        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        client.getConfiguration().setAssertionConsumerServiceUrl("https://auth.izslt.it/cas/login?client_name=idptest");
+        client.setCredentialsExtractor(new SAML2CredentialsExtractor(client, Mockito.mock(SAML2MetadataResolver.class),
+            Mockito.mock(SAML2MetadataResolver.class), Mockito.mock(SOAPPipelineProvider.class)));
+        client.init();
+        assertSame(client.getConfiguration(), extractPostCallbackContext(client).getSaml2Configuration());
+    }
+
+    private static SAML2MessageContext extractPostCallbackContext(final SAML2Client client) throws IOException {
+        val response = new ClassPathResource("sample_authn_response.xml").getContentAsByteArray();
+        val webContext = MockWebContext.create().setRequestMethod("POST")
+            .addRequestParameter("SAMLResponse", Base64.getEncoder().encodeToString(response))
+            .addRequestParameter("RelayState", "state-123");
+        val credentials = (SAML2Credentials) client.getCredentials(new CallContext(webContext, new MockSessionStore())).orElseThrow();
+        return credentials.getContext();
     }
 
     @Test
