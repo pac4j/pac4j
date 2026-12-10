@@ -1,12 +1,22 @@
 package org.pac4j.saml.profile;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.fasterxml.jackson.databind.deser.std.UntypedObjectDeserializer;
 import lombok.ToString;
+import lombok.val;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.saml.credentials.authenticator.SAML2Authenticator;
 
+import java.io.IOException;
 import java.io.Serial;
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>This class is the user profile for sites using SAML2 protocol.</p>
@@ -51,13 +61,44 @@ public class SAML2Profile extends CommonProfile {
         super(canMergeAttributes);
     }
 
+    @Override
+    @JsonProperty("authenticationAttributes")
+    @JsonDeserialize(contentUsing = AuthenticationAttributeDeserializer.class)
+    public Map<String, Object> getAuthenticationAttributes() {
+        return super.getAuthenticationAttributes();
+    }
+
+    private static final class AuthenticationAttributeDeserializer extends UntypedObjectDeserializer {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private AuthenticationAttributeDeserializer() {
+            super((JavaType) null, null);
+        }
+
+        @Override
+        public Object deserialize(final JsonParser parser, final DeserializationContext context) throws IOException {
+            val name = parser.currentName();
+            if (SAML2Authenticator.SAML_CONDITION_NOT_BEFORE_ATTRIBUTE.equals(name)
+                || SAML2Authenticator.SAML_CONDITION_NOT_ON_OR_AFTER_ATTRIBUTE.equals(name)) {
+                return context.readValue(parser, Instant.class);
+            }
+            return context.readValue(parser, Object.class);
+        }
+    }
+
+    private Instant getConditionInstant(final String name) {
+        val value = getAuthenticationAttribute(name);
+        return value instanceof ZonedDateTime date ? date.toInstant() : (Instant) value;
+    }
+
     /**
      * <p>getNotBefore.</p>
      *
      * @return a {@link Instant} object
      */
     public Instant getNotBefore() {
-        return (Instant) getAuthenticationAttribute(SAML2Authenticator.SAML_CONDITION_NOT_BEFORE_ATTRIBUTE);
+        return getConditionInstant(SAML2Authenticator.SAML_CONDITION_NOT_BEFORE_ATTRIBUTE);
     }
 
     /**
@@ -75,7 +116,7 @@ public class SAML2Profile extends CommonProfile {
      * @return a {@link Instant} object
      */
     public Instant getNotOnOrAfter() {
-        return (Instant) getAuthenticationAttribute(SAML2Authenticator.SAML_CONDITION_NOT_ON_OR_AFTER_ATTRIBUTE);
+        return getConditionInstant(SAML2Authenticator.SAML_CONDITION_NOT_ON_OR_AFTER_ATTRIBUTE);
     }
 
     /**
