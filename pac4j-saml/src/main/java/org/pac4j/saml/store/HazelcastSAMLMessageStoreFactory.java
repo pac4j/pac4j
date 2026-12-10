@@ -5,7 +5,7 @@ import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.session.SessionStore;
 
 /**
- * Default store factory which provides HTTP Session store.
+ * Factory for SAML message stores backed by Hazelcast.
  *
  * @author Francesco Chicchiriccò
  * @since 5.0.1

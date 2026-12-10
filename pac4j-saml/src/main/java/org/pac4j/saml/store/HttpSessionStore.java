@@ -12,12 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.Optional;
 
 /**
- * Class implements store of SAML messages and uses HttpSession as underlying dataStore. As the XMLObjects
- * can't be serialized (which could lead to problems during failover), the messages are transformed into SAMLObject
- * which internally marshals the content into XML during serialization.
- *
- * Messages are populated to a Hashtable and stored inside HttpSession. The Hashtable is lazily initialized
- * during first attempt to create or retrieve a message.
+ * Stores SAML messages as XML strings in an HTTP session attribute.
  *
  * @author Vladimir Schäfer
  */
@@ -32,14 +27,6 @@ public class HttpSessionStore implements SAMLMessageStore {
 
     private final SessionStore sessionStore;
 
-    /**
-     * Internal store for messages, corresponding to the object in session.
-     */
-    private LinkedHashMap<String, String> internalMessages;
-
-    /**
-     * Session key for storing the hashtable.
-     */
     private static final String SAML_STORAGE_KEY = "_springSamlStorageKey";
 
 
@@ -51,18 +38,19 @@ public class HttpSessionStore implements SAMLMessageStore {
      */
     @Override
     public void set(final String messageID, final XMLObject message) {
-        LOGGER.debug("Storing message {} to session {}", messageID,
-            sessionStore.getSessionId(context, true).orElseThrow());
-        val messages = getMessages();
-        messages.put(messageID, Configuration.serializeSamlObject(message).toString());
-        updateSession(messages);
+        LOGGER.debug("Storing message {} in session", messageID);
+        val serialized = Configuration.serializeSamlObject(message).toString();
+        synchronized (context) {
+            val messages = getMessages();
+            messages.put(messageID, serialized);
+            updateSession(messages);
+        }
     }
 
     /**
      * {@inheritDoc}
      *
-     * Returns previously stored message with the given ID or null, if there is no message
-     * stored.
+     * Returns the previously stored message with the given ID, if present.
      * <p>
      * Message is stored in String format and must be unmarshalled into XMLObject. Call to this
      * method may thus be expensive.
@@ -73,52 +61,24 @@ public class HttpSessionStore implements SAMLMessageStore {
      */
     @Override
     public Optional<XMLObject> get(final String messageID) {
-        val messages = getMessages();
-        val o = messages.get(messageID);
-        if (o == null) {
-            LOGGER.debug("Message {} not found in session {}", messageID, sessionStore.getSessionId(context, true).orElseThrow());
-            return Optional.empty();
-        }
-
-        LOGGER.debug("Message {} found in session {}, clearing", messageID, sessionStore.getSessionId(context, true).orElseThrow());
-        messages.clear();
-        updateSession(messages);
-
-        return Configuration.deserializeSamlObject(o);
-    }
-
-    /**
-     * Provides message store hashtable. Table is lazily initialized when user tries to store or retrieve
-     * the first message.
-     *
-     * @return message store
-     */
-    private LinkedHashMap<String, String> getMessages() {
-        if (internalMessages == null) {
-            internalMessages = initializeSession();
-        }
-        return internalMessages;
-    }
-
-    /**
-     * Call to the method tries to load internalMessages hashtable object from the session, if the object doesn't exist
-     * it will be created and stored.
-     * <p>
-     * Method synchronizes on session object to prevent two threads from overwriting each others hashtable.
-     */
-    @SuppressWarnings("unchecked")
-    private LinkedHashMap<String, String> initializeSession() {
-        var messages = sessionStore.get(context, SAML_STORAGE_KEY);
-        if (messages.isEmpty()) {
-            synchronized (context) {
-                messages = sessionStore.get(context, SAML_STORAGE_KEY);
-                if (messages.isEmpty()) {
-                    messages = Optional.of(new LinkedHashMap<>());
-                    updateSession((LinkedHashMap<String, String>) messages.get());
-                }
+        final String message;
+        synchronized (context) {
+            val messages = getMessages();
+            message = messages.get(messageID);
+            if (message == null) {
+                LOGGER.debug("Message {} not found in session", messageID);
+                return Optional.empty();
             }
+            LOGGER.debug("Message {} found in session, clearing", messageID);
+            messages.clear();
+            updateSession(messages);
         }
-        return (LinkedHashMap<String, String>) messages.get();
+        return Configuration.deserializeSamlObject(message);
+    }
+
+    @SuppressWarnings("unchecked")
+    private LinkedHashMap<String, String> getMessages() {
+        return (LinkedHashMap<String, String>) sessionStore.get(context, SAML_STORAGE_KEY).orElseGet(LinkedHashMap::new);
     }
 
     /**
@@ -132,6 +92,11 @@ public class HttpSessionStore implements SAMLMessageStore {
     /** {@inheritDoc} */
     @Override
     public void remove(final String key) {
-        set(key, null);
+        synchronized (context) {
+            val messages = getMessages();
+            if (messages.remove(key) != null) {
+                updateSession(messages);
+            }
+        }
     }
 }

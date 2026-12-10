@@ -2,6 +2,7 @@ package org.pac4j.saml.store;
 
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.IMap;
+import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -9,6 +10,7 @@ import org.mockito.MockitoAnnotations;
 import org.opensaml.core.xml.XMLObjectBuilderFactory;
 import org.opensaml.saml.common.SAMLObjectBuilder;
 import org.opensaml.saml.saml2.core.NameID;
+import org.opensaml.saml.saml2.core.impl.NameIDBuilder;
 import org.pac4j.saml.util.Configuration;
 import org.pac4j.test.util.TestsConstants;
 
@@ -66,17 +68,30 @@ public class HazelcastSAMLMessageStoreTests implements TestsConstants {
                 Configuration.serializeSamlObject(message).toString().getBytes(StandardCharsets.UTF_8))));
 
         assertEquals(message.getValue(), ((NameID) store.get("id").get()).getValue());
-        assertNull(verify(storeMapInstance, times(1)).get(eq("id")));
         verify(storeMapInstance, times(1)).remove(eq("id"));
 
         assertTrue(store.get("id").isEmpty());
     }
 
     @Test
+    public void returnsTheMessageActuallyRemovedAfterAReplacement() {
+        val message = new NameIDBuilder().buildObject();
+        message.setValue("original");
+        store.set("id", message);
+        message.setValue("updated");
+        store.set("replacement", message);
+        doAnswer(invocation -> {
+            backendMap.put("id", backendMap.remove("replacement"));
+            return backendMap.remove("id");
+        }).when(storeMapInstance).remove("id");
+
+        assertEquals("updated", ((NameID) store.get("id").orElseThrow()).getValue());
+    }
+
+    @Test
     public void getEmpty() {
         assertTrue(store.get("notfound").isEmpty());
-        assertNull(verify(storeMapInstance, times(1)).get(eq("notfound")));
-        verify(storeMapInstance, times(0)).remove(anyString());
+        verify(storeMapInstance).remove("notfound");
     }
 
     @Test

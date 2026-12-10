@@ -13,9 +13,7 @@ import java.util.Optional;
 
 /**
  * Class implements store of SAML messages and uses Hazelcast as underlying dataStore.
- * As the XMLObjects can't be serialized (which could lead to problems during failover), the messages are transformed
- * into SAMLObject which internally marshalls the content into XML during serialization.
- * Base64 encoding / decoding is also used to reduce space allocation.
+ * Messages are stored as Base64-encoded UTF-8 XML.
  *
  * @author Francesco Chicchiriccò
  * @since 5.0.1
@@ -49,14 +47,13 @@ public class HazelcastSAMLMessageStore implements SAMLMessageStore {
         IMap<String, String> map = getStoreMapInstance();
         LOGGER.debug("Attempting to get message {} from Hazelcast map {}", messageID, MAP_NAME);
 
-        String message = map.get(messageID);
+        String message = map.remove(messageID);
         if (message == null) {
             LOGGER.debug("Message {} not found in Hazelcast map {}", messageID, MAP_NAME);
             return Optional.empty();
         }
 
-        LOGGER.debug("Message {} found in Hazelcast map {}, clearing", messageID, MAP_NAME);
-        map.remove(messageID);
+        LOGGER.debug("Retrieved message {} from Hazelcast map {}", messageID, MAP_NAME);
 
         return Configuration.deserializeSamlObject(
                 new String(Base64.getDecoder().decode(message), StandardCharsets.UTF_8));
