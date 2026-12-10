@@ -9,8 +9,8 @@ See also:
 
 <p> &nbsp; &#9656; <a href="saml.html">SAML 2.0 client for Java</a></p>
 <p> &nbsp; &#9656; <a href="saml-metadata.html">Metadata and keystores</a></p>
-<p> &nbsp; &#9656; <a href="saml-idps.html">Identity provider integrations</a></p>
 <p> &nbsp; &#9656; <a href="saml-advanced.html">Advanced configuration</a></p>
+<p> &nbsp; &#9656; <a href="saml-idps.html">Identity provider integrations</a></p>
 
 <hr/>
 
@@ -150,9 +150,7 @@ By default, the profile ID is the SAML `NameID`. To use an attribute instead, ca
 </div>
 </div>
 
-### a) Authentication attributes
-
-The following authentication attributes are populated by this client:
+<p id="a-authentication-attributes">The client populates the following authentication attributes:</p>
 
 - The entityID of the IdP (`getAuthenticationAttribute("issuerId")` or `SAML2Profile.getIssuerId()`)
 - The authentication method(s) asserted by the IdP (`getAuthenticationAttribute("authnContext")` or `SAML2Profile.getAuthnContexts()`)
