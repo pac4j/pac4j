@@ -1,23 +1,30 @@
 package org.pac4j.saml.metadata.mongo;
 
+import com.mongodb.ConnectionString;
+import com.mongodb.MongoClientSettings;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
+import com.mongodb.event.CommandListener;
+import com.mongodb.event.CommandStartedEvent;
 import lombok.val;
 import net.shibboleth.shared.resolver.CriteriaSet;
+import org.bson.Document;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.xmlsec.signature.support.SignatureValidator;
 import org.pac4j.saml.config.SAML2Configuration;
-import org.pac4j.saml.metadata.SAML2MetadataGenerator;
+import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.util.ConfigurationManager;
 import org.pac4j.saml.util.DefaultConfigurationManager;
 import org.pac4j.test.mongo.MongoServer;
 import org.pac4j.test.util.TestsConstants;
 import org.springframework.core.io.ClassPathResource;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.mongodb.client.model.Filters.eq;
+import static com.mongodb.client.model.Updates.set;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * This is {@link SAML2MongoMetadataGeneratorTests}.
@@ -31,26 +38,69 @@ public class SAML2MongoMetadataGeneratorTests implements TestsConstants {
 
     private final MongoServer mongoServer = new MongoServer();
 
-    private SAML2MetadataGenerator mongoMetadataGenerator;
+    private MongoClient mongo;
+    private SAML2MongoMetadataGenerator mongoMetadataGenerator;
 
     @BeforeEach
     public void setUp() {
         mongoServer.start(PORT);
 
-        val mongo = MongoClients.create(String.format("mongodb://localhost:%d", PORT));
+        mongo = MongoClients.create(connectionString());
         val db = mongo.getDatabase("saml2");
         db.createCollection("metadata");
 
-        mongoMetadataGenerator = new SAML2MongoMetadataGenerator(getClient(), ENTITY_ID);
+        mongoMetadataGenerator = new SAML2MongoMetadataGenerator(mongo, ENTITY_ID);
     }
 
     @AfterEach
     public void tearDown() {
+        mongo.close();
         mongoServer.stop();
     }
 
-    private static MongoClient getClient() {
-        return MongoClients.create(String.format("mongodb://localhost:%d", PORT));
+    private static String connectionString() {
+        return "mongodb://localhost:" + PORT;
+    }
+
+    @Test
+    public void buildsMetadataForTheConstructorEntityId() throws Exception {
+        val entity = mongoMetadataGenerator.buildEntityDescriptor();
+        assertEquals(ENTITY_ID, entity.getEntityID());
+        assertTrue(mongoMetadataGenerator.storeMetadata(mongoMetadataGenerator.getMetadata(entity), false));
+    }
+
+    @Test
+    public void keepsTheStorageIdWhenConfigurationSpecifiesADifferentEntity() throws Exception {
+        mongoMetadataGenerator.setEntityId("urn:pac4j:another");
+        val entity = mongoMetadataGenerator.buildEntityDescriptor();
+        val metadata = mongoMetadataGenerator.getMetadata(entity);
+        assertThrows(SAMLException.class, () -> mongoMetadataGenerator.storeMetadata(metadata, false));
+    }
+
+    @Test
+    public void preservesAConcurrentChangeToAnotherField() throws Exception {
+        val collection = mongo.getDatabase("saml2").getCollection("metadata");
+        val filter = eq("entityId", ENTITY_ID);
+        collection.insertOne(new Document("entityId", ENTITY_ID).append("owner", "first team"));
+        val settings = MongoClientSettings.builder().applyConnectionString(new ConnectionString(connectionString()))
+            .addCommandListener(new CommandListener() {
+                @Override
+                public void commandStarted(final CommandStartedEvent event) {
+                    if ("update".equals(event.getCommandName())) {
+                        collection.updateOne(filter, set("owner", "second team"));
+                    }
+                }
+            }).build();
+        try (val writer = MongoClients.create(settings)) {
+            val generator = new SAML2MongoMetadataGenerator(writer, ENTITY_ID);
+            generator.setEntityId(ENTITY_ID);
+            val metadata = generator.getMetadata(generator.buildEntityDescriptor());
+            assertTrue(generator.storeMetadata(metadata, false));
+            val stored = collection.find(filter).first();
+            assertNotNull(stored);
+            assertEquals(metadata, stored.getString("metadata"));
+            assertEquals("second team", stored.getString("owner"));
+        }
     }
 
     @Test
@@ -80,6 +130,10 @@ public class SAML2MongoMetadataGeneratorTests implements TestsConstants {
         assertNotNull(resolver);
         var entityDescriptor = resolver.resolveSingle(new CriteriaSet(new EntityIdCriterion(configuration.getServiceProviderEntityId())));
         assertNotNull(entityDescriptor);
+
+        assertEquals(entity.getID(), entityDescriptor.getID());
+        assertNotNull(entityDescriptor.getSignature());
+        SignatureValidator.validate(entityDescriptor.getSignature(), configuration.getCredentialProvider().getCredential());
 
         // now update
         assertTrue(metadataGenerator.storeMetadata(metadata, true));
