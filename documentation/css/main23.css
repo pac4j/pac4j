@@ -258,6 +258,9 @@ main .comparison-legend {
 .clear { clear: both; }
 .error { color: #d32f2f; }
 
+/* Show the destination of a moved section only when a reader follows its old fragment. */
+.moved-sections a:not(:target) { display: none; }
+
 /* orange cards (same shape as the home "mechanism" cards) */
 .notice-cards {
   display: grid;

@@ -16,7 +16,6 @@ import org.pac4j.saml.profile.api.SAML2ResponseValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -92,7 +91,7 @@ public class SAML2Authenticator extends ProfileDefinitionAware implements Authen
      */
     public SAML2Authenticator(final SAML2ResponseValidator loginValidator, final SAML2LogoutValidator logoutValidator,
                               final String attributeAsId) {
-        this(loginValidator, logoutValidator, attributeAsId, new HashMap<>());
+        this(loginValidator, logoutValidator, attributeAsId, null);
     }
 
     /** {@inheritDoc} */
@@ -129,6 +128,7 @@ public class SAML2Authenticator extends ProfileDefinitionAware implements Authen
 
         val nameId = credentials.getNameId();
         profile.setId(nameId.getValue());
+        applyAttributeAsId(profile, credentials);
 
         profile.addAuthenticationAttribute(SESSION_INDEX, credentials.getSessionIndex());
         profile.addAuthenticationAttribute(SAML_NAME_ID_FORMAT, nameId.getFormat());
@@ -137,35 +137,17 @@ public class SAML2Authenticator extends ProfileDefinitionAware implements Authen
         profile.addAuthenticationAttribute(SAML_NAME_ID_SP_PROVIDED_ID, nameId.getSpProviderId());
 
         for (val attribute : credentials.getAttributes()) {
-            logger.debug("Processing profile attribute {}", attribute);
-
             val name = attribute.getName();
             val friendlyName = attribute.getFriendlyName();
 
             val values = attribute.getAttributeValues();
             if (!values.isEmpty()) {
-                if (StringUtils.isNotBlank(attributeAsId)
-                    && (attributeAsId.equalsIgnoreCase(name) || attributeAsId.equalsIgnoreCase(friendlyName))) {
-                    if (values.size() == 1) {
-                        profile.setId(values.get(0));
-                    } else {
-                        logger.warn("Will not add {} as id because it has multiple values: {}", attributeAsId, values);
-                    }
-                }
-
-                final String actualName;
-                if (mappedAttributes != null && !mappedAttributes.isEmpty() && mappedAttributes.containsKey(name)) {
-                    actualName = mappedAttributes.get(name);
-                    logger.debug("Mapping attribute {} as {} with values {} to profile", name, actualName, values);
-                    getProfileDefinition().convertAndAdd(profile, PROFILE_ATTRIBUTE, actualName, values);
-                } else {
-                    actualName = name;
-                    logger.debug("Adding attribute {} to profile with values {}", name, values);
-                    getProfileDefinition().convertAndAdd(profile, PROFILE_ATTRIBUTE, name, values);
-                }
+                val actualName = mappedAttributes == null ? name : mappedAttributes.getOrDefault(name, name);
+                logger.debug("Adding attribute {} to profile as {}", name, actualName);
+                getProfileDefinition().convertAndAdd(profile, PROFILE_ATTRIBUTE, actualName, values);
 
                 if (StringUtils.isNotBlank(friendlyName) && !StringUtils.equals(friendlyName, actualName)) {
-                    logger.debug("Adding attribute {} to profile with values {}", friendlyName, values);
+                    logger.debug("Adding attribute {} to profile", friendlyName);
                     getProfileDefinition().convertAndAdd(profile, PROFILE_ATTRIBUTE, friendlyName, values);
                 }
             } else {
@@ -192,5 +174,22 @@ public class SAML2Authenticator extends ProfileDefinitionAware implements Authen
         }
 
         credentials.setUserProfile(profile);
+    }
+
+    private void applyAttributeAsId(final UserProfile profile, final SAML2AuthenticationCredentials credentials) {
+        if (StringUtils.isBlank(attributeAsId)) {
+            return;
+        }
+        val values = credentials.getAttributes().stream()
+            .filter(attribute -> attributeAsId.equalsIgnoreCase(attribute.getName())
+                || attributeAsId.equalsIgnoreCase(attribute.getFriendlyName()))
+            .flatMap(attribute -> attribute.getAttributeValues().stream())
+            .limit(2)
+            .toList();
+        if (values.size() == 1 && StringUtils.isNotBlank(values.getFirst())) {
+            profile.setId(values.getFirst());
+        } else if (values.size() > 1) {
+            logger.warn("Will not add {} as id because it has multiple values", attributeAsId);
+        }
     }
 }

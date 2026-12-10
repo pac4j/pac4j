@@ -1,5 +1,9 @@
 package org.pac4j.saml.credentials.authenticator;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.opensaml.core.xml.XMLObject;
@@ -8,12 +12,16 @@ import org.opensaml.saml.common.SAMLObjectBuilder;
 import org.opensaml.saml.saml2.core.Attribute;
 import org.opensaml.saml.saml2.core.Conditions;
 import org.opensaml.saml.saml2.core.NameID;
+import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.Gender;
 import org.pac4j.core.profile.definition.CommonProfileDefinition;
+import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.saml.credentials.SAML2AuthenticationCredentials;
+import org.pac4j.saml.credentials.SAML2AuthenticationCredentials.SAMLAttribute;
 import org.pac4j.saml.profile.SAML2Profile;
 import org.pac4j.saml.profile.converter.SimpleSAML2AttributeConverter;
 import org.pac4j.saml.util.Configuration;
+import org.slf4j.LoggerFactory;
 import org.w3c.dom.Element;
 
 import javax.xml.namespace.QName;
@@ -52,6 +60,74 @@ public class SAML2AuthenticatorTests {
         assertTrue(finalProfile.containsAttribute("mapped-display-name"));
         assertTrue(finalProfile.containsAttribute("mapped-given-name"));
         assertTrue(finalProfile.containsAttribute("mapped-surname"));
+    }
+
+    @Test
+    public void keepsNameIdWhenIdentifierValuesAreSplitAcrossAttributes() {
+        val credentials = createCredentialsForTest(false, false);
+        credentials.setAttributes(List.of(
+            new SAMLAttribute().setName("alias").setAttributeValues(List.of("first-alias")),
+            new SAMLAttribute().setName("alias").setAttributeValues(List.of("second-alias"))));
+        val authenticator = new SAML2Authenticator(null, null, "alias");
+        authenticator.init();
+        authenticator.buildProfile(credentials);
+        assertEquals(credentials.getNameId().getValue(), credentials.getUserProfile().getId());
+    }
+
+    @Test
+    public void usesTheSingleIdentifierSelectedByFriendlyName() {
+        val credentials = createCredentialsForTest(false, false);
+        val authenticator = new SAML2Authenticator(null, null, "givenName");
+        authenticator.init();
+        authenticator.buildProfile(credentials);
+        assertEquals("developer", credentials.getUserProfile().getId());
+    }
+
+    @Test
+    public void requiresTheSubjectNameIdBeforeApplyingTheIdentifierAttribute() {
+        val credentials = createCredentialsForTest(false, false);
+        credentials.getNameId().setValue(Pac4jConstants.EMPTY_STRING);
+        val authenticator = new SAML2Authenticator(null, null, "givenName");
+        authenticator.init();
+        assertThrows(TechnicalException.class, () -> authenticator.buildProfile(credentials));
+    }
+
+    @Test
+    public void keepsNameIdWhenTheOptionalIdentifierIsBlank() {
+        val credentials = createCredentialsForTest(false, false);
+        credentials.setAttributes(List.of(new SAMLAttribute().setName("alias")
+            .setAttributeValues(List.of(Pac4jConstants.EMPTY_STRING))));
+        val authenticator = new SAML2Authenticator(null, null, "alias");
+        authenticator.init();
+        authenticator.buildProfile(credentials);
+        assertEquals(credentials.getNameId().getValue(), credentials.getUserProfile().getId());
+        assertEquals(List.of(Pac4jConstants.EMPTY_STRING), credentials.getUserProfile().getAttribute("alias"));
+    }
+
+    @Test
+    public void logsAttributeNamesWithoutTheirValues() {
+        val credentials = createCredentialsForTest(false, false);
+        val values = List.of("first-alias", "second-alias");
+        credentials.setAttributes(List.of(new SAMLAttribute().setName("alias").setFriendlyName("alternateName")
+            .setAttributeValues(values)));
+        val authenticator = new SAML2Authenticator(null, null, "alias", Map.of("alias", "aliases"));
+        authenticator.init();
+        val logger = (Logger) LoggerFactory.getLogger(SAML2Authenticator.class);
+        val previousLevel = logger.getLevel();
+        val events = new ListAppender<ILoggingEvent>();
+        events.start();
+        logger.addAppender(events);
+        try {
+            logger.setLevel(Level.DEBUG);
+            authenticator.buildProfile(credentials);
+            assertTrue(events.list.stream().anyMatch(event -> event.getLevel() == Level.WARN
+                && event.getFormattedMessage().contains("alias")));
+            assertTrue(events.list.stream().noneMatch(event -> values.stream().anyMatch(event.getFormattedMessage()::contains)));
+        } finally {
+            logger.detachAppender(events);
+            logger.setLevel(previousLevel);
+            events.stop();
+        }
     }
 
     @Test
