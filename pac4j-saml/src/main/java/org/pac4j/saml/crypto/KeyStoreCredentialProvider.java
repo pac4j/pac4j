@@ -1,6 +1,5 @@
 package org.pac4j.saml.crypto;
 
-import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import net.shibboleth.shared.resolver.CriteriaSet;
 import net.shibboleth.shared.resolver.Criterion;
@@ -29,7 +28,6 @@ import static org.pac4j.core.keystore.loading.KeyStoreUtils.retrieveKeyStoreAndA
  * @author Misagh Moayyed
  * @since 1.8.0
  */
-@Slf4j
 public class KeyStoreCredentialProvider implements CredentialProvider {
 
     private final CredentialResolver credentialResolver;
@@ -69,9 +67,12 @@ public class KeyStoreCredentialProvider implements CredentialProvider {
 
     @Override
     public final KeyInfoGenerator getKeyInfoGenerator() {
-        val mgmr = DefaultSecurityConfigurationBootstrap.buildBasicKeyInfoGeneratorManager();
-        val credential = getCredential();
-        return Objects.requireNonNull(mgmr.getDefaultManager().getFactory(credential)).newInstance();
+        return getKeyInfoGenerator(getCredential());
+    }
+
+    private KeyInfoGenerator getKeyInfoGenerator(final Credential credential) {
+        val manager = DefaultSecurityConfigurationBootstrap.buildBasicKeyInfoGeneratorManager();
+        return Objects.requireNonNull(manager.getDefaultManager().getFactory(credential)).newInstance();
     }
 
     @Override
@@ -87,8 +88,11 @@ public class KeyStoreCredentialProvider implements CredentialProvider {
     }
 
     protected final KeyInfo generateKeyInfoForCredential(final Credential credential) {
+        if (credential == null) {
+            return null;
+        }
         try {
-            return getKeyInfoGenerator().generate(credential);
+            return getKeyInfoGenerator(credential).generate(credential);
         } catch (final SecurityException e) {
             throw new SAMLException("Unable to generate keyInfo from given credential", e);
         }

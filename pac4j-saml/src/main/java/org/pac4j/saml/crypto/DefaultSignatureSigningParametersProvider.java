@@ -18,6 +18,7 @@ import org.pac4j.saml.exceptions.SAMLException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Provide the signature parameters required for signing.
@@ -40,12 +41,11 @@ public class DefaultSignatureSigningParametersProvider implements SignatureSigni
             Resolver<SignatureSigningParameters, CriteriaSet> resolver =
                     new SAMLMetadataSignatureSigningParametersResolver();
 
-            val params = resolver.resolveSingle(criteria);
-            augmentSignatureSigningParameters(params);
-
-            if (params == null) {
+            val resolved = resolver.resolveSingle(criteria);
+            if (resolved == null) {
                 throw new SAMLException("Could not determine the signature parameters");
             }
+            val params = Objects.requireNonNullElse(augmentSignatureSigningParameters(resolved), resolved);
 
             LOGGER.info("Created signature signing parameters." +
                     "\nSignature algorithm: {}" +
