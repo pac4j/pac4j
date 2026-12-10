@@ -3,6 +3,7 @@ package org.pac4j.saml.sso.artifact;
 import lombok.val;
 import org.opensaml.messaging.context.InOutOperationContext;
 import org.opensaml.messaging.decoder.MessageDecodingException;
+import org.opensaml.saml.common.binding.SAMLBindingSupport;
 import org.opensaml.saml.common.binding.impl.DefaultEndpointResolver;
 import org.opensaml.saml.common.messaging.context.SAMLPeerEntityContext;
 import org.opensaml.saml.common.xml.SAMLConstants;
@@ -79,7 +80,6 @@ public class SAML2ArtifactBindingDecoder extends AbstractPac4jDecoder {
                 }
             };
             soapClient.setPipelineFactory(soapPipelineProvider.getPipelineFactory());
-            soapClient.setHttpClient(soapPipelineProvider.getHttpClientBuilder().buildClient());
 
             val artifactDecoder = new Pac4jHTTPArtifactDecoder();
             artifactDecoder.setCallContext(callContext);
@@ -89,10 +89,17 @@ public class SAML2ArtifactBindingDecoder extends AbstractPac4jDecoder {
             artifactDecoder.setPeerEntityRole(IDPSSODescriptor.DEFAULT_ELEMENT_NAME);
             artifactDecoder.setSoapClient(soapClient);
             artifactDecoder.setParserPool(getParserPool());
-            artifactDecoder.initialize();
-            artifactDecoder.decode();
+            val httpClient = soapPipelineProvider.getHttpClientBuilder().buildClient();
+            val closeableClient = httpClient instanceof AutoCloseable closeable ? closeable : null;
+            try (closeableClient) {
+                soapClient.setHttpClient(httpClient);
+                artifactDecoder.initialize();
+                artifactDecoder.decode();
+            }
 
-            messageContext.getMessageContext().setMessage(artifactDecoder.getMessageContext().getMessage());
+            val decoded = artifactDecoder.getMessageContext();
+            messageContext.getMessageContext().setMessage(decoded.getMessage());
+            messageContext.getSAMLBindingContext().setRelayState(SAMLBindingSupport.getRelayState(decoded));
 
             this.populateBindingContext(messageContext);
             this.setMessageContext(messageContext.getMessageContext());
