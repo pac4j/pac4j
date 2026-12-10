@@ -8,6 +8,7 @@ import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.extractor.CredentialsExtractor;
+import org.pac4j.core.exception.CredentialsException;
 import org.pac4j.core.exception.http.BadRequestAction;
 import org.pac4j.core.exception.http.HttpAction;
 import org.pac4j.core.exception.http.OkAction;
@@ -122,13 +123,14 @@ public class OpenId4VpCredentialsExtractor implements CredentialsExtractor {
      * @return the action to perform
      */
     protected HttpAction serveRequestObject(final CallContext ctx, final String transactionId, final boolean post) {
-        val transaction = findTransaction(transactionId);
+        val stored = findTransaction(transactionId);
         // the request object is only served while the transaction awaits its answer: the transaction identifier
         // being visible in the wallet URL (thus in the QR code), a request the wallet already answered has no
         // reason to be read again, and the presentation it asks for must not be answered twice
         if (isAnswered(transactionId)) {
             throw new OpenId4VpException("the wallet already answered the transaction: " + transactionId);
         }
+        val transaction = stored.copyForWalletResponse().setWalletMetadata(null).setWalletNonce(null);
         if (post) {
             readWalletCapabilities(ctx, transaction);
         }
@@ -210,7 +212,7 @@ public class OpenId4VpCredentialsExtractor implements CredentialsExtractor {
 
     /**
      * <p>Validate the answer as soon as the wallet posts it, before keeping it, with the authenticator of the
-     * client: the very validation the browser leg runs again, against the same saved request.</p>
+     * client, against the saved request.</p>
      *
      * <p>The response URI is not authenticated and the transaction identifier is visible in the wallet URL,
      * thus in the QR code of the cross device flow: whoever sees it can post to the response URI. An answer
@@ -232,8 +234,17 @@ public class OpenId4VpCredentialsExtractor implements CredentialsExtractor {
      */
     protected VerifiablePresentationCredentials validateResponse(final CallContext ctx, final VpTransaction transaction) {
         val credentials = new VerifiablePresentationCredentials(transaction);
-        client.getAuthenticator().validate(ctx, credentials);
-        return credentials;
+        try {
+            val validated = client.getAuthenticator().validate(ctx, credentials)
+                .orElseThrow(() -> new OpenId4VpException("the authenticator did not validate the wallet response"));
+            if (validated instanceof VerifiablePresentationCredentials presentation) {
+                return presentation;
+            }
+            credentials.setUserProfile(validated.getUserProfile());
+            return credentials;
+        } catch (final CredentialsException e) {
+            throw new OpenId4VpException("the authenticator refused the wallet response", e);
+        }
     }
 
     /**

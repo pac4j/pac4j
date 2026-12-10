@@ -6,16 +6,25 @@ import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.Mockito;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
+import org.pac4j.core.credentials.TokenCredentials;
+import org.pac4j.core.credentials.authenticator.Authenticator;
+import org.pac4j.core.exception.CredentialsException;
 import org.pac4j.core.exception.http.BadRequestAction;
 import org.pac4j.core.exception.http.OkAction;
+import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.openid4vp.client.OpenId4VpClient;
 import org.pac4j.openid4vp.config.OpenId4VpConfiguration;
 import org.pac4j.openid4vp.config.ResponseMode;
 import org.pac4j.openid4vp.credentials.VerifiablePresentationCredentials;
 import org.pac4j.openid4vp.exceptions.OpenId4VpException;
+import org.pac4j.openid4vp.request.OpenId4VpRequestObjectBuilder;
 import org.pac4j.openid4vp.transaction.VpTransaction;
+import org.pac4j.openid4vp.verifier.VerifiedCredential;
 import org.pac4j.test.context.MockWebContext;
 import org.junit.jupiter.api.io.TempDir;
 import org.pac4j.core.config.properties.JwksProperties;
@@ -24,6 +33,8 @@ import org.pac4j.test.context.session.MockSessionStore;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -96,6 +107,84 @@ class OpenId4VpCredentialsExtractorTests {
     /** A transaction the wallet has fetched the request object of, so that it can answer it. */
     private VpTransaction storeFetchedTransaction() {
         return storeTransaction().setStatus(VpTransaction.Status.REQUEST_RETRIEVED);
+    }
+
+    @Test
+    void testUsesTheCredentialsReturnedByTheAuthenticator() {
+        val transaction = storeFetchedTransaction();
+        val replacement = new VerifiablePresentationCredentials(transaction);
+        client.setAuthenticator((ctx, supplied) -> Optional.of(replacement));
+
+        assertSame(replacement, extractor.validateResponse(new CallContext(MockWebContext.create(), new MockSessionStore()), transaction));
+    }
+
+    @Test
+    void testStoresTheReplacementProfileWithTheOriginalPresentationData() {
+        storeFetchedTransaction();
+        val profile = new CommonProfile();
+        profile.setId("user-1");
+        val verified = new VerifiedCredential().setClaims(Map.of("given_name", "Alice"));
+        client.setAuthenticator((ctx, supplied) -> {
+            val presentation = (VerifiablePresentationCredentials) supplied;
+            presentation.setVpToken(Map.of("pid", List.of("sample-presentation")));
+            presentation.setVerifiedCredentials(Map.of("pid", List.of(verified)));
+            return Optional.of(new TokenCredentials("sample-token").setUserProfile(profile));
+        });
+        val post = MockWebContext.create().setRequestMethod("POST").addRequestParameter(VP_TRANSACTION_ID, TX_ID)
+            .addRequestParameter(RESPONSE, WALLET_RESPONSE);
+        assertThrows(OkAction.class, () -> extractor.extract(new CallContext(post, new MockSessionStore())));
+
+        val answer = storedAnswer();
+        assertSame(profile, answer.getUserProfile());
+        assertEquals(List.of("sample-presentation"), answer.getValidatedVpToken().get("pid"));
+        assertEquals(List.of(verified), answer.getVerifiedCredentials().get("pid"));
+    }
+
+    @Test
+    void testAnEmptyAuthenticationResultIsARefusal() {
+        client.setAuthenticator(Authenticator.NEVER_VALIDATE);
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+
+        assertThrows(OpenId4VpException.class, () -> extractor.validateResponse(ctx, new VpTransaction()));
+    }
+
+    @Test
+    void testAnAuthenticationRefusalRetainsItsCause() {
+        val refusal = new CredentialsException("validation declined");
+        client.setAuthenticator((ctx, supplied) -> {
+            throw refusal;
+        });
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+
+        val failure = assertThrows(OpenId4VpException.class, () -> extractor.validateResponse(ctx, new VpTransaction()));
+        assertSame(refusal, failure.getCause());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = HttpConstants.HTTP_METHOD.class, names = {"GET", "POST"})
+    void testAnotherFetchOnlyUsesCapabilitiesSuppliedWithThatFetch(final HttpConstants.HTTP_METHOD method) throws Exception {
+        storeTransaction();
+        val post = MockWebContext.create().setRequestMethod("POST").addRequestParameter(VP_TRANSACTION_ID, TX_ID)
+            .addRequestParameter(WALLET_METADATA, WalletSimulator.WALLET_METADATA_JSON).addRequestParameter(WALLET_NONCE, "first-nonce");
+        assertThrows(OkAction.class, () -> extractor.extract(new CallContext(post, new MockSessionStore())));
+
+        val fetch = MockWebContext.create().setRequestMethod(method.name()).addRequestParameter(VP_TRANSACTION_ID, TX_ID);
+        val action = assertThrows(OkAction.class, () -> extractor.extract(new CallContext(fetch, new MockSessionStore())));
+        assertNull(SignedJWT.parse(action.getContent()).getJWTClaimsSet().getStringClaim(WALLET_NONCE));
+        assertNull(configuration.getTransactionStore().get(TX_ID).orElseThrow().getWalletMetadata());
+    }
+
+    @Test
+    void testAFailedRequestObjectBuildLeavesTheStoredTransactionUntouched() {
+        storeFetchedTransaction().setWalletNonce("previous-nonce");
+        val builder = Mockito.mock(OpenId4VpRequestObjectBuilder.class);
+        Mockito.when(builder.build(Mockito.any(), Mockito.any())).thenThrow(new IllegalStateException("builder unavailable"));
+        client.setRequestObjectBuilder(builder);
+        val post = MockWebContext.create().setRequestMethod("POST").addRequestParameter(VP_TRANSACTION_ID, TX_ID)
+            .addRequestParameter(WALLET_NONCE, "new-nonce");
+
+        assertThrows(IllegalStateException.class, () -> extractor.extract(new CallContext(post, new MockSessionStore())));
+        assertEquals("previous-nonce", configuration.getTransactionStore().get(TX_ID).orElseThrow().getWalletNonce());
     }
 
     @Test
