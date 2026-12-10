@@ -18,6 +18,7 @@ import org.pac4j.openid4vp.transaction.VpTransaction;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.pac4j.openid4vp.util.OpenId4VpConstants.*;
@@ -65,6 +66,15 @@ class OpenId4VpRedirectionActionBuilderTests {
 
         val transactionId = ctx.sessionStore().get(ctx.webContext(), SESSION_TRANSACTION_ID).get().toString();
         return configuration.getTransactionStore().get(transactionId).get();
+    }
+
+    @Test
+    void testSessionWriteFailureRemovesPendingTransaction() {
+        configuration.setTransactionIdGenerator(ctx -> "new-presentation");
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore(Map.of()));
+
+        assertThrows(UnsupportedOperationException.class, () -> client.getRedirectionAction(ctx));
+        assertTrue(configuration.getTransactionStore().get("new-presentation").isEmpty());
     }
 
     @Test

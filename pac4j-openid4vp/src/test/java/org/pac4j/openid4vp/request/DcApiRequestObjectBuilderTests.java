@@ -69,6 +69,15 @@ class DcApiRequestObjectBuilderTests {
     }
 
     @Test
+    void testSessionWriteFailureRemovesPendingTransaction() {
+        configuration.setTransactionIdGenerator(ctx -> "new-presentation");
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore(Map.of()));
+
+        assertThrows(UnsupportedOperationException.class, () -> client.getRedirectionAction(ctx));
+        assertTrue(configuration.getTransactionStore().get("new-presentation").isEmpty());
+    }
+
+    @Test
     void testAGivenRequestObjectBuilderSurvivesTheInitialization() throws Exception {
         // the extension point to add parameters to the request: an application binding the presentation to
         // a transaction of its own hands over its builder before the initialization, and must find it after

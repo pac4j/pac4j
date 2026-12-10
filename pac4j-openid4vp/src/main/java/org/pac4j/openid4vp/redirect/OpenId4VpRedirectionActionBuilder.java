@@ -36,11 +36,9 @@ import static org.pac4j.openid4vp.util.OpenId4VpConstants.*;
  * <p>Whatever the invocation mode, a transaction is created first and its identifier saved in the session:
  * it is the only thing tying the browser to the presentation, as the wallet legs carry no session.</p>
  *
- * <p>Whatever the mode, the outcome is a URL and nothing else: pac4j renders no page. The application
- * decides what to do with it &mdash; follow it to hand over to a wallet on the same device, display it as a
- * QR code for a wallet on another device, or fetch the request object from it to feed the browser digital
- * credentials API. It reads that URL either from the redirection itself, or from the {@code Location} header
- * of the unauthorized response its AJAX call receives.</p>
+ * <p>The application can follow the wallet URL on the same device or display it as a QR code for another
+ * device. It reads the URL from the redirection or from the {@code Location} header of its AJAX response.
+ * {@link DcApiRedirectionActionBuilder} hands the signed request directly to the page as JSON.</p>
  *
  * @author Jerome LELEU
  * @since 6.6.0
@@ -53,14 +51,28 @@ public class OpenId4VpRedirectionActionBuilder implements RedirectionActionBuild
     /** {@inheritDoc} */
     @Override
     public Optional<RedirectionAction> getRedirectionAction(final CallContext ctx) {
-        val configuration = client.getConfiguration();
         val transaction = createTransaction(ctx);
         val url = computeWalletUrl(ctx, transaction);
-        configuration.getTransactionStore().set(transaction.getId(), transaction);
-        ctx.sessionStore().set(ctx.webContext(), SESSION_TRANSACTION_ID, transaction.getId());
-        VpTransaction.logTransition(transaction.getId(), VpTransaction.NONE, transaction.getStatus(), describe(transaction));
+        saveTransaction(ctx, transaction);
         OpenId4VpProtocolMessages.sent(transaction.getId(), ProtocolMessages.BROWSER, "wallet URL: " + url);
         return Optional.of(new FoundAction(url));
+    }
+
+    void saveTransaction(final CallContext ctx, final VpTransaction transaction) {
+        val store = client.getConfiguration().getTransactionStore();
+        val id = transaction.getId();
+        store.set(id, transaction);
+        try {
+            ctx.sessionStore().set(ctx.webContext(), SESSION_TRANSACTION_ID, id);
+        } catch (final RuntimeException e) {
+            try {
+                store.remove(id);
+            } catch (final RuntimeException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
+            throw e;
+        }
+        VpTransaction.logTransition(id, VpTransaction.NONE, transaction.getStatus(), describe(transaction));
     }
 
     /**
@@ -156,17 +168,6 @@ public class OpenId4VpRedirectionActionBuilder implements RedirectionActionBuild
     }
 
     /**
-     * <p>The wallet URL of a request which cannot be signed: the parameters travel in it, since there is no
-     * request object to fetch.</p>
-     *
-     * <p>The URL carries the full client metadata and either the scope alias or the full DCQL query,
-     * depending on the configuration.</p>
-     *
-     * @param ctx the context
-     * @param transaction the transaction being opened
-     * @return the wallet URL
-     */
-    /**
      * <p>A URL parameter is only ever a string: a JSON object or array goes through as JSON.</p>
      *
      * @param value the parameter value
@@ -183,6 +184,17 @@ public class OpenId4VpRedirectionActionBuilder implements RedirectionActionBuild
         return String.valueOf(value);
     }
 
+    /**
+     * <p>The wallet URL of a request which cannot be signed: the parameters travel in it, since there is no
+     * request object to fetch.</p>
+     *
+     * <p>The URL carries the full client metadata and either the scope alias or the full DCQL query,
+     * depending on the configuration.</p>
+     *
+     * @param ctx the context
+     * @param transaction the transaction being opened
+     * @return the wallet URL
+     */
     protected String computeUnsignedWalletUrl(final CallContext ctx, final VpTransaction transaction) {
         var url = client.getConfiguration().getWalletScheme();
         for (val parameter : client.getRequestObjectBuilder().buildParameters(ctx, transaction).entrySet()) {

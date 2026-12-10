@@ -6,14 +6,12 @@ import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.http.OkAction;
 import org.pac4j.core.exception.http.RedirectionAction;
 import org.pac4j.openid4vp.client.OpenId4VpClient;
-import org.pac4j.openid4vp.transaction.VpTransaction;
 import org.pac4j.openid4vp.util.OpenId4VpProtocolMessages;
 
 import java.util.Map;
 import java.util.Optional;
 
 import static org.pac4j.openid4vp.util.OpenId4VpConstants.REQUEST;
-import static org.pac4j.openid4vp.util.OpenId4VpConstants.SESSION_TRANSACTION_ID;
 
 /**
  * Hands the request object to the page, which passes it to the digital credentials API of the browser.
@@ -42,14 +40,10 @@ public class DcApiRedirectionActionBuilder extends OpenId4VpRedirectionActionBui
     /** {@inheritDoc} */
     @Override
     public Optional<RedirectionAction> getRedirectionAction(final CallContext ctx) {
-        val configuration = client.getConfiguration();
         val transaction = createTransaction(ctx);
         val requestObject = client.getRequestObjectBuilder().build(ctx, transaction);
-        configuration.getTransactionStore().set(transaction.getId(), transaction);
-        ctx.sessionStore().set(ctx.webContext(), SESSION_TRANSACTION_ID, transaction.getId());
-        VpTransaction.logTransition(transaction.getId(), VpTransaction.NONE, transaction.getStatus(), describe(transaction));
-
         val content = JSONObjectUtils.toJSONString(Map.of(REQUEST, requestObject));
+        saveTransaction(ctx, transaction);
         OpenId4VpProtocolMessages.sent(transaction.getId(), OpenId4VpProtocolMessages.PAGE, "200 " + content);
         ctx.webContext().setResponseContentType("application/json");
         return Optional.of(new OkAction(content));
