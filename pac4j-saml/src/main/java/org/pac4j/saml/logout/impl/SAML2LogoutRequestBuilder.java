@@ -17,6 +17,8 @@ import org.pac4j.saml.util.SAML2Utils;
 
 import java.time.Instant;
 
+import static org.pac4j.saml.credentials.authenticator.SAML2Authenticator.SAML_NAME_ID_VALUE;
+
 /**
  * Build a SAML2 Logout Request
  *
@@ -80,11 +82,11 @@ public class SAML2LogoutRequestBuilder {
         request.setVersion(SAMLVersion.VERSION_20);
         request.setDestination(ssoService.getLocation());
 
-        // name id added (id of profile)
         val nameIdBuilder = (SAMLObjectBuilder<NameID>) this.builderFactory
             .getBuilder(NameID.DEFAULT_ELEMENT_NAME);
         val nameId = nameIdBuilder.buildObject();
-        nameId.setValue(profile.getId());
+        val originalId = (String) profile.getAuthenticationAttribute(SAML_NAME_ID_VALUE);
+        nameId.setValue(originalId != null ? originalId : profile.getId());
         nameId.setFormat(profile.getSamlNameIdFormat());
         if (this.useNameQualifier) {
             nameId.setNameQualifier(profile.getSamlNameIdNameQualifier());

@@ -41,6 +41,8 @@ public class SAML2Authenticator extends ProfileDefinitionAware implements Authen
     public static final String AUTHN_CONTEXT = "authnContext";
     /** Constant <code>AUTHN_CONTEXT_AUTHORITIES="authnContextAuthorities"</code> */
     public static final String AUTHN_CONTEXT_AUTHORITIES = "authnContextAuthorities";
+    /** Subject NameID issued by the identity provider. */
+    public static final String SAML_NAME_ID_VALUE = "samlNameIdValue";
     /** Constant <code>SAML_NAME_ID_FORMAT="samlNameIdFormat"</code> */
     public static final String SAML_NAME_ID_FORMAT = "samlNameIdFormat";
     /** Constant <code>SAML_NAME_ID_NAME_QUALIFIER="samlNameIdNameQualifier"</code> */
@@ -131,6 +133,7 @@ public class SAML2Authenticator extends ProfileDefinitionAware implements Authen
         applyAttributeAsId(profile, credentials);
 
         profile.addAuthenticationAttribute(SESSION_INDEX, credentials.getSessionIndex());
+        profile.addAuthenticationAttribute(SAML_NAME_ID_VALUE, nameId.getValue());
         profile.addAuthenticationAttribute(SAML_NAME_ID_FORMAT, nameId.getFormat());
         profile.addAuthenticationAttribute(SAML_NAME_ID_NAME_QUALIFIER, nameId.getNameQualifier());
         profile.addAuthenticationAttribute(SAML_NAME_ID_SP_NAME_QUALIFIER, nameId.getSpNameQualifier());

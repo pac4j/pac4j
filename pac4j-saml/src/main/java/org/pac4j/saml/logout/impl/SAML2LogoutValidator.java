@@ -18,14 +18,13 @@ import org.pac4j.saml.context.SAML2MessageContext;
 import org.pac4j.saml.credentials.SAML2AuthenticationCredentials;
 import org.pac4j.saml.credentials.SAML2Credentials;
 import org.pac4j.saml.crypto.SAML2SignatureTrustEngineProvider;
+import org.pac4j.saml.exceptions.SAMLEndpointMismatchException;
 import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.profile.impl.AbstractSAML2ResponseValidator;
 import org.pac4j.saml.replay.ReplayCacheProvider;
 import org.pac4j.saml.util.Configuration;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Validator for SAML logout requests/responses from the IdP.
@@ -108,13 +107,13 @@ public class SAML2LogoutValidator extends AbstractSAML2ResponseValidator {
     protected void validateLogoutRequest(final LogoutRequest logoutRequest, final SAML2MessageContext context,
                                          final SignatureTrustEngine engine) {
 
-        logger.trace("Validating logout request:\n{}", Configuration.serializeSamlObject(logoutRequest));
+        if (logger.isTraceEnabled()) {
+            logger.trace("Validating logout request:\n{}", Configuration.serializeSamlObject(logoutRequest));
+        }
         validateSignatureIfItExists(logoutRequest.getSignature(), context, engine);
         validateRedirectBindingSignatureIfItExists(context, engine);
 
-        // don't check because of CAS v5
-        //validateIssueInstant(logoutRequest.getIssueInstant());
-
+        // Logout requests omit the IssueInstant check for compatibility with CAS v5.
         validateIssuerIfItExists(logoutRequest.getIssuer(), context);
 
         var nameId = logoutRequest.getNameID();
@@ -124,19 +123,26 @@ public class SAML2LogoutValidator extends AbstractSAML2ResponseValidator {
         }
 
         val samlNameId = SAML2AuthenticationCredentials.SAMLNameID.from(nameId);
-        String sessionIndex = null;
+        val authenticated = context.getSAMLPeerEntityContext().isAuthenticated();
         val sessionIndexes = logoutRequest.getSessionIndexes();
-        if (sessionIndexes != null && !sessionIndexes.isEmpty()) {
-            val sessionIndexObject = sessionIndexes.get(0);
-            if (sessionIndexObject != null) {
-                sessionIndex = sessionIndexObject.getValue();
+        if (sessionIndexes == null || sessionIndexes.isEmpty()) {
+            destroySession(context, null, samlNameId, authenticated);
+        } else {
+            for (val index : sessionIndexes) {
+                destroySession(context, index == null ? null : index.getValue(), samlNameId, authenticated);
+                if (!authenticated) {
+                    break;
+                }
             }
         }
+    }
 
+    private void destroySession(final SAML2MessageContext context, final String sessionIndex,
+                                final SAML2AuthenticationCredentials.SAMLNameID samlNameId, final boolean authenticated) {
         val sloKey = computeSloKey(sessionIndex, samlNameId);
         if (sloKey != null && logoutHandler != null) {
             // only an authenticated logout request may destroy a session identified by a NameID (too guessable)
-            if (!context.getSAMLPeerEntityContext().isAuthenticated()) {
+            if (!authenticated) {
                 if (StringUtils.isBlank(sessionIndex)) {
                     throw new SAMLException("Refusing to destroy a session keyed on the NameID "
                         + "for an unauthenticated logout request");
@@ -180,21 +186,17 @@ public class SAML2LogoutValidator extends AbstractSAML2ResponseValidator {
      * @param context a {@link SAML2MessageContext} object
      */
     protected void validateDestinationEndpoint(final StatusResponseType logoutResponse, final SAML2MessageContext context) {
-        List<String> expected = new ArrayList<>();
-        if (StringUtils.isBlank(this.expectedDestination)) {
-            val endpoint = Objects.requireNonNull(context.getSPSSODescriptor().getSingleLogoutServices().get(0));
-            if (endpoint.getLocation() != null) {
-                expected.add(endpoint.getLocation());
-            }
-            if (endpoint.getResponseLocation() != null) {
-                expected.add(endpoint.getResponseLocation());
-            }
-        } else {
-            expected.add(this.expectedDestination);
+        var expected = this.expectedDestination;
+        if (StringUtils.isBlank(expected)) {
+            val binding = context.getSAMLBindingContext().getBindingUri();
+            val endpoint = context.getSPSSODescriptor().getSingleLogoutServices().stream()
+                .filter(service -> binding == null || binding.equals(service.getBinding()))
+                .findFirst().orElseThrow(() -> new SAMLEndpointMismatchException("No single logout service for binding " + binding));
+            expected = StringUtils.defaultIfEmpty(endpoint.getResponseLocation(), endpoint.getLocation());
         }
 
         val isDestinationMandatory = context.getSaml2Configuration().isResponseDestinationAttributeMandatory();
-        verifyEndpoint(expected, logoutResponse.getDestination(), isDestinationMandatory);
+        verifyEndpoint(List.of(expected), logoutResponse.getDestination(), isDestinationMandatory);
     }
 
     /** {@inheritDoc} */
@@ -212,9 +214,9 @@ public class SAML2LogoutValidator extends AbstractSAML2ResponseValidator {
 
             logger.debug("Response status code: {}", status.getStatusCode().getValue());
 
+            val subCode = status.getStatusCode().getStatusCode();
             if (StatusCode.RESPONDER.equals(status.getStatusCode().getValue())
-                && status.getStatusCode().getOrderedChildren().stream().filter(StatusCode.class::isInstance).map(StatusCode.class::cast)
-                .anyMatch(code -> StatusCode.PARTIAL_LOGOUT.equals(code.getValue()))) {
+                && subCode != null && StatusCode.PARTIAL_LOGOUT.equals(subCode.getValue())) {
                 logger.debug(
                     "Response sub-status code is {} and partial logouts are configured to be treated as success => validation successful!",
                     StatusCode.PARTIAL_LOGOUT);

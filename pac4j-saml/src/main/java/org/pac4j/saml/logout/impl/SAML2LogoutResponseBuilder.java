@@ -1,6 +1,7 @@
 package org.pac4j.saml.logout.impl;
 
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.opensaml.core.xml.XMLObjectBuilderFactory;
 import org.opensaml.saml.common.SAMLObject;
 import org.opensaml.saml.common.SAMLObjectBuilder;
@@ -73,7 +74,7 @@ public class SAML2LogoutResponseBuilder {
         response.setIssuer(getIssuer(selfContext.getEntityId()));
         response.setIssueInstant(Instant.now().plusSeconds(this.issueInstantSkewSeconds));
         response.setVersion(SAMLVersion.VERSION_20);
-        response.setDestination(ssoService.getLocation());
+        response.setDestination(StringUtils.defaultIfEmpty(ssoService.getResponseLocation(), ssoService.getLocation()));
         response.setStatus(getSuccess());
         val originalMessage = (SAMLObject) context.getMessageContext().getMessage();
         if (originalMessage instanceof RequestAbstractTypeImpl) {

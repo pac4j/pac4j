@@ -12,6 +12,10 @@ import org.opensaml.xmlsec.config.impl.DefaultSecurityConfigurationBootstrap;
 import org.opensaml.xmlsec.signature.support.SignatureConstants;
 import org.opensaml.xmlsec.signature.support.impl.ExplicitKeySignatureTrustEngine;
 import org.opensaml.saml.saml2.core.LogoutResponse;
+import org.opensaml.saml.saml2.core.StatusCode;
+import org.opensaml.saml.saml2.core.impl.LogoutResponseBuilder;
+import org.opensaml.saml.saml2.core.impl.StatusBuilder;
+import org.opensaml.saml.saml2.core.impl.StatusCodeBuilder;
 import org.opensaml.saml.saml2.encryption.Decrypter;
 import org.opensaml.saml.saml2.metadata.impl.EntityDescriptorBuilder;
 import org.opensaml.saml.saml2.metadata.impl.SPSSODescriptorBuilder;
@@ -198,6 +202,53 @@ public class SAML2LogoutValidatorTests {
             logoutHandler,
             mock(ReplayCacheProvider.class),
             new ExcludingParametersURIComparator());
+    }
+
+    @Test
+    public void reportsAResponderErrorWithoutASubcodeWhenPartialLogoutIsEnabled() {
+        val status = new StatusBuilder().buildObject();
+        val code = new StatusCodeBuilder().buildObject();
+        code.setValue(StatusCode.RESPONDER);
+        status.setStatusCode(code);
+        val validator = getLogoutValidator(null).setPartialLogoutTreatedAsSuccess(true);
+        val failure = assertThrows(SAMLException.class, () -> validator.validateSuccess(status));
+        assertTrue(failure.getMessage().contains(StatusCode.RESPONDER));
+    }
+
+    @Test
+    public void validatesTheResponseLocationForTheIncomingBinding() {
+        val context = new SAML2MessageContext(new CallContext(getMockWebContext(), new MockSessionStore()));
+        context.setSaml2Configuration(new SAML2Configuration());
+        val sp = new SPSSODescriptorBuilder().buildObject();
+        val post = new SingleLogoutServiceBuilder().buildObject();
+        post.setBinding(SAMLConstants.SAML2_POST_BINDING_URI);
+        post.setLocation("https://sp.example.org/logout/post");
+        val redirect = new SingleLogoutServiceBuilder().buildObject();
+        redirect.setBinding(SAMLConstants.SAML2_REDIRECT_BINDING_URI);
+        redirect.setLocation("https://sp.example.org/logout/redirect");
+        redirect.setResponseLocation("https://sp.example.org/logout/response");
+        sp.getSingleLogoutServices().add(post);
+        sp.getSingleLogoutServices().add(redirect);
+        context.getSAMLSelfMetadataContext().setRoleDescriptor(sp);
+        context.getSAMLBindingContext().setBindingUri(redirect.getBinding());
+
+        val response = new LogoutResponseBuilder().buildObject();
+        response.setDestination(redirect.getResponseLocation());
+        val validator = getLogoutValidator(null);
+        assertDoesNotThrow(() -> validator.validateDestinationEndpoint(response, context));
+        context.getSAMLBindingContext().setBindingUri(post.getBinding());
+        assertThrows(SAMLException.class, () -> validator.validateDestinationEndpoint(response, context));
+    }
+
+    @Test
+    public void notifiesTheHandlerForEachAuthenticatedSessionIndex() {
+        val handler = mock(SessionLogoutHandler.class);
+        val context = getLogoutRequestContext(buildLogoutRequest(
+            "<samlp:SessionIndex>session-one</samlp:SessionIndex><samlp:SessionIndex>session-two</samlp:SessionIndex>"));
+        context.getSAMLPeerEntityContext().setAuthenticated(true);
+        getLogoutValidator(handler).validate(context);
+        verify(handler).destroySession(context.getCallContext(), "session-one");
+        verify(handler).destroySession(context.getCallContext(), "session-two");
     }
 
     @Test

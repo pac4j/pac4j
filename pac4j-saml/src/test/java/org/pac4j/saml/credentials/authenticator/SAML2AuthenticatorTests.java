@@ -81,6 +81,8 @@ public class SAML2AuthenticatorTests {
         authenticator.init();
         authenticator.buildProfile(credentials);
         assertEquals("developer", credentials.getUserProfile().getId());
+        assertEquals(credentials.getNameId().getValue(),
+            credentials.getUserProfile().getAuthenticationAttribute(SAML2Authenticator.SAML_NAME_ID_VALUE));
     }
 
     @Test
