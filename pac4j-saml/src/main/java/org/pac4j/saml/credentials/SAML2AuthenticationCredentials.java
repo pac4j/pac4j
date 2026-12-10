@@ -8,6 +8,7 @@ import org.opensaml.saml.saml2.core.Conditions;
 import org.opensaml.saml.saml2.core.NameIDType;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.profile.converter.AttributeConverter;
+import org.pac4j.core.util.CommonHelper;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -26,7 +27,7 @@ import java.util.List;
 @Getter
 @Setter
 @EqualsAndHashCode(callSuper = false)
-@ToString
+@ToString(onlyExplicitlyIncluded = true)
 @Accessors(chain = true)
 public class SAML2AuthenticationCredentials extends Credentials {
 
@@ -41,6 +42,7 @@ public class SAML2AuthenticationCredentials extends Credentials {
 
     private SAMLConditions conditions;
 
+    @ToString.Include
     private String issuerId;
 
     private List<String> authnContexts;
@@ -74,17 +76,7 @@ public class SAML2AuthenticationCredentials extends Credentials {
         this.inResponseTo = inResponseTo;
 
         if (conditions != null) {
-            this.conditions = new SAMLConditions();
-
-            if (conditions.getNotBefore() != null) {
-                this.conditions.setNotBefore(conditions.getNotBefore());
-            }
-
-            if (conditions.getNotOnOrAfter() != null) {
-                this.conditions.setNotOnOrAfter(conditions.getNotOnOrAfter());
-            }
-        } else {
-            this.conditions = null;
+            this.conditions = new SAMLConditions().setNotBefore(conditions.getNotBefore()).setNotOnOrAfter(conditions.getNotOnOrAfter());
         }
         this.authnContextAuthorities = authnContextAuthorities;
         this.authnContexts = authnContexts;
@@ -95,6 +87,7 @@ public class SAML2AuthenticationCredentials extends Credentials {
     @Getter
     @Setter
     @ToString
+    @EqualsAndHashCode
     @Accessors(chain = true)
     public static class SAMLNameID implements Serializable {
         @Serial
@@ -116,8 +109,11 @@ public class SAML2AuthenticationCredentials extends Credentials {
         }
 
         public static SAMLNameID from(final SAMLAttribute attribute) {
+            if (CommonHelper.isEmpty(attribute.getAttributeValues())) {
+                return null;
+            }
             val result = new SAMLNameID();
-            result.setValue(attribute.getAttributeValues().get(0));
+            result.setValue(attribute.getAttributeValues().getFirst());
             result.setFormat(attribute.getNameFormat());
             result.setNameQualifier(attribute.getName());
             result.setSpNameQualifier(attribute.getFriendlyName());
@@ -128,6 +124,7 @@ public class SAML2AuthenticationCredentials extends Credentials {
     @Getter
     @Setter
     @ToString
+    @EqualsAndHashCode
     @Accessors(chain = true)
     public static class SAMLAttribute implements Serializable {
         @Serial
@@ -157,6 +154,7 @@ public class SAML2AuthenticationCredentials extends Credentials {
     @Getter
     @Setter
     @ToString
+    @EqualsAndHashCode
     @Accessors(chain = true)
     public static class SAMLConditions implements Serializable {
         @Serial

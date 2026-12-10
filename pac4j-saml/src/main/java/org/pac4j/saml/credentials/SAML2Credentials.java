@@ -25,6 +25,8 @@ public class SAML2Credentials extends Credentials {
     private static final long serialVersionUID = -9127398090736952238L;
 
     @Getter
+    @EqualsAndHashCode.Include
+    @ToString.Exclude
     private final transient SAML2MessageContext context;
 
     /**

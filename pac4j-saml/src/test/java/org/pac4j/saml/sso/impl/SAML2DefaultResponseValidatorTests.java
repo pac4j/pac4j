@@ -11,6 +11,7 @@ import org.opensaml.saml.saml2.core.AuthnContext;
 import org.opensaml.saml.saml2.core.AuthnRequest;
 import org.opensaml.saml.saml2.core.Response;
 import org.opensaml.saml.saml2.core.SubjectConfirmation;
+import org.opensaml.saml.saml2.core.impl.NameIDBuilder;
 import org.opensaml.saml.saml2.encryption.Decrypter;
 import org.opensaml.saml.saml2.metadata.AssertionConsumerService;
 import org.opensaml.saml.saml2.metadata.Endpoint;
@@ -190,6 +191,20 @@ public class SAML2DefaultResponseValidatorTests {
 
         var credentials = (SAML2AuthenticationCredentials) validator.validate(context);
         assertEquals("longosibilla@libero.it", credentials.getNameId().getValue());
+    }
+
+    @Test
+    public void usesTheSubjectNameIdWhenTheConfiguredAttributeHasNoValue() {
+        val configuration = getSaml2Configuration(false, false);
+        configuration.setNameIdAttribute("email");
+        val context = new SAML2MessageContext(new CallContext(MockWebContext.create(), new MockSessionStore()));
+        context.setSaml2Configuration(configuration);
+        val subjectNameId = new NameIDBuilder().buildObject();
+        subjectNameId.setValue("subject-123");
+        context.getSAMLSubjectNameIdentifierContext().setSubjectNameIdentifier(subjectNameId);
+        val attribute = new SAML2AuthenticationCredentials.SAMLAttribute().setName("email");
+        val validator = createResponseValidatorWithSigningValidationOf(configuration);
+        assertEquals(subjectNameId.getValue(), validator.determineNameID(context, List.of(attribute)).getValue());
     }
 
     @Test
