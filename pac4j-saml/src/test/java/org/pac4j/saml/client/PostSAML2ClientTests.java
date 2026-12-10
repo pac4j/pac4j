@@ -9,6 +9,7 @@ import org.pac4j.core.context.WebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.core.context.session.SessionStore;
 import org.pac4j.core.exception.http.AutomaticFormPostAction;
+import org.pac4j.core.exception.http.OkAction;
 import org.pac4j.saml.metadata.SAML2MetadataContactPerson;
 import org.pac4j.saml.metadata.SAML2MetadataUIInfo;
 import org.pac4j.saml.state.SAML2StateGenerator;
@@ -121,6 +122,23 @@ public final class PostSAML2ClientTests extends AbstractSAML2ClientTests {
         val action = (AutomaticFormPostAction) client.getRedirectionAction(
             new CallContext(MockWebContext.create(), new MockSessionStore())).get();
         assertFalse(getDecodedAuthnRequest(action).isBlank());
+    }
+
+    @Test
+    public void returnsTheCompleteSimpleSignRequestForm() {
+        val client = getClient();
+        val config = client.getConfiguration();
+        config.getIdentityProviderMetadata().setPath("classpath:idp-metadata.xml");
+        config.setAuthnRequestBindingType(SAMLConstants.SAML2_POST_SIMPLE_SIGN_BINDING_URI);
+        config.setAuthnRequestSigned(true);
+
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+        val action = client.getRedirectionAction(ctx).orElseThrow();
+        assertEquals(OkAction.class, action.getClass());
+        val content = ((OkAction) action).getContent();
+        assertTrue(content.contains("name=\"SAMLRequest\""));
+        assertTrue(content.contains("name=\"Signature\""));
+        assertTrue(content.contains("name=\"SigAlg\""));
     }
 
     @Override

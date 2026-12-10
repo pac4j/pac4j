@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.val;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.pac4j.core.context.CallContext;
+import org.pac4j.core.exception.http.OkAction;
 import org.pac4j.core.exception.http.RedirectionAction;
 import org.pac4j.core.redirect.RedirectionActionBuilder;
 import org.pac4j.core.util.HttpActionHelper;
@@ -36,8 +37,11 @@ public class SAML2RedirectionActionBuilder implements RedirectionActionBuilder {
         val webContext = ctx.webContext();
 
         val bindingType = this.client.getConfiguration().getAuthnRequestBindingType();
-        if (SAMLConstants.SAML2_POST_BINDING_URI.equalsIgnoreCase(bindingType) ||
-            SAMLConstants.SAML2_POST_SIMPLE_SIGN_BINDING_URI.equalsIgnoreCase(bindingType)) {
+        if (SAMLConstants.SAML2_POST_SIMPLE_SIGN_BINDING_URI.equalsIgnoreCase(bindingType)) {
+            // The encoded form also carries the SimpleSign signature fields.
+            return Optional.of(new OkAction(adapter.getOutgoingContent()));
+        }
+        if (SAMLConstants.SAML2_POST_BINDING_URI.equalsIgnoreCase(bindingType)) {
             val content = adapter.getOutgoingContent();
             return Optional.of(HttpActionHelper.buildFormPostContentAction(webContext, content));
         }
