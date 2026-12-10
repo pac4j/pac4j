@@ -5,6 +5,7 @@ import com.nimbusds.jose.util.Base64URL;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.Synchronized;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
@@ -21,10 +22,12 @@ import org.springframework.core.io.Resource;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.security.cert.CertPathValidator;
+import java.security.cert.CertPathValidatorException;
 import java.security.cert.CertStore;
 import java.security.cert.CertificateFactory;
 import java.security.cert.CollectionCertStoreParameters;
 import java.security.cert.PKIXParameters;
+import java.security.cert.PKIXReason;
 import java.security.cert.TrustAnchor;
 import java.security.cert.X509CRL;
 import java.security.cert.X509Certificate;
@@ -90,12 +93,12 @@ public class CertificateTrustedIssuer implements TrustedIssuer {
     /** The CRLs read from {@link #certificateRevocationLists}. */
     @Getter(AccessLevel.NONE)
     @Setter(AccessLevel.NONE)
-    private volatile List<X509CRL> loadedCertificateRevocationLists;
+    private List<X509CRL> loadedCertificateRevocationLists;
 
     /** The trust anchors read from {@link #trustStore}, with the settings they were read with. */
     @Getter(AccessLevel.NONE)
     @Setter(AccessLevel.NONE)
-    private volatile LoadedTrustAnchors loadedTrustAnchors;
+    private LoadedTrustAnchors loadedTrustAnchors;
 
     /**
      * <p>Trust the issuers whose chain validates against a truststore.</p>
@@ -112,6 +115,7 @@ public class CertificateTrustedIssuer implements TrustedIssuer {
      * @param trustStore the truststore
      * @return this trusted issuer definition
      */
+    @Synchronized
     public CertificateTrustedIssuer setTrustStore(final KeystoreProperties trustStore) {
         assertNotNull("trustStore", trustStore);
         this.trustStore = trustStore;
@@ -125,6 +129,7 @@ public class CertificateTrustedIssuer implements TrustedIssuer {
      * @param certificateRevocationLists where the CRLs are
      * @return this trusted issuer definition
      */
+    @Synchronized
     public CertificateTrustedIssuer setCertificateRevocationLists(final List<ResourceProperties> certificateRevocationLists) {
         assertNotNull("certificateRevocationLists", certificateRevocationLists);
         this.certificateRevocationLists = List.copyOf(certificateRevocationLists);
@@ -148,13 +153,21 @@ public class CertificateTrustedIssuer implements TrustedIssuer {
                 path.remove(path.size() - 1);
             }
             val top = path.get(path.size() - 1);
-            if (anchors.stream().noneMatch(anchor -> anchor.getTrustedCert() != null
-                && anchor.getTrustedCert().getSubjectX500Principal().equals(top.getIssuerX500Principal()))) {
+            if (anchors.stream().noneMatch(anchor ->
+                anchor.getTrustedCert().getSubjectX500Principal().equals(top.getIssuerX500Principal()))) {
                 LOGGER.debug("issuer certificate chain issued by {}: not a trust anchor of this truststore",
                     top.getIssuerX500Principal().getName());
                 return Optional.empty();
             }
-            validate(certificates, path, anchors);
+            try {
+                validate(certificates, path, anchors);
+            } catch (final CertPathValidatorException e) {
+                // A CA with the same name can use a different key after a rollover.
+                if (e.getReason() == PKIXReason.NO_TRUST_ANCHOR) {
+                    return Optional.empty();
+                }
+                throw e;
+            }
             val leaf = certificates.get(0);
             val subject = leaf.getSubjectX500Principal().getName();
             if (subject.isBlank()) {
@@ -202,14 +215,14 @@ public class CertificateTrustedIssuer implements TrustedIssuer {
         return List.copyOf(identifiers);
     }
 
+    @Synchronized
     private List<X509CRL> loadCertificateRevocationLists() {
-        val loaded = loadedCertificateRevocationLists;
-        if (loaded != null) {
-            return loaded;
+        if (loadedCertificateRevocationLists != null) {
+            return loadedCertificateRevocationLists;
         }
         val crls = new ArrayList<X509CRL>();
         for (val properties : certificateRevocationLists) {
-            if (properties == null || !properties.isDefined()) {
+            if (!properties.isDefined()) {
                 throw new OpenId4VpException("configure the resource of each certificate revocation list");
             }
             try (val input = properties.getResource().getInputStream()) {
@@ -223,6 +236,7 @@ public class CertificateTrustedIssuer implements TrustedIssuer {
         return loadedCertificateRevocationLists;
     }
 
+    @Synchronized
     private Set<TrustAnchor> loadTrustAnchors() throws GeneralSecurityException, IOException {
         if (trustStore.getResource() == null) {
             throw new OpenId4VpException("configure the trustStore resource of the trusted issuer certificates");

@@ -28,6 +28,8 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.config.properties.ResourceProperties;
@@ -41,10 +43,12 @@ import org.pac4j.openid4vp.dcql.TrustedAuthority;
 import org.pac4j.openid4vp.exceptions.OpenId4VpException;
 import org.pac4j.openid4vp.transaction.VpTransaction;
 import org.pac4j.openid4vp.verifier.trust.CertificateTrustedIssuer;
+import org.pac4j.openid4vp.verifier.trust.IssuerEvidence;
 import org.pac4j.openid4vp.verifier.trust.KeysTrustedIssuer;
 import org.pac4j.openid4vp.verifier.trust.TrustedIssuer;
 import org.pac4j.openid4vp.verifier.trust.TrustedIssuers;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.InputStreamResource;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -63,6 +67,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -315,6 +322,36 @@ class SdJwtVcVerifierTests {
         certificateIssuers.setTrustStore(properties);
         verify(raw);
         assertEquals(3, opened.get());
+    }
+
+    @Test
+    void concurrentFirstValidationsCanUseASingleUseResource() throws Exception {
+        val certificates = configureCertificateIssuer();
+        val evidence = new IssuerEvidence(null, null, List.of(certificates.leaf()));
+        val reading = new CompletableFuture<Void>();
+        val release = new CompletableFuture<Void>();
+        val properties = certificateIssuers.getTrustStore();
+        val path = properties.getResource().getFile().toPath();
+        properties.setResource(new InputStreamResource(() -> {
+            reading.complete(null);
+            release.join();
+            return Files.newInputStream(path);
+        }));
+        val first = CompletableFuture.supplyAsync(() -> certificateIssuers.resolve(evidence), Thread.ofPlatform().daemon()::start);
+        reading.get(5, TimeUnit.SECONDS);
+        val started = new CompletableFuture<Void>();
+        val second = CompletableFuture.supplyAsync(() -> {
+            started.complete(null);
+            return certificateIssuers.resolve(evidence);
+        }, Thread.ofPlatform().daemon()::start);
+        try {
+            started.get(5, TimeUnit.SECONDS);
+            assertThrows(TimeoutException.class, () -> second.get(100, TimeUnit.MILLISECONDS));
+        } finally {
+            release.complete(null);
+        }
+        assertTrue(first.get(5, TimeUnit.SECONDS).isPresent());
+        assertTrue(second.get(5, TimeUnit.SECONDS).isPresent());
     }
 
     @Test
@@ -575,6 +612,8 @@ class SdJwtVcVerifierTests {
         val builder = new JcaX509v3CertificateBuilder(new X500Name(issuer), BigInteger.valueOf(ca ? 1 : 2),
             Date.from(now.plusSeconds(notBefore)), Date.from(now.plusSeconds(notAfter)), new X500Name(subject), subjectKey.toPublicKey());
         builder.addExtension(Extension.basicConstraints, true, new BasicConstraints(ca));
+        builder.addExtension(Extension.subjectKeyIdentifier, false,
+            new JcaX509ExtensionUtils().createSubjectKeyIdentifier(subjectKey.toPublicKey()));
         builder.addExtension(Extension.keyUsage, true, new KeyUsage(keyUsage));
         builder.addExtension(Extension.authorityKeyIdentifier, false,
             new JcaX509ExtensionUtils().createAuthorityKeyIdentifier(signingKey.toPublicKey()));
@@ -617,11 +656,12 @@ class SdJwtVcVerifierTests {
             result.getTrustedAuthorities().get(TrustedAuthority.AKI));
     }
 
-    @Test
-    void consultsTheNextTruststoreForAChainTheFirstDoesNotKnow() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"CN=Other Root", "CN=Root"})
+    void consultsTheNextTruststoreForAChainTheFirstDoesNotKnow(final String otherName) throws Exception {
         configureCertificateIssuer();
         val otherKey = new ECKeyGenerator(Curve.P_256).generate();
-        val otherRoot = certificate("CN=Other Root", otherKey, "CN=Other Root", otherKey, true,
+        val otherRoot = certificate(otherName, otherKey, otherName, otherKey, true,
             KeyUsage.keyCertSign, -60, 3600);
         verifier = new SdJwtVcVerifier().setTrustedIssuers(new TrustedIssuers(
             new CertificateTrustedIssuer(trustStore("PKCS12", otherRoot)).setCertificateRevocationEnabled(false),
