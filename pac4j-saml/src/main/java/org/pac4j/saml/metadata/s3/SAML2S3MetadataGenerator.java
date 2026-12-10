@@ -2,25 +2,24 @@ package org.pac4j.saml.metadata.s3;
 
 import com.google.common.net.MediaType;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import org.apache.commons.io.input.CloseShieldInputStream;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.saml.metadata.resolver.impl.AbstractMetadataResolver;
-import org.opensaml.saml.metadata.resolver.impl.DOMMetadataResolver;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.pac4j.core.util.CommonHelper;
 import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.metadata.BaseSAML2MetadataGenerator;
 import org.pac4j.saml.util.Configuration;
+import org.springframework.core.io.InputStreamResource;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
 
-import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -32,7 +31,6 @@ import java.util.Objects;
  * @author Misagh Moayyed
  * @since 6.0.4
  */
-@RequiredArgsConstructor
 @Getter
 @Setter
 @Slf4j
@@ -51,33 +49,27 @@ public class SAML2S3MetadataGenerator extends BaseSAML2MetadataGenerator {
 
     private ChecksumAlgorithm checksumAlgorithm = ChecksumAlgorithm.CRC32;
 
+    public SAML2S3MetadataGenerator(final S3Client s3Client, final String entityId) {
+        this.s3Client = s3Client;
+        this.entityId = entityId;
+        super.setEntityId(entityId);
+    }
+
     @Override
     public AbstractMetadataResolver createMetadataResolver() throws Exception {
-        var bucketName = buildBucketName();
-        var result = s3Client.listObjectsV2(ListObjectsV2Request.builder().bucket(bucketName).build());
-        if (!result.hasContents()) {
-            throw new SAMLException("No metadata bucket with valid contents can be found for " + bucketName);
-        }
-        var objects = result.contents();
-        LOGGER.debug("Located {} S3 object(s) from bucket {}", objects.size(), bucketName);
-        if (objects.isEmpty()) {
-            throw new SAMLException("No metadata objects could be found in bucket " + bucketName);
-        }
-        val objectKey = this.entityId;
-        LOGGER.debug("Fetching object {} from bucket {}", objectKey, bucketName);
-        var object = s3Client.getObject(GetObjectRequest.builder().bucket(bucketName).key(objectKey).build());
-        if (object != null) {
+        val bucketName = buildBucketName();
+        LOGGER.debug("Fetching object {} from bucket {}", entityId, bucketName);
+        val request = GetObjectRequest.builder().bucket(bucketName).key(entityId).build();
+        try (val object = s3Client.getObject(request)) {
+            if (object == null) {
+                throw new SAMLException("Unable to locate metadata document for key " + entityId);
+            }
             return buildMetadataResolver(object);
         }
-        throw new SAMLException("Unable to locate metadata document for key " + objectKey);
     }
 
     protected AbstractMetadataResolver buildMetadataResolver(final ResponseInputStream<GetObjectResponse> response) throws Exception {
-        try (var is = new ByteArrayInputStream(response.readAllBytes())) {
-            var document = Configuration.getParserPool().parse(is);
-            var root = document.getDocumentElement();
-            return new DOMMetadataResolver(root);
-        }
+        return readMetadataResource(new InputStreamResource(CloseShieldInputStream.wrap(response)));
     }
 
     @Override
@@ -103,9 +95,12 @@ public class SAML2S3MetadataGenerator extends BaseSAML2MetadataGenerator {
     }
 
     protected void createMetadataBucketIfNecessary() {
+        if (!createBucketIfNecessary) {
+            return;
+        }
         val bucketNameToUse = buildBucketName();
-        if (createBucketIfNecessary && s3Client.listBuckets(ListBucketsRequest.builder().build())
-            .buckets().stream().noneMatch(b -> b.name().equalsIgnoreCase(bucketNameToUse))) {
+        val request = ListBucketsRequest.builder().prefix(bucketNameToUse).maxBuckets(1000).build();
+        if (s3Client.listBucketsPaginator(request).buckets().stream().noneMatch(b -> b.name().equalsIgnoreCase(bucketNameToUse))) {
             LOGGER.debug("Bucket {} does not exist. Creating...", bucketNameToUse);
             var bucket = s3Client.createBucket(CreateBucketRequest.builder().bucket(bucketNameToUse).build());
             LOGGER.debug("Created bucket {} with name {}", bucket.location(), bucketNameToUse);
