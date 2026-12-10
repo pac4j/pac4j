@@ -1,6 +1,7 @@
 package org.pac4j.openid4vp.request;
 
 import lombok.extern.slf4j.Slf4j;
+import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -52,6 +53,8 @@ public class OpenId4VpRequestObjectBuilder {
      */
     public static final List<String> ACCEPTED_ENC_VALUES = List.of("A128GCM", "A256GCM");
 
+    private static final String AUTHORIZATION_ENCRYPTION_ALG_VALUES_SUPPORTED = "authorization_encryption_alg_values_supported";
+
     protected final OpenId4VpClient client;
 
     /**
@@ -75,11 +78,10 @@ public class OpenId4VpRequestObjectBuilder {
     public String build(final CallContext ctx, final VpTransaction transaction) {
         val configuration = client.getConfiguration();
         val claims = buildClaims(ctx, transaction).build();
-        val request = JwkHelper.buildSignedJwt(claims,
-            configuration.getRequestObjectSigningKey(), configuration.computeRequestObjectSigningAlgorithm(),
+        val algorithm = configuration.computeRequestObjectSigningAlgorithm();
+        val request = JwkHelper.buildSignedJwt(claims, configuration.getRequestObjectSigningKey(), algorithm,
             REQUEST_OBJECT_TYPE, configuration.publishesCertificateChain());
-        LOGGER.debug("request object signed for transaction {} with {}", transaction.getId(),
-            configuration.computeRequestObjectSigningAlgorithm());
+        LOGGER.debug("request object signed for transaction {} with {}", transaction.getId(), algorithm);
         // the nonce, the state and the encryption key of the transaction: only at trace level
         LOGGER.trace("request object claims for transaction {}: {}", transaction.getId(), claims);
         return request;
@@ -249,13 +251,12 @@ public class OpenId4VpRequestObjectBuilder {
      *     OpenID4VP 1.0, wallet metadata</a>
      */
     protected List<String> computeEncValues(final Map<String, Object> walletMetadata, final VpTransaction transaction) {
-        final List<String> walletEncValues;
-        try {
-            walletEncValues = JSONObjectUtils.getStringList(walletMetadata, AUTHORIZATION_ENCRYPTION_ENC_VALUES_SUPPORTED);
-        } catch (final ParseException e) {
-            throw new OpenId4VpException("the wallet metadata member " + AUTHORIZATION_ENCRYPTION_ENC_VALUES_SUPPORTED
-                + " must be an array of strings: " + e.getMessage(), e);
+        val walletAlgorithms = walletStringList(walletMetadata, AUTHORIZATION_ENCRYPTION_ALG_VALUES_SUPPORTED);
+        if (walletAlgorithms != null && !walletAlgorithms.contains(JWEAlgorithm.ECDH_ES.getName())) {
+            throw new OpenId4VpException("the wallet does not support the response encryption key algorithm "
+                + JWEAlgorithm.ECDH_ES + ": " + transaction.getId());
         }
+        val walletEncValues = walletStringList(walletMetadata, AUTHORIZATION_ENCRYPTION_ENC_VALUES_SUPPORTED);
         if (walletEncValues == null) {
             return ACCEPTED_ENC_VALUES;
         }
@@ -265,6 +266,14 @@ public class OpenId4VpRequestObjectBuilder {
                 + "algorithms " + ACCEPTED_ENC_VALUES + ", but with " + walletEncValues + ": " + transaction.getId());
         }
         return encValues;
+    }
+
+    private static List<String> walletStringList(final Map<String, Object> metadata, final String member) {
+        try {
+            return JSONObjectUtils.getStringList(metadata, member);
+        } catch (final ParseException e) {
+            throw new OpenId4VpException("the wallet metadata member " + member + " must be an array of strings: " + e.getMessage(), e);
+        }
     }
 
     /**

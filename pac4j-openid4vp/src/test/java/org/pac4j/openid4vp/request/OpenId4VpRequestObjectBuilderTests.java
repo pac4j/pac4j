@@ -16,6 +16,7 @@ import com.nimbusds.jose.crypto.ECDSAVerifier;
 import org.pac4j.openid4vp.client.OpenId4VpClient;
 import org.pac4j.openid4vp.config.ClientIdPrefix;
 import org.pac4j.openid4vp.config.CredentialFormat;
+import org.pac4j.openid4vp.config.ResponseMode;
 import org.pac4j.openid4vp.exceptions.OpenId4VpException;
 import org.pac4j.openid4vp.verifier.CredentialVerifier;
 import org.pac4j.openid4vp.verifier.SdJwtVcVerifier;
@@ -336,10 +337,31 @@ class OpenId4VpRequestObjectBuilderTests {
     void testTheEncryptionIsNarrowedDownToWhatTheWalletDeclares() throws Exception {
         val transaction = openTransaction()
             .setWalletMetadata("{\"vp_formats_supported\":{\"dc+sd-jwt\":{}},"
+                + "\"authorization_encryption_alg_values_supported\":[\"RSA-OAEP-256\",\"ECDH-ES\"],"
                 + "\"authorization_encryption_enc_values_supported\":[\"A256GCM\",\"A128CBC-HS256\"]}");
 
         val metadata = requestObjectOf(transaction).getJWTClaimsSet().getJSONObjectClaim(CLIENT_METADATA);
         assertEquals(List.of("A256GCM"), metadata.get(ENCRYPTED_RESPONSE_ENC_VALUES_SUPPORTED));
+    }
+
+    @Test
+    void testTheWalletMustSupportTheResponseKeyAlgorithm() {
+        val transaction = openTransaction().setWalletMetadata(
+            "{\"authorization_encryption_alg_values_supported\":[\"RSA-OAEP-256\"],"
+                + "\"authorization_encryption_enc_values_supported\":[\"A256GCM\"]}");
+
+        val error = assertThrows(OpenId4VpException.class, () -> requestObjectOf(transaction));
+        assertTrue(error.getMessage().contains("ECDH-ES"));
+        assertNull(transaction.getRequestParameters());
+    }
+
+    @Test
+    void testClearResponsesNeedNoCommonKeyAlgorithm() throws Exception {
+        configuration.setResponseMode(ResponseMode.DIRECT_POST);
+        val transaction = openTransaction().setWalletMetadata("{\"authorization_encryption_alg_values_supported\":[\"RSA-OAEP-256\"]}");
+
+        val metadata = requestObjectOf(transaction).getJWTClaimsSet().getJSONObjectClaim(CLIENT_METADATA);
+        assertFalse(metadata.containsKey(JWKS));
     }
 
     @Test
