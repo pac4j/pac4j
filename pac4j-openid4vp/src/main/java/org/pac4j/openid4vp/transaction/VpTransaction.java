@@ -1,11 +1,13 @@
 package org.pac4j.openid4vp.transaction;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.pac4j.core.profile.UserProfile;
+import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.core.util.ProtocolMessages;
 import org.pac4j.openid4vp.config.ResponseMode;
 import org.pac4j.openid4vp.verifier.VerifiedCredential;
@@ -36,7 +38,8 @@ import java.util.Map;
 @Slf4j
 @Getter
 @Setter
-@ToString(exclude = {"encryptionKey", "rawResponse", "validatedVpToken", "verifiedCredentials", "userProfile"})
+@ToString(onlyExplicitlyIncluded = true)
+@JsonIgnoreProperties(value = {"answered", "validated"}, allowGetters = true)
 @Accessors(chain = true)
 public class VpTransaction implements Serializable {
 
@@ -61,6 +64,7 @@ public class VpTransaction implements Serializable {
         RESPONSE_RECEIVED
     }
 
+    @ToString.Include
     private String id;
 
     private String nonce;
@@ -77,6 +81,7 @@ public class VpTransaction implements Serializable {
     private String dcqlQuery;
 
     /** The response mode saved when the authorization request was built. */
+    @ToString.Include
     private ResponseMode responseMode;
 
     /** The state returned outside an encrypted response. */
@@ -84,8 +89,10 @@ public class VpTransaction implements Serializable {
 
     private Instant createdAt;
 
+    @ToString.Include
     private Instant expiresAt;
 
+    @ToString.Include
     private Status status = Status.CREATED;
 
     /**
@@ -197,7 +204,7 @@ public class VpTransaction implements Serializable {
     public static void logTransition(final String transactionId, final Object from, final Object to, final String detail) {
         if (LOGGER.isDebugEnabled()) {
             LOGGER.debug("transaction {}: {} -> {}{}", ProtocolMessages.oneLine(transactionId), from, to,
-                detail == null ? "" : " (" + ProtocolMessages.oneLine(detail) + ")");
+                detail == null ? Pac4jConstants.EMPTY_STRING : " (" + ProtocolMessages.oneLine(detail) + ")");
         }
     }
 }
