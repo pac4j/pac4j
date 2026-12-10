@@ -45,7 +45,8 @@ class OptionalEudiDependencyTests {
             val verify = verifier.getClass().getMethod("verify", String.class, transactionType, configType);
             val error = assertThrows(InvocationTargetException.class, () -> verify.invoke(verifier, "presentation", null, config));
             assertEquals("org.pac4j.openid4vp.exceptions.OpenId4VpException", error.getCause().getClass().getName());
-            assertTrue(error.getCause().getMessage().contains("eu.europa.ec.eudi:eudi-lib-jvm-sdjwt-kt:0.20.1"));
+            assertTrue(error.getCause().getMessage().contains("eu.europa.ec.eudi:eudi-lib-jvm-sdjwt-kt"));
+            assertTrue(error.getCause().getMessage().contains("POM"));
             assertTrue(error.getCause().getMessage().contains("Add it explicitly"));
 
             val format = verifier.getClass().getMethod("getFormat").invoke(verifier);

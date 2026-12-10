@@ -162,6 +162,25 @@ class SdJwtVcVerifierTests {
     }
 
     @Test
+    void acceptsHolderProofIssuedInTheTransactionCreationSecondWithoutSkew() throws Exception {
+        val issuedSecond = Instant.now().getEpochSecond() - 1;
+        transaction.setCreatedAt(Instant.ofEpochSecond(issuedSecond, 500_000_000));
+        proofClaims.put("iat", issuedSecond);
+        verifier.setClockSkewSeconds(0);
+
+        assertTrue(verify(presentation()).isCryptographicHolderBinding());
+    }
+
+    @Test
+    void credentialDiagnosticOmitsDisclosedClaimValues() throws Exception {
+        val result = verify(presentation());
+
+        assertEquals("Alice", result.getClaims().get("given_name"));
+        assertTrue(result.toString().contains(result.getType()));
+        assertFalse(result.toString().contains("Alice"));
+    }
+
+    @Test
     void readsTheOtherTypesTheIssuerSigned() throws Exception {
         assertTrue(verify(presentation()).getAdditionalTypes().isEmpty());
         issuerClaims.put("aka_vcts", List.of("urn:example:pid:general"));

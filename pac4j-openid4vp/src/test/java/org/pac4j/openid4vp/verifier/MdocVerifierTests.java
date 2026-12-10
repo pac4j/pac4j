@@ -453,6 +453,7 @@ class MdocVerifierTests {
                 loader.loadClass(OpenId4VpConfiguration.class.getName()));
             val error = assertThrows(java.lang.reflect.InvocationTargetException.class, () -> method.invoke(instance, "AA", null, null));
             assertTrue(error.getCause().getMessage().contains("https://maven.waltid.dev/releases"));
+            assertTrue(error.getCause().getMessage().contains("POM"));
             assertDoesNotThrow(() -> loader.loadClass(OpenId4VpConfiguration.class.getName()).getConstructor().newInstance());
         }
     }

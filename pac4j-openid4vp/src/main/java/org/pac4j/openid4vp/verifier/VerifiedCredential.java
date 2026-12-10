@@ -32,7 +32,7 @@ import java.util.List;
  */
 @Getter
 @Setter
-@ToString
+@ToString(exclude = "claims")
 @Accessors(chain = true)
 public class VerifiedCredential implements Serializable {
 

@@ -296,8 +296,9 @@ public class SdJwtVcVerifier extends AbstractCredentialVerifier {
 
     private OpenId4VpException missingDependency(final Throwable cause) {
         return new OpenId4VpException("SD-JWT VC verification requires the optional dependency "
-            + "eu.europa.ec.eudi:eudi-lib-jvm-sdjwt-kt:0.20.1. Add it explicitly to your application dependencies, "
-            + "including its transitive dependencies, or register another CredentialVerifier", cause);
+            + "eu.europa.ec.eudi:eudi-lib-jvm-sdjwt-kt. Add it explicitly to your application dependencies, using the "
+            + "version specified in the POM of your pac4j-openid4vp release and its compatible transitive dependencies, "
+            + "or register another CredentialVerifier", cause);
     }
 
     private void checkAlgorithms(final Set<JWSAlgorithm> algorithms) {
@@ -358,7 +359,8 @@ public class SdJwtVcVerifier extends AbstractCredentialVerifier {
             throw new OpenId4VpException("the SD-JWT VC holder proof audience does not match the saved request");
         }
         val issuedAt = claims.getIssueTime().toInstant();
-        if (issuedAt.isBefore(transaction.getCreatedAt().minusSeconds(clockSkewSeconds))
+        // The holder's NumericDate identifies a second, which can include the creation of the transaction.
+        if (issuedAt.getEpochSecond() < transaction.getCreatedAt().getEpochSecond() - clockSkewSeconds
             || issuedAt.isAfter(Instant.now().plusSeconds(clockSkewSeconds))) {
             throw new OpenId4VpException("the SD-JWT VC holder proof was issued outside the transaction time window");
         }
