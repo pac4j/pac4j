@@ -3,13 +3,21 @@ package org.pac4j.openid4vp.config;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.openid4vp.dcql.DcqlQuery;
+import org.pac4j.openid4vp.verifier.SdJwtVcVerifier;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.test.util.TestsHelper;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
  * Tests the coherence checks of the configuration: what one field allows given another, refused at
@@ -53,6 +61,28 @@ class ConfigurationCoherenceTests {
 
         TestsHelper.expectException(configuration::init, TechnicalException.class,
             "the response mode of a digital credentials API request must be dc_api or dc_api.jwt");
+    }
+
+    @Test
+    void testSwitchingToUnsignedRequestsClearsTheSigningKey() {
+        val configuration = valid();
+        configuration.init();
+        assertNotNull(configuration.getRequestObjectSigningKey());
+
+        configuration.setClientIdPrefix(ClientIdPrefix.REDIRECT_URI);
+        configuration.reinit();
+
+        assertNull(configuration.getRequestObjectSigningKey());
+    }
+
+    @Test
+    void testReplacingAVerifierAfterConfiguringAnImmutableMap() {
+        val configuration = valid().setCredentialVerifiers(Map.of(CredentialFormat.SD_JWT_VC, new SdJwtVcVerifier()));
+        val replacement = new SdJwtVcVerifier();
+        configuration.addCredentialVerifier(replacement);
+        configuration.init();
+
+        assertSame(replacement, configuration.getCredentialVerifiers().get(CredentialFormat.SD_JWT_VC));
     }
 
     @Test
@@ -136,17 +166,17 @@ class ConfigurationCoherenceTests {
             "transactionLifetimeSeconds must be greater than zero");
     }
 
-    @Test
-    void testAnExpectedOriginCannotCarryAPath() {
+    @ParameterizedTest
+    @ValueSource(strings = {"https://app.example.org/login", "https://alice@app.example.org"})
+    void testAnExpectedOriginMustContainOnlySchemeHostAndPort(final String origin) {
         val configuration = new OpenId4VpDcApiConfiguration();
         configuration.setClientId("did:example:123")
             .setClientIdPrefix(ClientIdPrefix.DECENTRALIZED_IDENTIFIER)
             .setDcqlQuery("{\"credentials\":[{\"id\":\"pid\",\"format\":\"dc+sd-jwt\",\"meta\":{\"vct_values\":[\"urn:eudi:pid:1\"]}}]}")
             .setJwks(new JwksProperties(directory.resolve("keys.jwks").toString()).setKid("key-1"));
-        // the browser origin never has a path: this value could never match it
-        configuration.setExpectedOrigins(List.of("https://app.example.org/login"));
+        configuration.setExpectedOrigins(List.of(origin));
 
         TestsHelper.expectException(configuration::init, TechnicalException.class,
-            "an expected origin must be a scheme, a host and an optional port, nothing more: https://app.example.org/login");
+            "an expected origin must be a scheme, a host and an optional port, nothing more: " + origin);
     }
 }

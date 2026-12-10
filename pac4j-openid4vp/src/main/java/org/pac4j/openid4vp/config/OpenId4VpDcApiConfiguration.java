@@ -6,6 +6,7 @@ import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.val;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.Strings;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -55,12 +56,12 @@ public class OpenId4VpDcApiConfiguration extends OpenId4VpConfiguration {
             "expectedOrigins cannot be empty: a signed request sent over the digital credentials API must tell the wallet "
                 + "which origins it may come from");
         expectedOrigins.forEach(origin -> {
-            assertTrue(!origin.startsWith("ftp:") && !origin.startsWith("javascript:")
-                && !origin.startsWith("data:") && !origin.startsWith("ws:") && !origin.startsWith("wss:"),
+            assertTrue(!Strings.CI.startsWithAny(origin, "ftp:", "javascript:", "data:", "ws:", "wss:"),
                 "unsafe scheme for an expected origin: " + origin);
             // the wallet compares it to the browser origin by plain string equality, which never carries a path
             val uri = URI.create(origin);
-            assertTrue(uri.getScheme() != null && uri.getHost() != null && (uri.getRawPath() == null || uri.getRawPath().isEmpty())
+            assertTrue(uri.getScheme() != null && uri.getHost() != null && uri.getRawUserInfo() == null
+                && (uri.getRawPath() == null || uri.getRawPath().isEmpty())
                 && uri.getRawQuery() == null && uri.getRawFragment() == null,
                 "an expected origin must be a scheme, a host and an optional port, nothing more: " + origin);
         });

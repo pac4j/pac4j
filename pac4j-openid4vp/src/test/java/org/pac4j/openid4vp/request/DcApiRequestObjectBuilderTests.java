@@ -5,6 +5,8 @@ import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.TechnicalException;
@@ -135,11 +137,12 @@ class DcApiRequestObjectBuilderTests {
                 + "which origins it may come from");
     }
 
-    @Test
-    void testAnUnsafeOriginIsRefused() {
-        configuration.setExpectedOrigins(List.of("javascript:alert(1)"));
+    @ParameterizedTest
+    @ValueSource(strings = {"javascript:alert(1)", "FtP://files.example.org/reports"})
+    void testAnUnsafeOriginIsRefused(final String origin) {
+        configuration.setExpectedOrigins(List.of(origin));
 
         TestsHelper.expectException(client::init, TechnicalException.class,
-            "unsafe scheme for an expected origin: javascript:alert(1)");
+            "unsafe scheme for an expected origin: " + origin);
     }
 }

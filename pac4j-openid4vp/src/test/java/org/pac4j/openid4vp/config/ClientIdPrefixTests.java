@@ -1,6 +1,11 @@
 package org.pac4j.openid4vp.config;
 
+import com.nimbusds.jose.jwk.ECKey;
 import lombok.val;
+import org.bouncycastle.asn1.x509.BasicConstraints;
+import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pac4j.openid4vp.client.EudiWalletClient;
@@ -8,14 +13,17 @@ import org.pac4j.openid4vp.profile.ProfileIdResolver;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.exception.TechnicalException;
+import org.pac4j.core.util.JwkHelper;
 import org.pac4j.test.util.TestsHelper;
 
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
+import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.util.Base64;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -206,6 +214,23 @@ class ClientIdPrefixTests {
         assertEquals("CN=Test Intermediate CA", leaf.getIssuerX500Principal().getName());
         assertEquals("CN=Test Intermediate CA", intermediate.getSubjectX500Principal().getName());
         assertEquals("CN=Test CA", intermediate.getIssuerX500Principal().getName());
+    }
+
+    @Test
+    void testACertificateForAnAuthorityKeyRolloverStaysInTheChain() throws Exception {
+        val key = JwkHelper.loadJwkFromOrCreateKeyStore(keystore(CHAINED_KEYSTORE)).toECKey();
+        val authority = key.getParsedX509CertChain().getLast();
+        val name = authority.getSubjectX500Principal();
+        // The previous key certifies the current authority key, both under the same name.
+        val previousKey = KeyPairGenerator.getInstance("EC").generateKeyPair();
+        val rollover = new JcaX509v3CertificateBuilder(name, authority.getSerialNumber(), authority.getNotBefore(),
+            authority.getNotAfter(), name, authority.getPublicKey())
+            .addExtension(Extension.basicConstraints, true, new BasicConstraints(true))
+            .build(new JcaContentSignerBuilder("SHA256withECDSA").build(previousKey.getPrivate()));
+        val chain = List.of(key.getX509CertChain().getFirst(), com.nimbusds.jose.util.Base64.encode(rollover.getEncoded()));
+        val configuredKey = new ECKey.Builder(key).x509CertChain(chain).build();
+
+        assertEquals(chain, configuration(ClientIdPrefix.X509_HASH).withoutTrustAnchor(configuredKey).getX509CertChain());
     }
 
     @Test

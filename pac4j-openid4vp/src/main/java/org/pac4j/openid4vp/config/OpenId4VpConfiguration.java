@@ -30,6 +30,7 @@ import org.pac4j.openid4vp.verifier.CredentialVerifier;
 import org.pac4j.openid4vp.verifier.SdJwtVcVerifier;
 import org.pac4j.openid4vp.verifier.MdocVerifier;
 
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateParsingException;
@@ -247,14 +248,13 @@ public class OpenId4VpConfiguration extends BaseClientConfiguration {
             // OpenID4VP 1.0, the redirect_uri prefix: "Requests using the redirect_uri Client Identifier Prefix cannot be
             // signed because there is no method for the Wallet to obtain a trusted key for verification"
             // https://openid.net/specs/openid-4-verifiable-presentations-1_0.html#client_identifier_prefixes
+            requestObjectSigningKey = null;
             ANNOUNCE_UNSIGNED_REQUEST.announce();
         }
         if (publishesCertificateChain()) {
             assertTrue(requestObjectSigningKey.getX509CertChain() != null && !requestObjectSigningKey.getX509CertChain().isEmpty(),
                 "the signing key must carry a certificate chain for the " + clientIdPrefix.getValue()
                     + " client identifier prefix: load it from a keystore, or from a JWKS holding a x5c member");
-        }
-        if (publishesCertificateChain()) {
             requestObjectSigningKey = withoutTrustAnchor(requestObjectSigningKey);
         }
         if (clientIdPrefix == ClientIdPrefix.X509_HASH) {
@@ -364,6 +364,12 @@ public class OpenId4VpConfiguration extends BaseClientConfiguration {
         if (last == null || !last.getSubjectX500Principal().equals(last.getIssuerX500Principal())) {
             return key;
         }
+        try {
+            last.verify(last.getPublicKey());
+        } catch (final GeneralSecurityException e) {
+            // A rollover certificate can have the same issuer and subject but be signed with the previous key.
+            return key;
+        }
         val trimmed = chain.subList(0, chain.size() - 1);
         if (key instanceof ECKey ecKey) {
             return new ECKey.Builder(ecKey).x509CertChain(trimmed).build();
@@ -436,6 +442,17 @@ public class OpenId4VpConfiguration extends BaseClientConfiguration {
             return clientIdPrefix.getValue() + ":" + responseUri;
         }
         return computeClientId();
+    }
+
+    /**
+     * Set the verifiers in registration order. Further calls to {@link #addCredentialVerifier} can replace or add entries.
+     *
+     * @param credentialVerifiers the verifiers by format
+     * @return this configuration
+     */
+    public OpenId4VpConfiguration setCredentialVerifiers(final Map<CredentialFormat, CredentialVerifier> credentialVerifiers) {
+        this.credentialVerifiers = credentialVerifiers == null ? null : new LinkedHashMap<>(credentialVerifiers);
+        return this;
     }
 
     /**
