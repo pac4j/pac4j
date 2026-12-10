@@ -3,6 +3,8 @@ package org.pac4j.openid4vp.config;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.pac4j.openid4vp.client.EudiWalletClient;
+import org.pac4j.openid4vp.profile.ProfileIdResolver;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.exception.TechnicalException;
@@ -145,6 +147,23 @@ class ClientIdPrefixTests {
         configuration.init();
 
         assertEquals("x509_san_dns:verifier.example.org", configuration.computeClientId());
+    }
+
+    @Test
+    void testEudiClientComputesTheCertificateHashOnAnInitializedConfiguration() throws Exception {
+        val configuration = configuration(ClientIdPrefix.X509_SAN_DNS);
+        configuration.setClientId("verifier.example.org");
+        configuration.setKeystore(keystore());
+        configuration.setProfileIdResolver(ProfileIdResolver.issuerAndClaim("sub"));
+        configuration.init();
+
+        val client = new EudiWalletClient(configuration);
+        client.setCallbackUrl("https://verifier.example.org/callback");
+        client.init();
+
+        val leaf = configuration.getRequestObjectSigningKey().getX509CertChain().getFirst().decode();
+        val hash = Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(leaf));
+        assertEquals("x509_hash:" + hash, configuration.computeClientId());
     }
 
     @Test

@@ -115,7 +115,7 @@ public class OpenId4VpClient extends IndirectClient {
 
         checkAjaxRequestResolver();
 
-        configuration.init(this.getClass().getSimpleName(), forceReinit);
+        configuration.init(this.getClass().getSimpleName(), forceReinit || configuration.isInitialized());
         logger.debug("OpenID4VP client initialized: {}", this);
     }
 

@@ -3,6 +3,8 @@ package org.pac4j.openid4vp.client;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.config.properties.JwksProperties;
 
 import org.pac4j.core.context.CallContext;
@@ -65,10 +67,27 @@ class OpenId4VpClientTests {
     }
 
     @Test
-    void testAQueryWhichCannotReturnTheIdentifierFailsAtInitialization() throws Exception {
+    void testFreshConfigurationIsInitializedOnceAndRefreshedOnExplicitReinit() throws Exception {
+        val client = validClient();
+        val configuration = client.getConfiguration();
+
+        client.init();
+        client.init();
+        assertEquals(1, configuration.getNbAttempts());
+
+        client.reinit();
+        assertEquals(2, configuration.getNbAttempts());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void testAQueryWhichCannotReturnTheIdentifierFailsAtInitialization(boolean alreadyInitialized) throws Exception {
         val configuration = validConfiguration();
         configuration.setDcqlQuery("{\"credentials\":[{\"id\":\"pid\",\"format\":\"dc+sd-jwt\","
             + "\"meta\":{\"vct_values\":[\"urn:eudi:pid:1\"]},\"claims\":[{\"path\":[\"given_name\"]}]}]}");
+        if (alreadyInitialized) {
+            configuration.init();
+        }
         val client = new OpenId4VpClient(configuration);
         client.setCallbackUrl(CALLBACK_URL);
         TestsHelper.expectException(client::init, TechnicalException.class,
