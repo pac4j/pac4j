@@ -1,5 +1,6 @@
 package org.pac4j.saml.client;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -83,6 +84,14 @@ public class SAML2Client extends IndirectClient {
 
     protected SAML2WebSSOMessageSender webSsoMessageSender;
 
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private SAML2CredentialsExtractor defaultCredentialsExtractor;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private SAML2Authenticator defaultAuthenticator;
+
     static {
         assertNotNull("parserPool", Configuration.getParserPool());
         assertNotNull("marshallerFactory", Configuration.getMarshallerFactory());
@@ -126,7 +135,7 @@ public class SAML2Client extends IndirectClient {
     }
 
     protected void initStateGenerator(boolean forceReinit) {
-        if (stateGenerator == null || forceReinit) {
+        if (stateGenerator == null) {
             stateGenerator = new SAML2StateGenerator(this);
         }
     }
@@ -156,22 +165,34 @@ public class SAML2Client extends IndirectClient {
     }
 
     protected void initRedirectActionBuilder(final boolean forceReinit) {
-        if (getRedirectionActionBuilder() == null || forceReinit) {
+        if (getRedirectionActionBuilder() == null) {
             setRedirectionActionBuilderIfUndefined(new SAML2RedirectionActionBuilder(this));
         }
     }
 
     protected void initCredentialExtractor(final boolean forceReinit) {
-        if (getCredentialsExtractor() == null || forceReinit) {
-            setCredentialsExtractorIfUndefined(new SAML2CredentialsExtractor(this, this.identityProviderMetadataResolver,
-                this.serviceProviderMetadataResolver, this.soapPipelineProvider));
+        val current = getCredentialsExtractor();
+        if (current == null || (forceReinit && current == defaultCredentialsExtractor)) {
+            defaultCredentialsExtractor = new SAML2CredentialsExtractor(this, this.identityProviderMetadataResolver,
+                this.serviceProviderMetadataResolver, this.soapPipelineProvider);
+            if (current == null) {
+                setCredentialsExtractorIfUndefined(defaultCredentialsExtractor);
+            } else {
+                setCredentialsExtractor(defaultCredentialsExtractor);
+            }
         }
     }
 
     protected void initAuthenticator(final boolean forceReinit) {
-        if (getAuthenticator() == null || forceReinit) {
-            setAuthenticatorIfUndefined(new SAML2Authenticator(authnResponseValidator, this.logoutValidator,
-                this.configuration.getAttributeAsId(), this.configuration.getMappedAttributes()));
+        val current = getAuthenticator();
+        if (current == null || (forceReinit && current == defaultAuthenticator)) {
+            defaultAuthenticator = new SAML2Authenticator(authnResponseValidator, this.logoutValidator,
+                this.configuration.getAttributeAsId(), this.configuration.getMappedAttributes());
+            if (current == null) {
+                setAuthenticatorIfUndefined(defaultAuthenticator);
+            } else {
+                setAuthenticator(defaultAuthenticator);
+            }
         }
     }
 
@@ -182,7 +203,7 @@ public class SAML2Client extends IndirectClient {
     }
 
     protected void initSOAPPipelineProvider(final boolean forceReinit) {
-        if (soapPipelineProvider == null || forceReinit) {
+        if (soapPipelineProvider == null) {
             this.soapPipelineProvider = new DefaultSOAPPipelineProvider(this);
         }
     }
@@ -236,7 +257,6 @@ public class SAML2Client extends IndirectClient {
     protected void initServiceProviderMetadataResolver(final boolean forceReinit) {
         if (this.serviceProviderMetadataResolver == null || forceReinit) {
             this.serviceProviderMetadataResolver = new SAML2ServiceProviderMetadataResolver(configuration);
-            this.serviceProviderMetadataResolver.resolve();
         }
     }
 
@@ -260,7 +280,7 @@ public class SAML2Client extends IndirectClient {
     }
 
     protected void initSAMLReplayCache(final boolean forceReinit) {
-        if (replayCache == null || forceReinit) {
+        if (replayCache == null) {
             replayCache = new InMemoryReplayCacheProvider();
         }
     }

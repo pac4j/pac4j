@@ -2,15 +2,31 @@ package org.pac4j.saml.client;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.config.properties.ResourceProperties;
+import org.pac4j.core.context.CallContext;
+import org.pac4j.core.credentials.authenticator.Authenticator;
+import org.pac4j.core.credentials.extractor.CredentialsExtractor;
 import org.pac4j.core.exception.TechnicalException;
+import org.pac4j.core.redirect.RedirectionActionBuilder;
+import org.pac4j.core.util.generator.ValueGenerator;
 import org.pac4j.saml.config.SAML2Configuration;
+import org.pac4j.saml.context.SAML2MessageContext;
+import org.pac4j.saml.credentials.SAML2AuthenticationCredentials;
+import org.pac4j.saml.credentials.SAML2Credentials;
 import org.pac4j.saml.crypto.CredentialProvider;
 import org.pac4j.saml.crypto.KeyStoreCredentialProvider;
+import org.pac4j.saml.metadata.SAML2InMemoryMetadataGenerator;
+import org.pac4j.saml.profile.api.SAML2ResponseValidator;
+import org.pac4j.saml.replay.ReplayCacheProvider;
+import org.pac4j.saml.sso.artifact.SOAPPipelineProvider;
+import org.pac4j.saml.store.SAMLMessageStore;
 import org.pac4j.saml.util.Configuration;
+import org.pac4j.test.context.MockWebContext;
+import org.pac4j.test.context.session.MockSessionStore;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -20,6 +36,8 @@ import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
+import java.util.Base64;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -142,6 +160,88 @@ public final class SAML2ClientTests {
         saml2Client2.init(true);
         assertEquals(totalAssertionConsumerServices, sp.getAssertionConsumerServices().size());
         assertEquals(totalSloServices, sp.getSingleLogoutServices().size());
+    }
+
+    @Test
+    public void reinitUsesTheUpdatedMessageStoreForCallbacks() throws IOException {
+        val client = getClient();
+        val configuration = client.getConfiguration();
+        configuration.setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        configuration.setAssertionConsumerServiceUrl("https://auth.izslt.it/cas/login?client_name=idptest");
+        client.init();
+
+        val store = Mockito.mock(SAMLMessageStore.class);
+        configuration.setSamlMessageStoreFactory((context, sessionStore) -> store);
+        client.reinit();
+
+        val response = new ClassPathResource("sample_authn_response.xml").getContentAsByteArray();
+        val webContext = MockWebContext.create().setRequestMethod("POST")
+            .addRequestParameter("SAMLResponse", Base64.getEncoder().encodeToString(response));
+        val result = client.getCredentials(new CallContext(webContext, new MockSessionStore())).orElseThrow();
+        assertSame(store, ((SAML2Credentials) result).getContext().getSamlMessageStore());
+    }
+
+    @Test
+    public void reinitUsesTheUpdatedProfileIdMapping() {
+        val validator = Mockito.mock(SAML2ResponseValidator.class);
+        val configuration = getClient().getConfiguration();
+        configuration.setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        val client = new SAML2Client(configuration) {
+            @Override
+            protected void initSAMLResponseValidator(final boolean forceReinit) {
+                setAuthnResponseValidator(validator);
+            }
+        };
+        client.setName("SAML2Client");
+        client.setCallbackUrl("https://example.org/callback");
+        client.init();
+        configuration.setAttributeAsId("employeeNumber");
+        client.reinit();
+
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+        val samlContext = new SAML2MessageContext(ctx);
+        val credentials = new SAML2AuthenticationCredentials()
+            .setNameId(new SAML2AuthenticationCredentials.SAMLNameID().setValue("Alice"))
+            .setAttributes(List.of(new SAML2AuthenticationCredentials.SAMLAttribute()
+                .setName("employeeNumber").setAttributeValues(List.of("1234"))));
+        Mockito.when(validator.validate(samlContext)).thenReturn(credentials);
+        val result = client.validateCredentials(ctx, new SAML2Credentials(samlContext)).orElseThrow();
+        assertEquals("1234", result.getUserProfile().getId());
+    }
+
+    @Test
+    public void reinitKeepsTheDefaultReplayCache() {
+        val client = getClient();
+        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        client.init();
+        val cache = client.getReplayCache().get();
+        client.reinit();
+        assertSame(cache, client.getReplayCache().get());
+    }
+
+    @Test
+    public void reinitKeepsConfiguredStrategies() {
+        val client = getClient();
+        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        client.init();
+        val replay = Mockito.mock(ReplayCacheProvider.class);
+        val state = Mockito.mock(ValueGenerator.class);
+        val soap = Mockito.mock(SOAPPipelineProvider.class);
+        val redirect = Mockito.mock(RedirectionActionBuilder.class);
+        val extractor = Mockito.mock(CredentialsExtractor.class);
+        val authenticator = Mockito.mock(Authenticator.class);
+        client.setReplayCache(replay).setStateGenerator(state).setSoapPipelineProvider(soap);
+        client.setRedirectionActionBuilder(redirect);
+        client.setCredentialsExtractor(extractor);
+        client.setAuthenticator(authenticator);
+        client.reinit();
+        assertAll(
+            () -> assertSame(replay, client.getReplayCache()),
+            () -> assertSame(state, client.getStateGenerator()),
+            () -> assertSame(soap, client.getSoapPipelineProvider()),
+            () -> assertSame(redirect, client.getRedirectionActionBuilder()),
+            () -> assertSame(extractor, client.getCredentialsExtractor()),
+            () -> assertSame(authenticator, client.getAuthenticator()));
     }
 
     private static void internalTestIdpMetadataParsing(final Resource resource) {
