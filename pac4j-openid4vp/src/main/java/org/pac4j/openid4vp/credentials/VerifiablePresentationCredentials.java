@@ -4,9 +4,10 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import lombok.ToString;
 import lombok.experimental.Accessors;
+import lombok.val;
 import org.pac4j.core.credentials.Credentials;
+import org.pac4j.core.util.ProtocolMessages;
 import org.pac4j.openid4vp.transaction.VpTransaction;
 import org.pac4j.openid4vp.verifier.VerifiedCredential;
 
@@ -31,7 +32,6 @@ import java.util.Map;
  */
 @Getter
 @Setter
-@ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true, onlyExplicitlyIncluded = true)
 @NoArgsConstructor
 @Accessors(chain = true)
@@ -56,5 +56,12 @@ public class VerifiablePresentationCredentials extends Credentials {
      */
     public VerifiablePresentationCredentials(final VpTransaction transaction) {
         this.transaction = transaction;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public String toString() {
+        val transactionId = transaction == null ? null : ProtocolMessages.oneLine(transaction.getId());
+        return "VerifiablePresentationCredentials(transactionId=" + transactionId + ")";
     }
 }
