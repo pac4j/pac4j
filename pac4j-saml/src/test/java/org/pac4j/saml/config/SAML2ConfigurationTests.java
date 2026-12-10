@@ -3,18 +3,33 @@ package org.pac4j.saml.config;
 import lombok.val;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mockito;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.config.properties.ResourceProperties;
 import org.pac4j.core.exception.TechnicalException;
+import org.pac4j.saml.crypto.KeyStoreCredentialProvider;
 import org.pac4j.saml.exceptions.SAMLException;
+import org.pac4j.saml.metadata.SAML2FileSystemMetadataGenerator;
+import org.pac4j.saml.metadata.SAML2InMemoryMetadataGenerator;
+import org.pac4j.saml.metadata.SAML2MetadataResolver;
 import org.pac4j.saml.util.SAML2UrlResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.FileUrlResource;
+import org.springframework.core.io.UrlResource;
 
+import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 import java.io.File;
+import java.net.URI;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.time.Period;
@@ -153,6 +168,105 @@ public class SAML2ConfigurationTests {
         new SAML2Configuration(keystore, new ResourceProperties("classpath:idp-metadata.xml"));
         assertEquals("my-cert", keystore.getCertificatePrefix());
         assertEquals(Period.ofYears(1), keystore.getCertificateExpirationPeriod());
+    }
+
+    @Test
+    public void usesExplicitIdpResolverWithoutAMetadataResource() {
+        val configuration = newValidConfiguration();
+        val resolver = Mockito.mock(SAML2MetadataResolver.class);
+        configuration.setIdentityProviderMetadataResolver(resolver);
+        configuration.getIdentityProviderMetadata().setResource(null);
+        configuration.init();
+        assertSame(resolver, configuration.getIdentityProviderMetadataResolver());
+    }
+
+    @Test
+    public void generatesAKeyStoreSuppliedBySetter(@TempDir final Path directory) {
+        val configuration = newValidConfiguration();
+        val file = directory.resolve("sp.jks");
+        val keystore = new KeystoreProperties(file.toString()).setKeystorePassword("pac4j").setPrivateKeyPassword("pac4j");
+        configuration.setKeystore(keystore);
+        configuration.init();
+        assertTrue(Files.isRegularFile(file));
+        assertTrue(Files.isRegularFile(directory.resolve("saml-signing-cert.pem")));
+        assertEquals(Period.ofYears(20), keystore.getCertificateExpirationPeriod());
+    }
+
+    @Test
+    public void usesTheNewSigningKeyAfterKeystoreRegeneration(@TempDir final Path directory) {
+        val configuration = newValidConfiguration();
+        val keystore = configuration.getKeystore().setPath(directory.resolve("sp.jks").toString()).setForceKeystoreGeneration(true);
+        configuration.init();
+        val originalProvider = configuration.getCredentialProvider();
+        val previousKey = originalProvider.getCredential().getPublicKey();
+
+        configuration.reinit();
+        val replacement = configuration.getCredentialProvider();
+        val currentKey = replacement.getCredential().getPublicKey();
+        assertNotEquals(previousKey, currentKey);
+        assertEquals(new KeyStoreCredentialProvider(configuration).getCredential().getPublicKey(), currentKey);
+        assertSame(replacement, configuration.getCredentialProvider());
+
+        keystore.setForceKeystoreGeneration(false);
+        configuration.setCredentialProvider(originalProvider);
+        configuration.reinit();
+        assertSame(originalProvider, configuration.getCredentialProvider());
+    }
+
+    @Test
+    public void derivesTheEntityIdFromTheCurrentCallbackUntilExplicitlyConfigured() {
+        val configuration = new SAML2Configuration();
+        configuration.setCallbackUrl("https://sp.example.org/first?client=saml");
+        assertEquals("https://sp.example.org/first", configuration.getServiceProviderEntityId());
+        configuration.setCallbackUrl("https://sp.example.org/second?client=saml");
+        assertEquals("https://sp.example.org/second", configuration.getServiceProviderEntityId());
+
+        configuration.setServiceProviderEntityId("https://sp.example.org/second");
+        configuration.setCallbackUrl("https://sp.example.org/third?client=saml");
+        assertEquals("https://sp.example.org/second", configuration.getServiceProviderEntityId());
+    }
+
+    @Test
+    public void usesFileGeneratorsForFileUrls(@TempDir final Path directory) throws Exception {
+        val configuration = newValidConfiguration();
+        val keystore = directory.resolve("sp.jks");
+        configuration.getKeystore().setResource(new FileUrlResource(keystore.toUri().toURL()));
+        configuration.getServiceProviderMetadata().setResource(new FileUrlResource(directory.resolve("sp.xml").toUri().toURL()));
+        configuration.init();
+        assertAll(
+            () -> assertTrue(Files.isRegularFile(keystore)),
+            () -> assertInstanceOf(SAML2FileSystemMetadataGenerator.class, configuration.getMetadataGenerator()));
+    }
+
+    @Test
+    public void usesConfiguredTlsForMetadataChangesWhenUrlIsSetAfterConstruction() throws Exception {
+        val configuration = newValidConfiguration();
+        val connection = Mockito.mock(HttpsURLConnection.class);
+        val url = URL.of(URI.create("https://idp.example.org/metadata"), new URLStreamHandler() {
+            @Override
+            protected URLConnection openConnection(final URL ignored) {
+                return connection;
+            }
+        });
+        val sslSocketFactory = SSLContext.getDefault().getSocketFactory();
+        configuration.setSslSocketFactory(sslSocketFactory);
+        configuration.getIdentityProviderMetadata().setResource(new UrlResource(url));
+        configuration.init();
+
+        configuration.getIdentityProviderMetadata().getResource().lastModified();
+        Mockito.verify(connection).setSSLSocketFactory(sslSocketFactory);
+    }
+
+    @Test
+    public void withMetadataGeneratorReplacesTheGeneratorOnTheCopy() {
+        val first = new SAML2InMemoryMetadataGenerator();
+        val second = new SAML2InMemoryMetadataGenerator();
+        val configuration = new SAML2Configuration().setMetadataGenerator(first);
+
+        val copy = configuration.withMetadataGenerator(second);
+
+        assertSame(first, configuration.getMetadataGenerator());
+        assertSame(second, copy.getMetadataGenerator());
     }
 
     private static SSLContext disabledSslContext() throws Exception {

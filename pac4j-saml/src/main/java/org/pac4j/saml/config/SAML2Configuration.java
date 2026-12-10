@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.shibboleth.shared.net.URIComparator;
 import net.shibboleth.shared.net.impl.BasicURLComparator;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.opensaml.core.xml.schema.XSAny;
 import org.opensaml.saml.common.xml.SAMLConstants;
@@ -16,6 +17,7 @@ import org.opensaml.xmlsec.signature.support.SignatureConstants;
 import org.pac4j.core.client.config.BaseClientConfiguration;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.config.properties.ResourceProperties;
+import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.keystore.generation.FileSystemKeystoreGenerator;
 import org.pac4j.core.profile.converter.AttributeConverter;
@@ -38,6 +40,7 @@ import org.springframework.core.io.UrlResource;
 
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.SSLSocketFactory;
+import java.net.MalformedURLException;
 import java.net.URL;
 import java.time.Period;
 import java.util.*;
@@ -55,7 +58,6 @@ import java.util.function.Supplier;
 @Setter
 @Accessors(chain = true)
 @ToString(of = {"serviceProviderEntityId", "serviceProviderMetadata", "identityProviderMetadata"})
-@With
 @AllArgsConstructor
 @NoArgsConstructor
 public class SAML2Configuration extends BaseClientConfiguration {
@@ -136,9 +138,17 @@ public class SAML2Configuration extends BaseClientConfiguration {
 
     private SAMLMessageStoreFactory samlMessageStoreFactory = new EmptyStoreFactory();
 
+    @With
     private SAML2MetadataGenerator metadataGenerator;
 
     private CredentialProvider credentialProvider;
+
+    @Getter(AccessLevel.NONE)
+    private final Defaults defaults = new Defaults();
+
+    private static class Defaults {
+        private CredentialProvider credentialProvider;
+    }
 
     private SAML2ObjectBuilder<AuthnRequest> samlAuthnRequestBuilder = new SAML2AuthnRequestBuilder();
 
@@ -227,22 +237,36 @@ public class SAML2Configuration extends BaseClientConfiguration {
                                  final String attributeAsId) {
         CommonHelper.assertNotNull("keystore", keystore);
         CommonHelper.assertNotNull("identityProviderMetadata", identityProviderMetadata);
+        applyKeystoreDefaults(keystore);
+        this.keystore = keystore;
+        this.identityProviderMetadata = identityProviderMetadata;
+        if (identityProviderMetadata.getResource() instanceof UrlResource urlResource) {
+            configureIdentityProviderUrl(urlResource);
+        }
+        this.identityProviderEntityId = identityProviderEntityId;
+        this.serviceProviderEntityId = serviceProviderEntityId;
+        this.providerName = providerName;
+        this.authnRequestExtensions = authnRequestExtensions;
+        this.attributeAsId = attributeAsId;
+    }
+
+    private static void applyKeystoreDefaults(final KeystoreProperties keystore) {
         if (keystore.getCertificatePrefix() == null) {
             keystore.setCertificatePrefix(DEFAULT_CERTIFICATE_PREFIX);
         }
         if (keystore.getCertificateExpirationPeriod() == null) {
             keystore.setCertificateExpirationPeriod(DEFAULT_CERTIFICATE_EXPIRATION_PERIOD);
         }
-        this.keystore = keystore;
-        if (identityProviderMetadata.getResource() instanceof UrlResource urlResource) {
-            identityProviderMetadata.setResource(new SAML2UrlResource(urlResource.getURL(), this));
+    }
+
+    private static boolean isHttpUrl(final UrlResource resource) {
+        return Strings.CI.equalsAny(resource.getURL().getProtocol(), HttpConstants.SCHEME_HTTP, HttpConstants.SCHEME_HTTPS);
+    }
+
+    private void configureIdentityProviderUrl(final UrlResource resource) {
+        if (isHttpUrl(resource)) {
+            identityProviderMetadata.setResource(new SAML2UrlResource(resource.getURL(), this));
         }
-        this.identityProviderMetadata = identityProviderMetadata;
-        this.identityProviderEntityId = identityProviderEntityId;
-        this.serviceProviderEntityId = serviceProviderEntityId;
-        this.providerName = providerName;
-        this.authnRequestExtensions = authnRequestExtensions;
-        this.attributeAsId = attributeAsId;
     }
 
     /**
@@ -252,20 +276,25 @@ public class SAML2Configuration extends BaseClientConfiguration {
      */
     public SAML2Configuration setCallbackUrl(final String callbackUrl) {
         this.callbackUrl = callbackUrl;
+        val entityId = getServiceProviderEntityId();
+        if (callbackUrl == null && StringUtils.isBlank(entityId)) {
+            throw new SAMLException("Cannot derive the service provider entity ID without a callback URL");
+        }
+        LOGGER.info("Using service provider entity ID {}", entityId);
+        return this;
+    }
+
+    public String getServiceProviderEntityId() {
+        if (StringUtils.isNotBlank(serviceProviderEntityId) || callbackUrl == null) {
+            return serviceProviderEntityId;
+        }
         try {
-            if (StringUtils.isBlank(getServiceProviderEntityId())) {
-                val url = new URL(callbackUrl);
-                if (url.getQuery() != null) {
-                    setServiceProviderEntityId(url.toString().replace('?' + url.getQuery(), Pac4jConstants.EMPTY_STRING));
-                } else {
-                    setServiceProviderEntityId(url.toString());
-                }
-            }
-            LOGGER.info("Using service provider entity ID {}", getServiceProviderEntityId());
-        } catch (final Exception e) {
+            val url = new URL(callbackUrl);
+            return url.getQuery() == null ? url.toString()
+                : Strings.CS.replaceOnce(url.toString(), '?' + url.getQuery(), Pac4jConstants.EMPTY_STRING);
+        } catch (final MalformedURLException e) {
             throw new SAMLException(e);
         }
-        return this;
     }
 
     /**
@@ -274,11 +303,17 @@ public class SAML2Configuration extends BaseClientConfiguration {
     @Override
     protected void internalInit(final boolean forceReinit) {
         validateRequiredSettings();
-        this.defaultIdentityProviderMetadataResolverSupplier = new SAML2IdentityProviderMetadataResolver(this);
+        val idpResource = identityProviderMetadata == null ? null : identityProviderMetadata.getResource();
+        // A setter may have supplied a plain URL since construction. Keep custom resources and their connection handling.
+        if (idpResource instanceof UrlResource urlResource && urlResource.getClass() == UrlResource.class) {
+            configureIdentityProviderUrl(urlResource);
+        }
+        this.defaultIdentityProviderMetadataResolverSupplier = idpResource != null ? new SAML2IdentityProviderMetadataResolver(this) : null;
 
+        applyKeystoreDefaults(keystore);
         var keystoreGenerator = keystore.getKeystoreGenerator();
         if (keystoreGenerator == null) {
-            if (this.keystore.getResource() instanceof UrlResource) {
+            if (keystore.getResource() instanceof UrlResource urlResource && isHttpUrl(urlResource)) {
                 keystoreGenerator = new SAML2HttpUrlKeystoreGenerator(this);
             } else {
                 keystoreGenerator = new FileSystemKeystoreGenerator(keystore, "SAML2FileSystemKeystoreGenerator");
@@ -291,6 +326,9 @@ public class SAML2Configuration extends BaseClientConfiguration {
         }
 
         initSignatureSigningConfiguration();
+        synchronized (defaults) {
+            defaults.credentialProvider = null;
+        }
     }
 
     private void validateRequiredSettings() {
@@ -304,7 +342,7 @@ public class SAML2Configuration extends BaseClientConfiguration {
         if (StringUtils.isBlank(keystore.getPrivateKeyPassword())) {
             missingSettings.add("private key password");
         }
-        if (!identityProviderMetadata.isDefined()) {
+        if (identityProviderMetadataResolver == null && (identityProviderMetadata == null || !identityProviderMetadata.isDefined())) {
             missingSettings.add("identity provider metadata resource/path");
         }
         if (!missingSettings.isEmpty()) {
@@ -358,11 +396,22 @@ public class SAML2Configuration extends BaseClientConfiguration {
      *
      * @return a {@link CredentialProvider} object
      */
+    @Synchronized("defaults")
     public CredentialProvider getCredentialProvider() {
-        if (credentialProvider == null) {
-            credentialProvider = new KeyStoreCredentialProvider(this);
+        if (credentialProvider != null) {
+            return credentialProvider;
         }
-        return credentialProvider;
+        if (defaults.credentialProvider == null) {
+            defaults.credentialProvider = new KeyStoreCredentialProvider(this);
+        }
+        return defaults.credentialProvider;
+    }
+
+    @Synchronized("defaults")
+    public SAML2Configuration setCredentialProvider(final CredentialProvider credentialProvider) {
+        this.credentialProvider = credentialProvider;
+        defaults.credentialProvider = null;
+        return this;
     }
 
     /**
@@ -437,8 +486,8 @@ public class SAML2Configuration extends BaseClientConfiguration {
                 .orElseGet(() -> {
                     try {
                         val resource = serviceProviderMetadata.getResource();
-                        return resource instanceof UrlResource
-                            ? new SAML2HttpUrlMetadataGenerator(resource.getURL(), getHttpClient())
+                        return resource instanceof UrlResource urlResource && isHttpUrl(urlResource)
+                            ? new SAML2HttpUrlMetadataGenerator(urlResource.getURL(), getHttpClient())
                             : new SAML2FileSystemMetadataGenerator(resource);
                     } catch (final Exception e) {
                         throw new TechnicalException(e);
