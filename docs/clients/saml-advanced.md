@@ -113,11 +113,11 @@ This protects from login CSRF only with the `HttpSessionStore`, which binds the 
 
 ### a) HttpSessionStore
 
-This implementation uses HttpSession as underlying dataStore.
+`HttpSessionStore` keeps SAML messages in the user's HTTP session and assumes one SAML exchange at a time per session. A successful `get(id)` clears all pending SAML messages in that session. An explicit `remove(id)` removes only the named message.
 
 ### b) HazelcastSAMLMessageStore
 
-This implementation stores messages in Hazelcast. Add the dependency and pass a `HazelcastInstance` to the constructor.
+This implementation stores messages in Hazelcast. A successful `get(id)` retrieves and removes the named message in a single map operation. Add the dependency and pass a `HazelcastInstance` to the constructor.
 
 ```xml
 <dependency>
