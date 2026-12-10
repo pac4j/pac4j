@@ -46,7 +46,7 @@ The `SAML2Client` configures a `ReplayCache`, which protects against replay atta
 
 - [Authentication, profiles and logout](saml-config.html)
 - [Metadata and keystores](saml-metadata.html)
-- [Identity provider integrations](saml-idps.html)
 - [Advanced configuration](saml-advanced.html)
+- [Identity provider integrations](saml-idps.html)
 
 {% include saml-moved-sections.html %}

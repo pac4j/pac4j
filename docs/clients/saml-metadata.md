@@ -9,8 +9,8 @@ See also:
 
 <p> &nbsp; &#9656; <a href="saml.html">SAML 2.0 client for Java</a></p>
 <p> &nbsp; &#9656; <a href="saml-config.html">Authentication, profiles and logout</a></p>
-<p> &nbsp; &#9656; <a href="saml-idps.html">Identity provider integrations</a></p>
 <p> &nbsp; &#9656; <a href="saml-advanced.html">Advanced configuration</a></p>
+<p> &nbsp; &#9656; <a href="saml-idps.html">Identity provider integrations</a></p>
 
 <hr/>
 
