@@ -55,31 +55,18 @@ public abstract class AbstractSAML2MessageSender<T extends SAMLObject> implement
 
         val encoder = getMessageEncoder(spDescriptor, idpssoDescriptor, context);
 
-        val outboundContext = new SAML2MessageContext(context.getCallContext());
-        outboundContext.setMessageContext(context.getMessageContext());
-        outboundContext.getProfileRequestContext().setProfileId(outboundContext.getProfileRequestContext().getProfileId());
-
-        outboundContext.getProfileRequestContext().setInboundMessageContext(
-            context.getProfileRequestContext().getInboundMessageContext());
-        outboundContext.getProfileRequestContext().setOutboundMessageContext(
-            context.getProfileRequestContext().getOutboundMessageContext());
-
-        outboundContext.getMessageContext().setMessage(request);
-        outboundContext.getSAMLEndpointContext().setEndpoint(acsService);
-        outboundContext.getSAMLPeerEndpointContext().setEndpoint(getEndpoint(outboundContext));
-
-        outboundContext.getSAMLPeerEntityContext().setRole(outboundContext.getSAMLPeerEntityContext().getRole());
-        outboundContext.getSAMLPeerEntityContext().setEntityId(outboundContext.getSAMLPeerEntityContext().getEntityId());
-        outboundContext.getSAMLProtocolContext().setProtocol(outboundContext.getSAMLProtocolContext().getProtocol());
-        outboundContext.getSecurityParametersContext()
+        val messageContext = context.getMessageContext();
+        messageContext.setMessage(request);
+        context.getSAMLEndpointContext().setEndpoint(acsService);
+        context.getSAMLPeerEndpointContext().setEndpoint(getEndpoint(context));
+        context.getSecurityParametersContext()
             .setSignatureSigningParameters(this.signatureSigningParametersProvider.build(spDescriptor));
 
         if (relayState != null) {
-            outboundContext.getSAMLBindingContext().setRelayState(relayState.toString());
+            context.getSAMLBindingContext().setRelayState(relayState.toString());
         }
 
         try {
-            val messageContext = outboundContext.getMessageContext();
             invokeOutboundMessageHandlers(spDescriptor, idpssoDescriptor, messageContext);
 
             encoder.setMessageContext(messageContext);

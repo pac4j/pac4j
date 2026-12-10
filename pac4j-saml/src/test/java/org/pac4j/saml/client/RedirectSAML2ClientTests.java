@@ -5,12 +5,15 @@ import org.apache.hc.core5.net.URLEncodedUtils;
 import org.junit.jupiter.api.Test;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.core.AuthnContextComparisonTypeEnumeration;
+import org.opensaml.saml.saml2.metadata.Endpoint;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.core.context.session.SessionStore;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.exception.http.WithLocationAction;
+import org.pac4j.saml.context.SAML2MessageContext;
+import org.pac4j.saml.sso.impl.SAML2WebSSOMessageSender;
 import org.pac4j.saml.state.SAML2StateGenerator;
 import org.pac4j.test.context.MockWebContext;
 
@@ -33,6 +36,23 @@ public final class RedirectSAML2ClientTests extends AbstractSAML2ClientTests {
 
     public RedirectSAML2ClientTests() {
         super();
+    }
+
+    @Test
+    public void selectsTheEndpointUsingTheRequestConfiguration() {
+        val client = getClient();
+        client.init();
+        client.setWebSsoMessageSender(new SAML2WebSSOMessageSender(client.getSignatureSigningParametersProvider(),
+            getAuthnRequestBindingType(), true, false) {
+            @Override
+            protected Endpoint getEndpoint(final SAML2MessageContext context) {
+                return context.getIDPSingleSignOnService(context.getSaml2Configuration().getAuthnRequestBindingType());
+            }
+        });
+
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+        val action = (WithLocationAction) client.getRedirectionAction(ctx).orElseThrow();
+        assertTrue(action.getLocation().startsWith("https://idp.testshib.org/idp/profile/SAML2/Redirect/SSO?"));
     }
 
     @Test

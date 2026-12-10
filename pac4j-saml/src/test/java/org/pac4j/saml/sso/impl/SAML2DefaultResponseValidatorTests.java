@@ -3,12 +3,15 @@ package org.pac4j.saml.sso.impl;
 import lombok.val;
 import net.shibboleth.shared.resolver.CriteriaSet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.opensaml.core.xml.util.XMLObjectSupport;
 import org.opensaml.saml.common.messaging.context.SAMLPeerEntityContext;
 import org.opensaml.saml.saml2.core.Audience;
 import org.opensaml.saml.saml2.core.AudienceRestriction;
 import org.opensaml.saml.saml2.core.AuthnContext;
 import org.opensaml.saml.saml2.core.AuthnRequest;
+import org.opensaml.saml.saml2.core.AuthnStatement;
 import org.opensaml.saml.saml2.core.Response;
 import org.opensaml.saml.saml2.core.SubjectConfirmation;
 import org.opensaml.saml.saml2.core.impl.NameIDBuilder;
@@ -418,6 +421,42 @@ public class SAML2DefaultResponseValidatorTests {
         var credentials = validator.validate(context);
 
         assertNotNull(credentials);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://sp.example.org/acs", "https://sp.example.org/response"})
+    public void acceptsEitherAdvertisedEndpointLocation(final String destination) throws Exception {
+        val configuration = getSaml2Configuration(false, false);
+        val validator = createResponseValidatorWithSigningValidationOf(configuration);
+        val context = new SAML2MessageContext(new CallContext(MockWebContext.create(), new MockSessionStore()));
+        context.setSaml2Configuration(configuration);
+        val endpoint = mock(Endpoint.class);
+        when(endpoint.getLocation()).thenReturn("https://sp.example.org/acs");
+        when(endpoint.getResponseLocation()).thenReturn("https://sp.example.org/response");
+        context.getSAMLEndpointContext().setEndpoint(endpoint);
+        val response = getResponse();
+        response.setSignature(null);
+        response.setDestination(destination);
+        context.getSAMLPeerEntityContext().setEntityId(response.getIssuer().getValue());
+
+        assertDoesNotThrow(() -> validator.validateSamlProtocolResponse(response, context, null));
+    }
+
+    @Test
+    public void reportsMissingInstantsWithTheirSamlExceptions() throws Exception {
+        val configuration = getSaml2Configuration(false, false);
+        val validator = createResponseValidatorWithSigningValidationOf(configuration);
+        val context = new SAML2MessageContext(new CallContext(MockWebContext.create(), new MockSessionStore()));
+        context.setSaml2Configuration(configuration);
+        val response = getResponse();
+        response.setSignature(null);
+        response.setIssueInstant(null);
+        val statement = mock(AuthnStatement.class);
+        assertAll(
+            () -> assertThrows(SAMLIssueInstantException.class, () -> validator.validateSamlProtocolResponse(response, context, null)),
+            () -> assertThrows(SAMLAuthnInstantException.class,
+                () -> validator.validateAuthenticationStatements(List.of(statement), context))
+        );
     }
 
     @Test
