@@ -16,28 +16,17 @@ See also:
 
 ## 1) Custom OpenSAML bootstrap
 
-Behind the scenes, OpenSAML uses a singleton registry to hold its configuration (builders, marshallers, parsers, etc).
-While *pac4j* ships with generally sane defaults for this configuration
-(see `org.pac4j.saml.util.Configuration$DefaultConfigurationManager`), it might be useful for a developer to override
-this configuration.
+OpenSAML uses a registry for its builders, marshallers and XML parser pool. By default, pac4j initializes the registry through `org.pac4j.saml.util.DefaultConfigurationManager`. You can supply your own manager and parser pool.
 
-*Pac4j* uses a Java service provider to find a configuration class and bootstrap the OpenSAML libraries. It will load all
-implementations of `org.pac4j.saml.util.Configuration` it can find on the classpath and use the one with the `javax.annotation.Priority` value.
-
-Furthermore, bootstrapping the SAML configuration harness can be done using Java's `ServiceLoader` API. In order to be discovered,
-you must create a provider configuration file: `META-INF/services/org.pac4j.saml.util.ConfigurationManager`. The content of the file is the
-fully qualified class name of the SPI implementation: `com.example.impl.MyConfigurationManager`.
+pac4j uses Java's `ServiceLoader` to discover managers visible to the pac4j class loader. If it finds none, it tries the thread context class loader. In a shared-library deployment, make the custom provider visible to the loader that loaded pac4j. The active framework adapter selects among the discovered managers. The pool installed by the selected manager is the one returned by `Configuration.getParserPool()`.
 
 To use a custom configuration, one must add a jar with the following to the classpath:
 
-- Implementation of `org.pac4j.saml.util.Configuration`. This implementation should have a `javax.annotation.Priority` annotation
-denoting the priority. The lowest value is the one that will ultimately be used as the configuration. The default implementation has
-an effective priority of `100`. Generic providers likely should use something like `50`, while end user implementors should
-use `1`.  for example:
+- An implementation of `org.pac4j.saml.util.ConfigurationManager`. With the Java EE or Jakarta EE adapter, annotate it with `javax.annotation.Priority` or `jakarta.annotation.Priority`, respectively. The lowest value wins, and an unannotated manager has priority `100`. The core adapter orders managers by simple class name in descending order.
 
     ```java
-    @Priority(100)
-    public static class DefaultConfigurationManager implements ConfigurationManager {
+    @Priority(1)
+    public class MyConfigurationManager implements ConfigurationManager {
         @Override
         public void configure() {
             XMLObjectProviderRegistry registry;
@@ -91,8 +80,7 @@ use `1`.  for example:
     }
     ```
 
-- `/META-INF/services/org.pac4j.saml.util.ConfigurationManager` file. This file should have the fully qualified classname
-of the `org.pac4j.saml.util.Configuration` implementation
+- A file named `META-INF/services/org.pac4j.saml.util.ConfigurationManager` containing the fully qualified provider class name, for example `com.example.impl.MyConfigurationManager`.
 
 For more information, see [https://docs.oracle.com/javase/tutorial/ext/basics/spi.html]
 

@@ -19,6 +19,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - Removed the `with…` copy methods from `OAuth20Configuration` and its provider-specific subclasses. Use the corresponding setters on the existing instance, for example `config.setWithState(true)` or `facebookConfig.setLimit(50)`.
 - Removed the `with…` copy methods from `OidcConfiguration`, `AppleOidcConfiguration`, `AzureAd2OidcConfiguration` and `KeycloakOidcConfiguration`. Use the corresponding setters on the existing instance, for example `azureConfig.setTenant(tenant)`.
 - Removed the `with…` methods from `SAML2Configuration` except for `withMetadataGenerator(...)`. Use setters such as `config.setForceAuth(true)` to update an instance.
+- Removed `SAML2UrlResource.canEqual(Object)`. Resource equality now follows Spring’s URL-based `UrlResource.equals(Object)`.
 - Removed the `AzureAd2OidcConfiguration(OidcConfiguration)` copy constructor. Create an Azure AD configuration with `new AzureAd2OidcConfiguration(tenant)` and apply the desired settings with its setters.
 - `InterceptingHttpClient.executeAsync(...)` now throws `UnsupportedOperationException`. Use synchronous requests when calling ScribeJava with a pac4j OAuth HTTP interceptor.
 - Lombok-generated setters now support chaining across pac4j. Update custom implementations of `UserProfile.setRemembered`, `UserProfile.setClientName`, `UserProfile.setLinkedId` and `Pac4jSAMLResponse.setRedirectUrl` to return `this`.
