@@ -23,6 +23,7 @@ import org.pac4j.oidc.federation.config.OidcTrustAnchorProperties;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 
@@ -97,10 +98,10 @@ public final class FederationChainResolverTests {
     @Test
     public void testResolveReturnsOpResolutionWhenTrustChainIsNotRequested() throws Exception {
         val expectedMetadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
-        val expectedExpirationTime = new Date(System.currentTimeMillis() + 60_000);
+        val expectedValidUntil = Instant.now().plusSeconds(180);
         val expectedJwks = new JWKSet();
         val expectedResolution = new FederationChainResolver.ResolutionResult(
-            expectedMetadata, expectedExpirationTime, expectedJwks, null);
+            expectedMetadata, expectedJwks, null, expectedValidUntil);
 
         val opChain = Mockito.mock(TrustChain.class);
         val resolvedEntities = new ArrayList<String>();
@@ -122,7 +123,7 @@ public final class FederationChainResolverTests {
 
         val result = testResolver.resolve(configuration);
         assertSame(expectedMetadata, result.metadata());
-        assertEquals(expectedExpirationTime, result.expirationTime());
+        assertEquals(expectedValidUntil, result.validUntil());
         assertSame(expectedJwks, result.federationJWKS());
         assertNull(result.trustChain());
         assertEquals(List.of(OP_ENTITY_ID), resolvedEntities);
@@ -134,11 +135,11 @@ public final class FederationChainResolverTests {
 
         val expectedMetadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
         val now = System.currentTimeMillis();
-        val opExpirationTime = new Date(now + 120_000);
+        val opExpirationTime = Instant.ofEpochMilli(now + 120_000);
         val rpExpirationTime = new Date(now + 60_000);
         val expectedJwks = new JWKSet();
         val opResolution = new FederationChainResolver.ResolutionResult(
-            expectedMetadata, opExpirationTime, expectedJwks, null);
+            expectedMetadata, expectedJwks, null, opExpirationTime);
 
         val opChain = Mockito.mock(TrustChain.class);
         val rpChain = Mockito.mock(TrustChain.class);
@@ -164,14 +165,17 @@ public final class FederationChainResolverTests {
                 return opResolution;
             }
         };
-        testResolver.setExpiryMargin(1_000L);
 
         val result = testResolver.resolve(configuration);
         assertSame(expectedMetadata, result.metadata());
         assertSame(expectedJwks, result.federationJWKS());
         assertEquals(List.of("rp-entity-statement"), result.trustChain());
-        assertEquals(new Date(rpExpirationTime.getTime() - 1_000L), result.expirationTime());
+        assertEquals(rpExpirationTime.toInstant(), result.validUntil());
         assertEquals(List.of(OP_ENTITY_ID, RP_ENTITY_ID), resolvedEntities);
+
+        Mockito.when(rpChain.resolveExpirationTime()).thenReturn(Date.from(opExpirationTime.plusSeconds(60)));
+        val opExpiresFirst = testResolver.resolve(configuration);
+        assertEquals(opExpirationTime, opExpiresFirst.validUntil());
     }
 
     @Test

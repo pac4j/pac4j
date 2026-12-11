@@ -7,6 +7,12 @@ description: "Review pac4j release notes for supported Java lines, including aut
 
 ### JDK17:
 
+**v6.7.2**:
+- SAML SSO now accepts a response addressed to either `Location` or `ResponseLocation` when the service provider advertises two distinct URLs.
+- <u>Security</u> — OpenID Federation refreshes trust chains before expiration. If renewal fails, new authentications can use the cached chain only until its signed expiration.
+  This change removes the protected fields `clientAuthToken`, `clientAuthPar`, `tokenValidator`, and `trustChain` and the protected `setChainExpirationTime` method from `OidcFederationOpMetadataResolver`. Subclasses overriding `registerClient` or `createTokenValidator` must now accept a `ResolutionResult` or `OIDCProviderMetadata` parameter, respectively.
+  Configure the refresh margin with `OidcFederationOpMetadataResolver.setRefreshMargin(Duration)`. The default is two minutes.
+
 **v6.7.1**:
 - <u>Security</u>: use defined service URL for `DirectCasClient`
 - Improve `LoadLinkedUserAuthorizationGenerator`

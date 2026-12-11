@@ -6,8 +6,6 @@ import com.nimbusds.openid.connect.sdk.federation.entities.EntityType;
 import com.nimbusds.openid.connect.sdk.federation.policy.language.PolicyViolationException;
 import com.nimbusds.openid.connect.sdk.federation.trust.*;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
-import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import net.minidev.json.JSONArray;
@@ -19,7 +17,7 @@ import org.pac4j.oidc.exceptions.OidcException;
 
 import java.io.IOException;
 import java.text.ParseException;
-import java.util.Date;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,11 +31,7 @@ import static org.pac4j.core.util.CommonHelper.assertNotNull;
  * @since 6.4.0
  */
 @Slf4j
-@Setter
-@Getter
 public class FederationChainResolver {
-
-    private long expiryMargin = 2 * 60 * 1000L;
 
     public ResolutionResult resolve(final OidcConfiguration configuration) {
         val entityId = configuration.getFederation().getEntityId();
@@ -55,7 +49,6 @@ public class FederationChainResolver {
         val opChain = resolve(resolver, opValidator, targetIssuer);
         LOGGER.debug("OP chain: {}", opChain);
         val opResolution = getResolvedProviderMetadata(opChain);
-        val opExpTime = opResolution.expirationTime();
 
         if (configuration.getFederation().isSendTrustChain()) {
             val rpEntity = new EntityID(configuration.getFederation().getEntityId());
@@ -64,12 +57,10 @@ public class FederationChainResolver {
             val rpChain = resolve(resolver, null, rpEntity);
             LOGGER.debug("RP chain: {}", rpChain);
             val trustChain = rpChain.toSerializedJWTs();
-            val rpExpTime = new Date(rpChain.resolveExpirationTime().getTime() - expiryMargin);
-            var finalExpTime = opExpTime;
-            if (rpExpTime.before(finalExpTime)) {
-                finalExpTime = rpExpTime;
-            }
-            return new ResolutionResult(opResolution.metadata(), finalExpTime, opResolution.federationJWKS(), trustChain);
+            val rpValidUntil = rpChain.resolveExpirationTime().toInstant();
+            val opValidUntil = opResolution.validUntil();
+            val validUntil = rpValidUntil.isBefore(opValidUntil) ? rpValidUntil : opValidUntil;
+            return new ResolutionResult(opResolution.metadata(), opResolution.federationJWKS(), trustChain, validUntil);
         }
 
         return opResolution;
@@ -125,8 +116,8 @@ public class FederationChainResolver {
             }
 
             val metadata = OIDCProviderMetadata.parse(resolvedJson);
-            val chainExpirationTime = new Date(chain.resolveExpirationTime().getTime() - expiryMargin);
-            return new ResolutionResult(metadata, chainExpirationTime, federationJWKS, null);
+            val validUntil = chain.resolveExpirationTime().toInstant();
+            return new ResolutionResult(metadata, federationJWKS, null, validUntil);
         } catch (final com.nimbusds.oauth2.sdk.ParseException | PolicyViolationException e) {
             throw new OidcException("Cannot resolve provider metadata via federation", e);
         }
@@ -159,5 +150,7 @@ public class FederationChainResolver {
         return anchors;
     }
 
-    public record ResolutionResult(OIDCProviderMetadata metadata, Date expirationTime, JWKSet federationJWKS, List<String> trustChain) {}
+    /** The resolved chain is valid until its earliest signed expiration. */
+    public record ResolutionResult(OIDCProviderMetadata metadata, JWKSet federationJWKS,
+                                   List<String> trustChain, Instant validUntil) {}
 }
