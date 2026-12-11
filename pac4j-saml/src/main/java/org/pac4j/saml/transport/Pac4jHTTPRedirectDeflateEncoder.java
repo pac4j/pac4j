@@ -6,6 +6,7 @@ import lombok.val;
 import net.shibboleth.shared.codec.Base64Support;
 import net.shibboleth.shared.collection.Pair;
 import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.io.NoWrapAutoEndDeflaterOutputStream;
 import net.shibboleth.shared.net.URLBuilder;
 import net.shibboleth.shared.xml.SerializeSupport;
 import org.opensaml.core.xml.XMLObject;
@@ -32,8 +33,8 @@ import java.io.ByteArrayOutputStream;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.zip.Deflater;
-import java.util.zip.DeflaterOutputStream;
 
 /**
  * Pac4j implementation extending directly the {@link AbstractMessageEncoder}
@@ -119,10 +120,10 @@ public class Pac4jHTTPRedirectDeflateEncoder extends AbstractMessageEncoder {
             val messageStr = SerializeSupport.nodeToString(marshallMessage(message));
 
             val bytesOut = new ByteArrayOutputStream();
-            val deflater = new Deflater(Deflater.DEFLATED, true);
-            val deflaterStream = new DeflaterOutputStream(bytesOut, deflater);
-            deflaterStream.write(messageStr.getBytes(StandardCharsets.UTF_8));
-            deflaterStream.finish();
+            try (val deflaterStream = new NoWrapAutoEndDeflaterOutputStream(bytesOut, Deflater.DEFLATED)) {
+                deflaterStream.write(messageStr.getBytes(StandardCharsets.UTF_8));
+                deflaterStream.finish();
+            }
 
             return Base64Support.encode(bytesOut.toByteArray(), Base64Support.UNCHUNKED);
         } catch (final Exception e) {
@@ -176,6 +177,9 @@ public class Pac4jHTTPRedirectDeflateEncoder extends AbstractMessageEncoder {
                 p.getFirst().equals("SigAlg") ||
                 p.getFirst().equals("Signature"));
 
+        // Endpoint parameters stay in the URL but are not part of the SAML binding signature.
+        val endpointParameters = new ArrayList<>(queryParams);
+        queryParams.clear();
         val outboundMessage = (SAMLObject) messageContext.getMessage();
 
         if (outboundMessage instanceof RequestAbstractType) {
@@ -208,6 +212,7 @@ public class Pac4jHTTPRedirectDeflateEncoder extends AbstractMessageEncoder {
             }
         }
 
+        queryParams.addAll(0, endpointParameters);
         return urlBuilder.buildURL();
     }
 

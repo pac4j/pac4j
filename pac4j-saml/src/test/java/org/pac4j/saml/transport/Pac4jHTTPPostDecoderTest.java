@@ -4,6 +4,7 @@ import lombok.val;
 import net.shibboleth.shared.component.ComponentInitializationException;
 import org.junit.jupiter.api.Test;
 import org.opensaml.messaging.decoder.MessageDecodingException;
+import org.opensaml.saml.common.binding.SAMLBindingSupport;
 import org.opensaml.saml.saml2.core.impl.ResponseImpl;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.test.context.session.MockSessionStore;
@@ -13,6 +14,7 @@ import org.pac4j.test.context.MockWebContext;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -108,6 +110,8 @@ public class Pac4jHTTPPostDecoderTest {
         webContext.setRequestContent(message);
 
         decode(decoder);
+        assertEquals("https://localhost:8443/anzo_authenticate?client_name=GSAML",
+            SAMLBindingSupport.getRelayState(decoder.getMessageContext()));
     }
 
     @Test

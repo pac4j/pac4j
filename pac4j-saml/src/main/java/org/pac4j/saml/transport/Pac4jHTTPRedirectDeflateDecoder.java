@@ -2,7 +2,6 @@ package org.pac4j.saml.transport;
 
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
-import org.opensaml.core.xml.XMLObject;
 import org.opensaml.messaging.decoder.MessageDecodingException;
 import org.opensaml.saml.common.SAMLObject;
 import org.opensaml.saml.common.binding.SAMLBindingSupport;
@@ -48,8 +47,12 @@ public class Pac4jHTTPRedirectDeflateDecoder extends AbstractPac4jDecoder {
             SAMLBindingSupport.setRelayState(messageContext.getMessageContext(), relayState);
 
             val base64DecodedMessage = this.getBase64DecodedMessage();
-            val inflatedMessage = inflate(base64DecodedMessage);
-            XMLObject inboundMessage = (SAMLObject) this.unmarshallMessage(inflatedMessage);
+            final SAMLObject inboundMessage;
+            try (val inflatedMessage = inflate(base64DecodedMessage)) {
+                inboundMessage = (SAMLObject) this.unmarshallMessage(inflatedMessage);
+            } catch (final IOException e) {
+                throw new MessageDecodingException("Could not close the inflated SAML message", e);
+            }
             SAML2ProtocolMessages.received(inboundMessage);
             messageContext.getMessageContext().setMessage(inboundMessage);
             LOGGER.debug("Decoded SAML message");

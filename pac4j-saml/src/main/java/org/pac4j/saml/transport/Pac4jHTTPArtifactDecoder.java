@@ -287,10 +287,6 @@ public class Pac4jHTTPArtifactDecoder extends AbstractMessageDecoder implements 
             val artifact = parseArtifact(encodedArtifact);
 
             val peerRoleDescriptor = resolvePeerRoleDescriptor(artifact);
-            if (peerRoleDescriptor == null) {
-                throw new MessageDecodingException("Failed to resolve peer RoleDescriptor based on inbound artifact");
-            }
-
             val ars = resolveArtifactEndpoint(artifact, peerRoleDescriptor);
 
             val inboundMessage = dereferenceArtifact(artifact, peerRoleDescriptor, ars);

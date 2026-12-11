@@ -3,7 +3,6 @@ package org.pac4j.saml.transport;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import lombok.val;
 import org.pac4j.core.context.WebContext;
 
 import java.io.ByteArrayOutputStream;
@@ -19,7 +18,6 @@ import java.nio.charset.StandardCharsets;
  */
 @Accessors(chain = true)
 public class DefaultPac4jSAMLResponse implements Pac4jSAMLResponse {
-    private final ByteArrayOutputStream outputStream;
     @Getter
     private final OutputStreamWriter outputStreamWriter;
     @Getter
@@ -37,8 +35,7 @@ public class DefaultPac4jSAMLResponse implements Pac4jSAMLResponse {
     public DefaultPac4jSAMLResponse(final WebContext response) {
         webContext = response;
 
-        outputStream = new ByteArrayOutputStream();
-        outputStreamWriter = new Pac4jServletOutputStreamWriter(outputStream);
+        outputStreamWriter = new Pac4jServletOutputStreamWriter(new ByteArrayOutputStream());
     }
 
     /** {@inheritDoc} */
@@ -74,19 +71,9 @@ public class DefaultPac4jSAMLResponse implements Pac4jSAMLResponse {
             outputStream = out;
         }
 
-        public final String getOutgoingContent() {
-            try {
-                val result = new String(this.outputStream.toByteArray(), StandardCharsets.UTF_8);
-                return result;
-            } catch (final Exception e) {
-                throw new RuntimeException(e);
-            }
-
-        }
-
         @Override
         public String toString() {
-            return this.getOutgoingContent();
+            return outputStream.toString(StandardCharsets.UTF_8);
         }
     }
 }

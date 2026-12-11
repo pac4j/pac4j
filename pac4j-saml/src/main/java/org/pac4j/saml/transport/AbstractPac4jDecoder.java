@@ -1,7 +1,5 @@
 package org.pac4j.saml.transport;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,6 +9,7 @@ import net.shibboleth.shared.component.ComponentInitializationException;
 import net.shibboleth.shared.logic.Constraint;
 import net.shibboleth.shared.xml.ParserPool;
 import net.shibboleth.shared.xml.XMLParserException;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.hc.core5.net.URLEncodedUtils;
 import org.opensaml.core.xml.XMLObject;
 import org.opensaml.core.xml.io.UnmarshallingException;
@@ -19,11 +18,13 @@ import org.opensaml.messaging.decoder.AbstractMessageDecoder;
 import org.opensaml.messaging.decoder.MessageDecodingException;
 import org.opensaml.saml.common.binding.SAMLBindingSupport;
 import org.opensaml.saml.common.messaging.context.SAMLBindingContext;
+import org.opensaml.saml.common.xml.SAMLConstants;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.saml.context.SAML2MessageContext;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Optional;
 
 /**
@@ -45,6 +46,8 @@ public abstract class AbstractPac4jDecoder extends AbstractMessageDecoder {
     @Getter
     protected final CallContext callContext;
 
+    private String formRelayState;
+
 
     /**
      * <p>getBase64DecodedMessage.</p>
@@ -53,6 +56,7 @@ public abstract class AbstractPac4jDecoder extends AbstractMessageDecoder {
      * @throws MessageDecodingException if any.
      */
     protected byte[] getBase64DecodedMessage() throws MessageDecodingException {
+        formRelayState = null;
         Optional<String> encodedMessage = Optional.empty();
         for (val parameter : SAML_PARAMETERS) {
             encodedMessage = this.callContext.webContext().getRequestParameter(parameter);
@@ -65,15 +69,15 @@ public abstract class AbstractPac4jDecoder extends AbstractMessageDecoder {
             // we have a body, it may be the SAML request/response directly
             // but we also try to parse it as a list key=value where the value is the SAML request/response
             if (encodedMessage.isPresent()) {
-                val a = URLEncodedUtils.parse(encodedMessage.get(), StandardCharsets.UTF_8);
-                final Multimap<String, String>  paramMap = HashMultimap.create();
-                for (val p : a) {
-                    paramMap.put(p.getName(), p.getValue());
+                val form = new HashMap<String, String>();
+                for (val field : URLEncodedUtils.parse(encodedMessage.get(), StandardCharsets.UTF_8)) {
+                    form.putIfAbsent(field.getName(), field.getValue());
                 }
                 for (val parameter : SAML_PARAMETERS) {
-                    val newEncodedMessageCollection = paramMap.get(parameter);
-                    if (newEncodedMessageCollection != null && !newEncodedMessageCollection.isEmpty()) {
-                        encodedMessage = Optional.of(newEncodedMessageCollection.iterator().next());
+                    val value = form.get(parameter);
+                    if (value != null) {
+                        encodedMessage = Optional.of(value);
+                        formRelayState = form.get("RelayState");
                         break;
                     }
                 }
@@ -124,8 +128,14 @@ public abstract class AbstractPac4jDecoder extends AbstractMessageDecoder {
     protected void populateBindingContext(final SAML2MessageContext messageContext) {
         val bindingContext = messageContext.getMessageContext().getSubcontext(SAMLBindingContext.class, true);
         bindingContext.setBindingUri(getBindingURI(messageContext));
-        bindingContext.setHasBindingSignature(false);
-        bindingContext.setRelayState(bindingContext.getRelayState());
+        val webContext = callContext.webContext();
+        bindingContext.setHasBindingSignature(SAMLConstants.SAML2_REDIRECT_BINDING_URI.equals(bindingContext.getBindingUri())
+            && webContext.getRequestParameter("Signature").filter(StringUtils::isNotBlank).isPresent()
+            && webContext.getRequestParameter("SigAlg").filter(StringUtils::isNotBlank).isPresent());
+        if (formRelayState != null && bindingContext.getRelayState() == null
+            && SAMLConstants.SAML2_POST_BINDING_URI.equals(bindingContext.getBindingUri())) {
+            bindingContext.setRelayState(formRelayState);
+        }
         bindingContext.setIntendedDestinationEndpointURIRequired(SAMLBindingSupport.isMessageSigned(messageContext.getMessageContext()));
     }
 
@@ -146,11 +156,8 @@ public abstract class AbstractPac4jDecoder extends AbstractMessageDecoder {
      */
     protected XMLObject unmarshallMessage(final InputStream messageStream) throws MessageDecodingException {
         try {
-            val message = XMLObjectSupport.unmarshallFromInputStream(getParserPool(), messageStream);
-            return message;
-        } catch (final XMLParserException e) {
-            throw new MessageDecodingException("Error unmarshalling message from input stream", e);
-        } catch (final UnmarshallingException e) {
+            return XMLObjectSupport.unmarshallFromInputStream(getParserPool(), messageStream);
+        } catch (final XMLParserException | UnmarshallingException e) {
             throw new MessageDecodingException("Error unmarshalling message from input stream", e);
         }
     }
