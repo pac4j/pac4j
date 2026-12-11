@@ -1,10 +1,10 @@
 package org.pac4j.scribe.builder.api;
 
 import com.github.scribejava.core.builder.api.DefaultApi20;
-import com.github.scribejava.core.model.Verb;
-import java.util.HashMap;
+import lombok.val;
 import org.pac4j.core.util.CommonHelper;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -27,7 +27,7 @@ public final class StravaApi20 extends DefaultApi20 {
     /**
      * possible values: auto or force. If force, the authorisation dialog is always displayed by Strava.
      */
-    private String approvalPrompt;
+    private final String approvalPrompt;
 
     /**
      * <p>Constructor for StravaApi20.</p>
@@ -46,21 +46,13 @@ public final class StravaApi20 extends DefaultApi20 {
 
     /** {@inheritDoc} */
     @Override
-    public Verb getAccessTokenVerb() {
-        return Verb.POST;
-    }
-
-    /** {@inheritDoc} */
-    @Override
     public String getAuthorizationUrl(String responseType, String apiKey, String callback, String scope, String state,
             Map<String, String> additionalParams) {
         CommonHelper.assertNotBlank("callback", callback, "Must provide a valid callback url.");
 
-        if (additionalParams == null) {
-            additionalParams = new HashMap<>();
-        }
-        additionalParams.put("approval_prompt=", this.approvalPrompt);
-        return super.getAuthorizationUrl(responseType, apiKey, callback, scope, state, additionalParams);
+        val params = additionalParams == null ? new LinkedHashMap<String, String>() : new LinkedHashMap<>(additionalParams);
+        params.put("approval_prompt", this.approvalPrompt);
+        return super.getAuthorizationUrl(responseType, apiKey, callback, scope, state, params);
     }
 
     /** {@inheritDoc} */

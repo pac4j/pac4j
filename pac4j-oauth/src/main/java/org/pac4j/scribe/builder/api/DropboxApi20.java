@@ -1,7 +1,6 @@
 package org.pac4j.scribe.builder.api;
 
 import com.github.scribejava.core.builder.api.DefaultApi20;
-import com.github.scribejava.core.model.Verb;
 
 /**
  * This class represents the OAuth API implementation for DropBox using OAuth protocol version 2.
@@ -27,11 +26,5 @@ public class DropboxApi20 extends DefaultApi20 {
     @Override
     protected String getAuthorizationBaseUrl() {
         return AUTH_URL;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public Verb getAccessTokenVerb() {
-        return Verb.POST;
     }
 }

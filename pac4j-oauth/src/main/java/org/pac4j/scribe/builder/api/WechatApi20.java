@@ -18,6 +18,7 @@ import org.pac4j.scribe.extractors.WechatJsonExtractor;
 import org.pac4j.scribe.service.WechatService;
 
 import java.io.OutputStream;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -60,7 +61,7 @@ public class WechatApi20 extends DefaultApi20 {
     /** {@inheritDoc} */
     @Override
     public String getAccessTokenEndpoint() {
-        return TOKEN_ENDPOINT_URL + "?grant_type=authorization_code";
+        return TOKEN_ENDPOINT_URL;
     }
 
     /** {@inheritDoc} */
@@ -68,9 +69,9 @@ public class WechatApi20 extends DefaultApi20 {
     public String getAuthorizationUrl(String responseType, String apiKey, String callback, String scope, String state,
             Map<String, String> additionalParams) {
         var authorizationUrl = super.getAuthorizationUrl(responseType, apiKey, callback, scope, state, additionalParams);
-        authorizationUrl = authorizationUrl.replace(OAuthConstants.CLIENT_ID, APPID);
+        authorizationUrl = authorizationUrl.replace("&" + OAuthConstants.CLIENT_ID + "=", "&" + APPID + "=");
         if (scope != null && scope.contains(
-            WechatClient.WechatScope.SNSAPI_LOGIN.toString().toLowerCase())) {
+            WechatClient.WechatScope.SNSAPI_LOGIN.name().toLowerCase(Locale.ROOT))) {
             authorizationUrl = AUTHORIZE_ENDPOINT_URL_1 + authorizationUrl;
         } else {
             authorizationUrl = AUTHORIZE_ENDPOINT_URL_2 + authorizationUrl;

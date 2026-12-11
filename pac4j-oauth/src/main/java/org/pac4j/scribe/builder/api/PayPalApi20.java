@@ -4,7 +4,7 @@ import com.github.scribejava.core.builder.api.DefaultApi20;
 import lombok.val;
 import org.pac4j.core.util.CommonHelper;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -24,12 +24,10 @@ public class PayPalApi20 extends DefaultApi20 {
         CommonHelper.assertNotBlank("callback", callback,
             "Must provide a valid url as callback. PayPal does not support OOB");
 
-        if (additionalParams == null) {
-            additionalParams = new HashMap<>();
-        }
+        val params = additionalParams == null ? new LinkedHashMap<String, String>() : new LinkedHashMap<>(additionalParams);
         val nonce = System.currentTimeMillis() + CommonHelper.randomString(10);
-        additionalParams.put("nonce", nonce);
-        return super.getAuthorizationUrl(responseType, apiKey, callback, scope, state, additionalParams);
+        params.put("nonce", nonce);
+        return super.getAuthorizationUrl(responseType, apiKey, callback, scope, state, params);
     }
 
     /** {@inheritDoc} */

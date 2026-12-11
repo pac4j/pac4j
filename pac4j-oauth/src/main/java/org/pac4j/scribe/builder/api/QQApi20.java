@@ -47,7 +47,7 @@ public class QQApi20 extends DefaultApi20 {
     /** {@inheritDoc} */
     @Override
     public String getAccessTokenEndpoint() {
-        return TOKEN_ENDPOINT_URL + "?grant_type=authorization_code";
+        return TOKEN_ENDPOINT_URL;
     }
 
     /** {@inheritDoc} */
