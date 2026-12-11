@@ -1,10 +1,15 @@
 package org.pac4j.test.context;
 
+import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.Accessors;
 import lombok.val;
 import org.pac4j.core.context.Cookie;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.util.Pac4jConstants;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.*;
 
 import static org.pac4j.core.context.HttpConstants.*;
@@ -15,6 +20,7 @@ import static org.pac4j.core.context.HttpConstants.*;
  * @author Jerome Leleu
  * @since 1.4.0
  */
+@Accessors(chain = true)
 public final class MockWebContext implements WebContext {
 
     protected final Map<String, String> parameters = new HashMap<>();
@@ -25,32 +31,53 @@ public final class MockWebContext implements WebContext {
 
     protected String method = HTTP_METHOD.GET.name();
 
+    @Getter
+    @Setter
+    @Accessors(chain = false)
     protected String serverName = "localhost";
 
+    @Getter
+    @Setter
     protected String scheme = SCHEME_HTTP;
 
+    @Getter
+    @Setter
     protected boolean secure = false;
 
+    @Getter
+    @Setter
+    @Accessors(chain = false)
     protected int serverPort = DEFAULT_HTTP_PORT;
 
+    @Setter
     protected String fullRequestURL = null;
 
     protected String ip = null;
 
+    @Getter
     protected final Collection<Cookie> requestCookies = new LinkedHashSet<>();
 
+    @Getter
+    @Setter
     protected String path = Pac4jConstants.EMPTY_STRING;
 
+    @Setter
+    @Accessors(chain = false)
     protected String requestContent;
 
+    @Getter
     protected String responseContent = Pac4jConstants.EMPTY_STRING;
 
+    @Getter
     protected int responseStatus = -1;
 
-    protected final Map<String, String> responseHeaders = new HashMap<>();
+    @Getter
+    protected final Map<String, String> responseHeaders = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
+    @Getter
     protected final Collection<Cookie> responseCookies = new LinkedHashSet<>();
 
+    @Setter
     protected String queryString = null;
 
     protected String encoding = null;
@@ -156,66 +183,17 @@ public final class MockWebContext implements WebContext {
     }
 
     @Override
-    public String getServerName() {
-        return serverName;
-    }
-
-    @Override
-    public int getServerPort() {
-        return serverPort;
-    }
-
-    public void setServerName(String serverName) {
-        this.serverName = serverName;
-    }
-
-    public void setServerPort(int serverPort) {
-        this.serverPort = serverPort;
-    }
-
-    @Override
-    public String getScheme() {
-        return scheme;
-    }
-
-    public MockWebContext setScheme(final String scheme) {
-        this.scheme = scheme;
-        return this;
-    }
-
-    @Override
-    public boolean isSecure() { return this.secure; }
-
-    public MockWebContext setSecure(final boolean secure) {
-        this.secure = secure;
-        return this;
-    }
-
-    @Override
     public String getFullRequestURL() {
-        return Objects.requireNonNullElseGet(fullRequestURL, () -> scheme + "://" + serverName + ":" + serverPort + "/");
-    }
-
-    public MockWebContext setFullRequestURL(String fullRequestURL) {
-        this.fullRequestURL = fullRequestURL;
-        return this;
-    }
-
-    @Override
-    public Collection<Cookie> getRequestCookies() {
-        return this.requestCookies;
-    }
-
-    public Collection<Cookie> getResponseCookies() { return this.responseCookies; }
-
-    @Override
-    public String getPath() {
-        return path;
-    }
-
-    public MockWebContext setPath(final String path) {
-        this.path = path;
-        return this;
+        if (fullRequestURL != null) {
+            return fullRequestURL;
+        }
+        val requestPath = path != null && path.startsWith("/") ? path : "/" + Objects.toString(path, Pac4jConstants.EMPTY_STRING);
+        try {
+            val url = new URI(scheme, null, serverName, serverPort, requestPath, null, null).toASCIIString();
+            return queryString == null ? url : url + '?' + queryString;
+        } catch (final URISyntaxException e) {
+            throw new IllegalArgumentException("Invalid mock request URL", e);
+        }
     }
 
     @Override
@@ -228,28 +206,14 @@ public final class MockWebContext implements WebContext {
         return Optional.ofNullable(this.responseHeaders.get(name));
     }
 
-    public String getResponseContent() {
-        return this.responseContent;
-    }
-
-    public int getResponseStatus() {
-        return this.responseStatus;
-    }
-
-    public Map<String, String> getResponseHeaders() {
-        return this.responseHeaders;
-    }
-
     @Override
-    public void setResponseContentType(final String content) {}
+    public void setResponseContentType(final String content) {
+        setResponseHeader(CONTENT_TYPE_HEADER, content);
+    }
 
     @Override
     public void addResponseCookie(Cookie cookie) {
         this.responseCookies.add(cookie);
-    }
-
-    public void setRequestContent(String requestContent) {
-        this.requestContent = requestContent;
     }
 
     @Override
@@ -263,12 +227,7 @@ public final class MockWebContext implements WebContext {
 
     @Override
     public Optional<String> getQueryString() {
-        return Optional.ofNullable(this.queryString);
-    }
-
-    public MockWebContext setQueryString(final String queryString) {
-        this.queryString = queryString;
-        return this;
+        return queryString == null && fullRequestURL != null ? WebContext.super.getQueryString() : Optional.ofNullable(queryString);
     }
 
     @Override
