@@ -8,6 +8,10 @@ import com.github.scribejava.core.model.OAuthConstants;
 import com.github.scribejava.core.model.OAuthRequest;
 import com.github.scribejava.core.oauth.AccessTokenRequestParams;
 import com.github.scribejava.core.oauth.OAuth20Service;
+import com.github.scribejava.core.oauth2.clientauthentication.HttpBasicAuthenticationScheme;
+import com.github.scribejava.core.oauth2.clientauthentication.RequestBodyAuthenticationScheme;
+import com.github.scribejava.core.pkce.PKCE;
+import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.oauth.profile.JsonHelper;
 
@@ -22,8 +26,6 @@ import java.util.Map;
  * @since 5.3.1
  */
 public class CronofyService extends OAuth20Service {
-
-    private final DefaultApi20 api;
 
     /**
      * <p>Constructor for CronofyService.</p>
@@ -43,12 +45,13 @@ public class CronofyService extends OAuth20Service {
                           final String defaultScope, final String responseType, final OutputStream debugStream,
                           final String userAgent, final HttpClientConfig httpClientConfig, final HttpClient httpClient) {
         super(api, apiKey, apiSecret, callback, defaultScope, responseType, debugStream, userAgent, httpClientConfig, httpClient);
-        this.api = api;
     }
 
     /** {@inheritDoc} */
-    protected OAuthRequest createAccessTokenRequest(AccessTokenRequestParams params) {
-        final OAuthRequest request = new OAuthRequest(api.getAccessTokenVerb(), api.getAccessTokenEndpoint());
+    @Override
+    protected OAuthRequest createAccessTokenRequest(final AccessTokenRequestParams params) {
+        val api = getApi();
+        val request = new OAuthRequest(api.getAccessTokenVerb(), api.getAccessTokenEndpoint());
 
         final Map<String, String> map = new HashMap<>();
         map.put(OAuthConstants.CLIENT_ID, getApiKey());
@@ -56,6 +59,9 @@ public class CronofyService extends OAuth20Service {
         map.put(OAuthConstants.GRANT_TYPE, OAuthConstants.AUTHORIZATION_CODE);
         map.put(OAuthConstants.CODE, params.getCode());
         map.put(OAuthConstants.REDIRECT_URI, getCallback());
+        if (params.getPkceCodeVerifier() != null) {
+            map.put(PKCE.PKCE_CODE_VERIFIER_PARAM, params.getPkceCodeVerifier());
+        }
         final String json;
         try {
             json = JsonHelper.getMapper().writeValueAsString(map);
@@ -67,6 +73,17 @@ public class CronofyService extends OAuth20Service {
         request.addHeader("Content-Type", "application/json; charset=utf-8");
 
         logRequestWithParams("access token", request);
+        return request;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected OAuthRequest createRefreshTokenRequest(final String refreshToken, final String scope) {
+        val request = super.createRefreshTokenRequest(refreshToken, scope);
+        if (getApi().getClientAuthentication() == HttpBasicAuthenticationScheme.instance()) {
+            request.getHeaders().remove(OAuthConstants.HEADER);
+            RequestBodyAuthenticationScheme.instance().addClientAuthentication(request, getApiKey(), getApiSecret());
+        }
         return request;
     }
 }

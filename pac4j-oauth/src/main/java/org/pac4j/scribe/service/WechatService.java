@@ -9,22 +9,18 @@ import org.pac4j.scribe.builder.api.WechatApi20;
 import com.github.scribejava.core.builder.api.DefaultApi20;
 import com.github.scribejava.core.httpclient.HttpClient;
 import com.github.scribejava.core.httpclient.HttpClientConfig;
+import com.github.scribejava.core.model.OAuth2AccessToken;
 import com.github.scribejava.core.model.OAuthAsyncRequestCallback;
 import com.github.scribejava.core.model.OAuthRequest;
-import com.github.scribejava.core.model.Response;
 import com.github.scribejava.core.oauth.OAuth20Service;
 
 /**
- * As of scribejava 5.3, the enumeration class ClientAuthenticationType does not support inheritance,
- * and can not complete the client authentication of wechat.
+ * Adds WeChat's application parameters to token requests.
  *
  * @author zhangzhenli
  * @since 3.1.0
  */
 public class WechatService extends OAuth20Service {
-
-    private final String apiKey;
-    private final String apiSecrect;
 
     /**
      * Default constructor
@@ -42,29 +38,26 @@ public class WechatService extends OAuth20Service {
     public WechatService(DefaultApi20 api, String apiKey, String apiSecret, String callback, String scope,
             String responseType, String userAgent, HttpClientConfig httpClientConfig, HttpClient httpClient) {
         super(api, apiKey, apiSecret, callback, scope, responseType, null, userAgent, httpClientConfig, httpClient);
-        this.apiKey = apiKey;
-        this.apiSecrect = apiSecret;
     }
 
     /** {@inheritDoc} */
     @Override
-    public <R> Future<R> execute(OAuthRequest request, OAuthAsyncRequestCallback<R> callback,
-                                 OAuthRequest.ResponseConverter<R> converter) {
-        var authRequest = addClientAuthentication(request);
-        return super.execute(authRequest, callback, converter);
+    protected OAuth2AccessToken sendAccessTokenRequestSync(final OAuthRequest request)
+        throws IOException, InterruptedException, ExecutionException {
+        addClientAuthentication(request);
+        return super.sendAccessTokenRequestSync(request);
     }
 
     /** {@inheritDoc} */
     @Override
-    public Response execute(OAuthRequest request)
-        throws InterruptedException, ExecutionException, IOException {
-        var authRequest = addClientAuthentication(request);
-        return super.execute(authRequest);
+    protected Future<OAuth2AccessToken> sendAccessTokenRequestAsync(final OAuthRequest request,
+                                                                   final OAuthAsyncRequestCallback<OAuth2AccessToken> callback) {
+        addClientAuthentication(request);
+        return super.sendAccessTokenRequestAsync(request, callback);
     }
 
-    private OAuthRequest addClientAuthentication(OAuthRequest request) {
-        request.addParameter(WechatApi20.APPID, this.apiKey);
-        request.addParameter(WechatApi20.SECRET, this.apiSecrect);
-        return request;
+    private void addClientAuthentication(final OAuthRequest request) {
+        request.addParameter(WechatApi20.APPID, getApiKey());
+        request.addParameter(WechatApi20.SECRET, getApiSecret());
     }
 }
