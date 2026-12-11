@@ -44,7 +44,7 @@ public class OidcConfigurationTests implements TestsConstants {
     public void setUp() {
         config = new OidcConfiguration();
         config.setClientId(KEY);
-        config.setDiscoveryURI(CASSERVERPAC4J_OIDC_URL);
+        config.setDiscoveryURI("classpath:oidc-config-provider.json");
         config.setAllowUnsignedIdTokens(true);
         config.setOidcClient(mock(OidcClient.class));
     }
