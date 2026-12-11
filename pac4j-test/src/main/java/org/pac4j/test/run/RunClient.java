@@ -7,7 +7,6 @@ import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
-import org.pac4j.core.context.session.SessionStore;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.Gender;
@@ -15,14 +14,11 @@ import org.pac4j.test.util.TestsConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Scanner;
-import java.util.StringTokenizer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -39,8 +35,8 @@ public abstract class RunClient implements TestsConstants {
     public void run() {
         val client = getClient();
         val context = MockWebContext.create();
-        final SessionStore sessionStore = new MockSessionStore();
-        val url = ((FoundAction) client.getRedirectionAction(new CallContext(context, sessionStore)).get()).getLocation();
+        val ctx = new CallContext(context, new MockSessionStore());
+        val url = ((FoundAction) client.getRedirectionAction(ctx).orElseThrow()).getLocation();
         logger.warn("Redirect to: \n{}", url);
         if (StringUtils.isNotBlank(getLogin()) && StringUtils.isNotBlank(getPassword())) {
             logger.warn("Use credentials: {} / {}", getLogin(), getPassword());
@@ -54,16 +50,17 @@ public abstract class RunClient implements TestsConstants {
         val scanner = new Scanner(System.in, StandardCharsets.UTF_8.name());
         val returnedUrl = scanner.nextLine().trim();
         populateContextWithUrl(context, returnedUrl);
-        val credentials = client.getCredentials(new CallContext(context, sessionStore));
-        if (credentials.isPresent()) {
-            val profile = client.getUserProfile(new CallContext(context, sessionStore), credentials.get());
-            logger.debug("userProfile: {}", profile);
-            if (profile.isPresent() || !canCancel()) {
-                val commonProfile = (CommonProfile) profile.get();
-                verifyProfile(commonProfile);
-                logger.warn("## Java serialization");
-                verifyProfile(SerializationUtils.roundtrip(commonProfile));
-            }
+        val profile = client.getCredentials(ctx)
+            .flatMap(credentials -> client.validateCredentials(ctx, credentials))
+            .flatMap(credentials -> client.getUserProfile(ctx, credentials));
+        logger.debug("userProfile: {}", profile);
+        if (profile.isPresent()) {
+            val commonProfile = (CommonProfile) profile.orElseThrow();
+            verifyProfile(commonProfile);
+            logger.warn("## Java serialization");
+            verifyProfile(SerializationUtils.roundtrip(commonProfile));
+        } else {
+            assertTrue(canCancel(), "No profile was returned");
         }
         logger.warn("################");
         logger.warn("Test successful!");
@@ -106,33 +103,21 @@ public abstract class RunClient implements TestsConstants {
     }
 
     protected void populateContextWithUrl(final MockWebContext context, String url) {
-        var pos = url.indexOf("?");
-        if (pos >= 0) {
-            url = url.substring(pos + 1);
-
-            // removing stuffs after the hash for a regular query string
-            pos = url.indexOf("#");
-            if (pos >= 0) {
-                url = url.substring(0, pos);
-            }
-        } else {
-            // this is a hack to test client side stuffs, it would not work for server side
-            pos = url.indexOf("#");
-            if (pos >= 0) {
-                url = url.substring(pos + 1);
-            }
+        val query = url.indexOf('?');
+        val fragment = url.indexOf('#');
+        if (fragment >= 0 && (query < 0 || fragment < query)) {
+            // Fragment parameters are available only in this manual simulation.
+            url = url.substring(fragment + 1);
+        } else if (query >= 0) {
+            url = url.substring(query + 1, fragment < 0 ? url.length() : fragment);
         }
-        final Map<String, String> parameters = new HashMap<>();
-        val st = new StringTokenizer(url, "&");
-        while (st.hasMoreTokens()) {
-            val keyValue = st.nextToken();
-            val parts = keyValue.split("=");
-            if (parts != null && parts.length >= 2) {
-                try {
-                    parameters.put(parts[0], URLDecoder.decode(parts[1], StandardCharsets.UTF_8.name()));
-                } catch (final UnsupportedEncodingException e) {
-                    throw new RuntimeException(e);
-                }
+        val parameters = new HashMap<String, String>();
+        for (val field : StringUtils.split(url, '&')) {
+            val separator = field.indexOf('=');
+            if (separator >= 0) {
+                val name = URLDecoder.decode(field.substring(0, separator), StandardCharsets.UTF_8);
+                val value = URLDecoder.decode(field.substring(separator + 1), StandardCharsets.UTF_8);
+                parameters.put(name, value);
             }
         }
         context.addRequestParameters(parameters);
