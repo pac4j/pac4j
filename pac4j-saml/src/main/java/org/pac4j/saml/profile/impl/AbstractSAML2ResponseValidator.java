@@ -353,7 +353,7 @@ public abstract class AbstractSAML2ResponseValidator implements SAML2ResponseVal
         }
 
         val verified = endpoints.stream()
-            .allMatch(endpoint -> compareEndpoints(destination, endpoint));
+            .anyMatch(endpoint -> compareEndpoints(destination, endpoint));
         if (!verified) {
             throw new SAMLEndpointMismatchException("Intended destination " + destination
                 + " doesn't match any of the endpoint URLs  "
