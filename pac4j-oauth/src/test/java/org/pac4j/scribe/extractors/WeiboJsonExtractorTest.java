@@ -1,6 +1,8 @@
 package org.pac4j.scribe.extractors;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.scribejava.core.model.Response;
+import lombok.val;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import org.pac4j.scribe.model.WeiboToken;
@@ -8,6 +10,7 @@ import org.pac4j.scribe.model.WeiboToken;
 import com.github.scribejava.core.exceptions.OAuthException;
 
 import java.io.IOException;
+import java.util.Map;
 
 
 /**
@@ -34,6 +37,23 @@ public class WeiboJsonExtractorTest {
         " }";
 
     @Test
+    void readsANumericUidWithoutLosingPrecision() throws IOException {
+        val json = """
+            {"access_token":"sample","uid":9007199254740993}
+            """;
+        val token = assertInstanceOf(WeiboToken.class, extractor.extract(new Response(200, "OK", Map.of(), json)));
+        assertEquals("9007199254740993", token.getUid());
+    }
+
+    @Test
+    void rejectsANullUid() {
+        val response = new Response(200, "OK", Map.of(), """
+            {"access_token":"sample","uid":null}
+            """);
+        assertThrows(OAuthException.class, () -> extractor.extract(response));
+    }
+
+    @Test
     public void createTokenHasUid() throws IOException {
         var accessToken = extractor.createToken("ACCESS_TOKEN", null,
             123, null, null, mapper.readTree(responseOk), responseOk);
@@ -46,9 +66,8 @@ public class WeiboJsonExtractorTest {
 
     @Test
     public void createTokenWithOutUid() throws IOException {
-        assertThrows(OAuthException.class, () -> {
-            extractor.createToken("ACCESS_TOKEN", null,
-                123, null, null, mapper.readTree(responseError), responseError);
-        });
+        val error = assertThrows(OAuthException.class, () -> extractor.extract(new Response(200, "OK", Map.of(), responseError)));
+        assertTrue(error.getMessage().contains("UID"));
+        assertFalse(error.getMessage().contains("ACCESS_TOKEN"));
     }
 }

@@ -4,7 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.github.scribejava.core.exceptions.OAuthException;
 import com.github.scribejava.core.extractors.OAuth2AccessTokenJsonExtractor;
 import com.github.scribejava.core.model.OAuth2AccessToken;
-import org.pac4j.core.util.Pac4jConstants;
+import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.scribe.model.WeiboToken;
 
 /**
@@ -33,13 +34,12 @@ public class WeiboJsonExtractor extends OAuth2AccessTokenJsonExtractor {
     @Override
     protected OAuth2AccessToken createToken(String accessToken, String tokenType, Integer expiresIn, String refreshToken, String scope,
                                             JsonNode response, String rawResponse) {
-        var token = super.createToken(accessToken, tokenType, expiresIn, refreshToken,
-            scope, response, rawResponse);
-        var uid = extractRequiredParameter(response, "uid", rawResponse).asText();
-        if (uid == null || Pac4jConstants.EMPTY_STRING.equals(uid)) {
-            throw new OAuthException(
-                "There is no required UID in the response of the AssessToken endpoint.");
+        val node = response.path("uid");
+        val uid = node.isIntegralNumber() ? node.asText() : node.textValue();
+        if (StringUtils.isBlank(uid)) {
+            throw new OAuthException("Missing UID in Weibo access token");
         }
+        val token = super.createToken(accessToken, tokenType, expiresIn, refreshToken, scope, response, rawResponse);
         return new WeiboToken(token, uid);
     }
 }
