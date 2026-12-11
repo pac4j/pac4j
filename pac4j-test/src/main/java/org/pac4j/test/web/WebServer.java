@@ -16,7 +16,7 @@ import java.util.Map;
  */
 public class WebServer extends NanoHTTPD {
 
-    private Map<String, ServerResponse> responses = new HashMap<>();
+    private final Map<String, ServerResponse> responses = new HashMap<>();
 
     public WebServer(final int port) {
         super(port);
@@ -37,17 +37,36 @@ public class WebServer extends NanoHTTPD {
     }
 
     @Override
-    public Response serve(IHTTPSession session) {
-        String r = null;
-        val parameterList = session.getParameters().get("r");
-        if (parameterList != null && parameterList.size() > 0) {
-            r = parameterList.get(0);
+    public void start(final int timeout, final boolean daemon) throws IOException {
+        if (isAlive()) {
+            throw new IllegalStateException("HTTP server already started");
         }
-        val response = responses.get(r);
+        try {
+            super.start(timeout, daemon);
+        } catch (final IOException e) {
+            super.stop();
+            throw e;
+        }
+    }
+
+    @Override
+    public Response serve(final IHTTPSession session) {
+        val method = session.getMethod();
+        if (Method.POST.equals(method) || Method.PUT.equals(method)) {
+            try {
+                session.parseBody(new HashMap<>());
+            } catch (final IOException e) {
+                return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "Could not read the request body");
+            } catch (final ResponseException e) {
+                return newFixedLengthResponse(e.getStatus(), MIME_PLAINTEXT, e.getMessage());
+            }
+        }
+        val selectors = session.getParameters().get("r");
+        val response = responses.get(selectors == null || selectors.isEmpty() ? null : selectors.getFirst());
         if (response != null) {
             return newFixedLengthResponse(response.getStatus(), response.getMimeType(), response.getBody());
         } else {
-            return newFixedLengthResponse(NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE, "plain/text", "no response available");
+            return newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "no response available");
         }
     }
 }
