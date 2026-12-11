@@ -40,6 +40,8 @@ cfg.setResponseBindingType(SAMLConstants.SAML2_POST_BINDING_URI);
 // or cfg.setResponseBindingType(SAMLConstants.SAML2_ARTIFACT_BINDING_URI);
 ```
 
+With HTTP-POST, pac4j also reads `RelayState` alongside `SAMLResponse` when the web framework exposes the URL-encoded form as a raw request body.
+
 Notice that the SP metadata will define the POST binding for the IdP logout request.
 
 To request password authentication over a protected transport, use `cfg.setAuthnContextClassRefs(List.of(AuthnContext.PPT_AUTHN_CTX))`. The default comparison is `exact`. To request another comparison, set `comparisonType` together with at least one class reference. When validating the response, pac4j requires every configured class reference to be present.
@@ -126,6 +128,8 @@ cfg.setAuthnRequestSigned(true);
 
 The final result will be determined based on the IdP metadata and the configuration above.
 The IdP metadata will always be chosen in favor of the *pac4j* configuration, so if you need to purely rely on *pac4j*, you need to modify the metadata.
+
+For a signed HTTP-Redirect request, the signature covers the encoded SAML message, the optional `RelayState` and `SigAlg`. If the IdP endpoint already contains a query parameter such as `tenant=acme`, pac4j preserves it in the redirect URL and excludes it from the signature calculation.
 
 ## 2) Profile and attributes
 
