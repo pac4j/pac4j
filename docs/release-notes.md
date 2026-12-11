@@ -13,6 +13,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
   - dead code is removed and Lombok syntax sugars are used as much as possible
   - bug fixes across client reinitialization, callback and logout redirects, session renewal, and profile serialization (including dates and other typed attributes)
   - security hardening across resource type detection, token and client secret redaction in logs, token and signature validation, and JDBC parameter binding for SAML metadata
+  - test suite: 1,662 → 2,363 tests (+42.2%)
 - OIDC client authentication JWTs now use the provider issuer as their sole audience at the token and PAR endpoints (RFC 10070). The default builder ignores legacy audience settings.
 - Removed `BitbucketClient` and its profile classes from `pac4j-oauth` because Bitbucket Cloud retired its 1.0 API.
 - Removed `WindowsLiveClient` and its profile classes from `pac4j-oauth` because Microsoft retired the Live Connect API.
