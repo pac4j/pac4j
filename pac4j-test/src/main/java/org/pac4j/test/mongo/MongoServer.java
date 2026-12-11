@@ -18,16 +18,20 @@ public final class MongoServer implements TestsConstants {
 
     private TransitionWalker.ReachedState<RunningMongodProcess> running;
 
-    public void start(final int port) {
+    public synchronized void start(final int port) {
+        if (running != null) {
+            throw new IllegalStateException("MongoDB server already started");
+        }
         this.running = Mongod.builder()
             .net(Start.to(Net.class).initializedWith(Net.of("localhost", port, false)))
             .build()
             .start(Version.Main.V6_0);
     }
 
-    public void stop() {
+    public synchronized void stop() {
         if (running != null) {
             running.close();
+            running = null;
         }
     }
 }
