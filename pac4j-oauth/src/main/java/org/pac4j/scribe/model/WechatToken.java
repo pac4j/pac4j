@@ -17,7 +17,7 @@ import java.io.Serial;
  */
 @Getter
 @Setter
-@EqualsAndHashCode(callSuper = false)
+@EqualsAndHashCode(callSuper = true)
 @ToString
 @Accessors(chain = true)
 public class WechatToken extends OAuth2AccessToken {
