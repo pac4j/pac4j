@@ -1,18 +1,20 @@
 package org.pac4j.test.util;
 
 import lombok.val;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.exception.TechnicalException;
-import org.pac4j.core.util.CommonHelper;
 import org.pac4j.core.util.InitializableObject;
 
 import java.net.URL;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * This class is an helper for tests: get a basic web client, parameters from an url, a formatted date, etc.
+ * Helpers for testing initialization, exceptions, URL parameters and timing.
  *
  * @author Jerome Leleu
  * @since 1.0.0
@@ -33,26 +35,25 @@ public final class TestsHelper {
     }
 
     public static void expectException(final Executable executable, final Class<? extends Exception> clazz, final String message) {
-        val e = expectException(executable);
-        assertTrue(clazz.isAssignableFrom(e.getClass()));
+        val e = assertInstanceOf(clazz, expectException(executable));
         assertEquals(message, e.getMessage());
     }
 
-    public static Map<String, String> splitQuery(URL url) {
-        Map<String, String> query_pairs = new LinkedHashMap<>();
-        var query = url.getQuery();
-        var pairs = query.split("&", -1);
-        for (var pair : pairs) {
-            var idx = pair.indexOf("=");
-            query_pairs.put(CommonHelper.urlEncode(pair.substring(0, idx)), CommonHelper.urlEncode(pair.substring(idx + 1)));
+    public static Map<String, String> splitQuery(final URL url) {
+        val parameters = new LinkedHashMap<String, String>();
+        for (val field : StringUtils.split(StringUtils.defaultString(url.getQuery()), '&')) {
+            val name = URLDecoder.decode(StringUtils.substringBefore(field, '='), StandardCharsets.UTF_8);
+            val value = URLDecoder.decode(StringUtils.substringAfter(field, '='), StandardCharsets.UTF_8);
+            parameters.put(name, value);
         }
-        return query_pairs;
+        return parameters;
     }
 
     public static void wait(int milliseconds) {
         try {
             Thread.sleep(milliseconds);
         } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new RuntimeException(e);
         }
     }
