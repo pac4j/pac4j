@@ -4,10 +4,10 @@ import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.session.PrefixedSessionStore;
 import org.pac4j.core.context.session.SessionStore;
 
-import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Mock a session store in memory.
@@ -17,11 +17,15 @@ import java.util.Optional;
  */
 public class MockSessionStore extends PrefixedSessionStore {
 
-    protected Map<String, Object> store = new HashMap<>();
+    private record TrackedSession(MockSessionStore owner, String id) {}
+
+    protected Map<String, Object> store;
 
     protected String id;
 
-    public MockSessionStore() {}
+    public MockSessionStore() {
+        this(new HashMap<>());
+    }
 
     public MockSessionStore(final Map<String, Object> store) {
         this.store = store;
@@ -37,7 +41,7 @@ public class MockSessionStore extends PrefixedSessionStore {
 
     protected void generateIdIfNecessary() {
         if (id == null) {
-            id = new Date().toString();
+            id = UUID.randomUUID().toString();
         }
     }
 
@@ -48,8 +52,15 @@ public class MockSessionStore extends PrefixedSessionStore {
 
     @Override
     public void set(final WebContext context, final String key, final Object value) {
-        generateIdIfNecessary();
-        store.put(computePrefixedKey(key), value);
+        final String prefixedKey = computePrefixedKey(key);
+        if (value == null) {
+            if (store.containsKey(prefixedKey)) {
+                store.remove(prefixedKey);
+            }
+        } else {
+            store.put(prefixedKey, value);
+            generateIdIfNecessary();
+        }
     }
 
     @Override
@@ -61,17 +72,25 @@ public class MockSessionStore extends PrefixedSessionStore {
 
     @Override
     public Optional<Object> getTrackableSession(final WebContext context) {
-        return Optional.of(store);
+        return id == null ? Optional.empty() : Optional.of(new TrackedSession(this, id));
     }
 
     @Override
     public Optional<SessionStore> buildFromTrackableSession(final WebContext context, final Object trackableSession) {
-        return Optional.of(new MockSessionStore((Map<String, Object>) trackableSession));
+        if (trackableSession == null) {
+            return Optional.empty();
+        }
+        if (trackableSession instanceof TrackedSession tracked) {
+            return tracked.id().equals(tracked.owner().id) ? Optional.of(tracked.owner()) : Optional.empty();
+        }
+        // Older versions exposed the attribute map as the trackable session.
+        return Optional.of(new MockSessionStore((Map<String, Object>) trackableSession).setPrefix(getPrefix()));
     }
 
     @Override
     public boolean renewSession(final WebContext context) {
         id = null;
+        generateIdIfNecessary();
         return true;
     }
 }
