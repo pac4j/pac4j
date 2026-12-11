@@ -3,6 +3,7 @@ package org.pac4j.oidc.metadata;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.util.ResourceRetriever;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
 import com.nimbusds.oauth2.sdk.auth.ClientSecretBasic;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 import org.pac4j.core.util.JwkHelper;
 import org.pac4j.oidc.config.OidcConfiguration;
+import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.exceptions.OidcUnsupportedClientAuthMethodException;
 import org.pac4j.oidc.federation.entity.EntityConfigurationGenerator;
 import org.pac4j.oidc.metadata.chain.FederationChainResolver;
@@ -25,6 +27,8 @@ import org.pac4j.test.web.WebServer;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -75,6 +79,7 @@ public final class OidcFederationOpMetadataResolverTests {
     @Test
     public void testInitWiresTokenValidatorAndClientAuthenticationForTokenAndParEndpoints() throws Exception {
 
+        configuration.setResourceRetriever(Mockito.mock(ResourceRetriever.class));
         val expectedMetadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
         expectedMetadata.setPushedAuthorizationRequestEndpointURI(new URI("https://op.example.org/par"));
 
@@ -82,19 +87,13 @@ public final class OidcFederationOpMetadataResolverTests {
             @Override
             protected FederationChainResolver.ResolutionResult resolveMetadata() {
                 return new FederationChainResolver.ResolutionResult(expectedMetadata,
-                    new Date(System.currentTimeMillis() + 60_000), new JWKSet(), null);
-            }
-
-            @Override
-            protected TokenValidator createTokenValidator() {
-                // Avoid triggering OidcConfiguration#init() through TokenValidator RSA validators.
-                return mockedTokenValidator;
+                    new JWKSet(), null, Instant.now().plusSeconds(180));
             }
         };
 
         val loaded = resolver.load();
         assertSame(expectedMetadata, loaded);
-        assertSame(mockedTokenValidator, resolver.getTokenValidator());
+        assertNotNull(resolver.getTokenValidator());
 
         val tokenEndpointAuth = resolver.getClientAuthenticationTokenEndpoint();
         assertNotNull(tokenEndpointAuth);
@@ -118,12 +117,12 @@ public final class OidcFederationOpMetadataResolverTests {
                 val metadata = first ? initial : incompatible;
                 val chain = List.of(first ? "initial" : "replacement");
                 first = false;
-                return new FederationChainResolver.ResolutionResult(metadata, new Date(System.currentTimeMillis() + 60_000),
-                    new JWKSet(), chain);
+                return new FederationChainResolver.ResolutionResult(metadata,
+                    new JWKSet(), chain, Instant.now().plusSeconds(180));
             }
 
             @Override
-            protected TokenValidator createTokenValidator() {
+            protected TokenValidator createTokenValidator(final OIDCProviderMetadata providerMetadata) {
                 return mockedTokenValidator;
             }
         };
@@ -171,11 +170,11 @@ public final class OidcFederationOpMetadataResolverTests {
                 @Override
                 protected FederationChainResolver.ResolutionResult resolveMetadata() {
                     return new FederationChainResolver.ResolutionResult(metadata,
-                        new Date(System.currentTimeMillis() + 60_000), jwks, null);
+                        jwks, null, Instant.now().plusSeconds(180));
                 }
 
                 @Override
-                protected TokenValidator createTokenValidator() {
+                protected TokenValidator createTokenValidator(final OIDCProviderMetadata providerMetadata) {
                     return mockedTokenValidator;
                 }
             };
@@ -194,9 +193,50 @@ public final class OidcFederationOpMetadataResolverTests {
     }
 
     @Test
+    public void failedRefreshKeepsTheCacheOnlyUntilTheSignedExpiration() throws Exception {
+        val expires = Instant.now().plusSeconds(60);
+        val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
+        val chain = Mockito.spy(new FederationChainResolver.ResolutionResult(metadata,
+            new JWKSet(), null, expires));
+        val renewed = new FederationChainResolver.ResolutionResult(metadata,
+            new JWKSet(), null, expires.plusSeconds(600));
+        val resolver = Mockito.spy(new OidcFederationOpMetadataResolver(configuration));
+        Mockito.doReturn(mockedTokenValidator).when(resolver).createTokenValidator(metadata);
+        // Run each refresh explicitly to keep the test synchronous.
+        Mockito.doNothing().when(resolver).startBackgroundReload();
+        Mockito.doReturn(chain).doThrow(new OidcException("Federation unavailable")).doReturn(renewed)
+            .when(resolver).resolveMetadata();
+
+        assertSame(mockedTokenValidator, resolver.getTokenValidator());
+
+        val defaultMargin = resolver.getRefreshMargin();
+        assertEquals(Duration.ofMinutes(2), defaultMargin);
+        resolver.setRefreshMargin(Duration.ZERO);
+        assertSame(metadata, resolver.load());
+        Mockito.verify(resolver, Mockito.never()).startBackgroundReload();
+
+        resolver.setRefreshMargin(defaultMargin);
+        assertSame(metadata, resolver.load());
+        Mockito.verify(resolver).startBackgroundReload();
+        assertThrows(OidcException.class, resolver::reloadSynchronously);
+        assertSame(mockedTokenValidator, resolver.getTokenValidator());
+
+        Mockito.doReturn(Instant.EPOCH).when(chain).validUntil();
+        assertThrows(OidcException.class, resolver::getTokenValidator);
+        assertThrows(OidcException.class, resolver::load);
+        assertThrows(OidcException.class, resolver::getTrustChain);
+        assertThrows(OidcException.class, resolver::getClientAuthenticationTokenEndpoint);
+        assertThrows(OidcException.class, resolver::getClientAuthenticationPAREndpoint);
+
+        resolver.reloadSynchronously();
+        assertSame(metadata, resolver.load());
+    }
+
+    @Test
     public void testReloadsMetadataInBackgroundWhenTrustChainExpired() throws Exception {
         val initialMetadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
         val refreshedMetadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
+        val renewedValidator = Mockito.mock(TokenValidator.class);
         val metadataRetrievalCount = new AtomicInteger(0);
         val backgroundReloadStarted = new CountDownLatch(1);
         val allowBackgroundReloadCompletion = new CountDownLatch(1);
@@ -206,15 +246,15 @@ public final class OidcFederationOpMetadataResolverTests {
             protected FederationChainResolver.ResolutionResult resolveMetadata() {
                 if (metadataRetrievalCount.getAndIncrement() == 0) {
                     return new FederationChainResolver.ResolutionResult(initialMetadata,
-                        new Date(System.currentTimeMillis() + 60_000), new JWKSet(), null);
+                        new JWKSet(), List.of("initial"), Instant.now().plusSeconds(60));
                 }
                 return new FederationChainResolver.ResolutionResult(refreshedMetadata,
-                    new Date(System.currentTimeMillis() + 120_000), new JWKSet(), null);
+                    new JWKSet(), List.of("renewed"), Instant.now().plusSeconds(240));
             }
 
             @Override
-            protected TokenValidator createTokenValidator() {
-                if (load() == refreshedMetadata) {
+            protected TokenValidator createTokenValidator(final OIDCProviderMetadata providerMetadata) {
+                if (providerMetadata == refreshedMetadata) {
                     backgroundReloadStarted.countDown();
                     try {
                         if (!allowBackgroundReloadCompletion.await(2, TimeUnit.SECONDS)) {
@@ -224,23 +264,25 @@ public final class OidcFederationOpMetadataResolverTests {
                         Thread.currentThread().interrupt();
                         throw new IllegalStateException(e);
                     }
+                    return renewedValidator;
                 }
                 return mockedTokenValidator;
             }
         };
         assertSame(initialMetadata, resolver.load());
         assertEquals(1, metadataRetrievalCount.get());
-        resolver.setChainExpirationTime(new Date(System.currentTimeMillis() - 1_000));
 
         val start = System.nanoTime();
         assertSame(initialMetadata, resolver.load());
         val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         assertTrue(elapsedMs < 500, "Expected non-blocking load while background reload is running");
         assertTrue(backgroundReloadStarted.await(1, TimeUnit.SECONDS));
+        assertSame(mockedTokenValidator, resolver.getTokenValidator());
         assertEquals(2, metadataRetrievalCount.get());
 
         try {
             assertSame(initialMetadata, resolver.load());
+            assertEquals(List.of("initial"), resolver.getTrustChain());
             assertEquals(2, metadataRetrievalCount.get());
         } finally {
             allowBackgroundReloadCompletion.countDown();
@@ -253,6 +295,8 @@ public final class OidcFederationOpMetadataResolverTests {
             loaded = resolver.load();
         }
         assertSame(refreshedMetadata, loaded);
+        assertSame(renewedValidator, resolver.getTokenValidator());
+        assertEquals(List.of("renewed"), resolver.getTrustChain());
     }
 
     @Test
@@ -269,7 +313,7 @@ public final class OidcFederationOpMetadataResolverTests {
             protected FederationChainResolver.ResolutionResult resolveMetadata() {
                 if (metadataRetrievalCount.getAndIncrement() == 0) {
                     return new FederationChainResolver.ResolutionResult(initialMetadata,
-                        new Date(System.currentTimeMillis() + 60_000), new JWKSet(), null);
+                        new JWKSet(), null, Instant.now().plusSeconds(60));
                 }
                 backgroundReloadStarted.countDown();
                 try {
@@ -281,19 +325,17 @@ public final class OidcFederationOpMetadataResolverTests {
                     throw new IllegalStateException(e);
                 }
                 return new FederationChainResolver.ResolutionResult(refreshedMetadata,
-                    new Date(System.currentTimeMillis() + 120_000), new JWKSet(), null);
+                    new JWKSet(), null, Instant.now().plusSeconds(240));
             }
 
             @Override
-            protected TokenValidator createTokenValidator() {
+            protected TokenValidator createTokenValidator(final OIDCProviderMetadata providerMetadata) {
                 return mockedTokenValidator;
             }
         };
 
         assertSame(initialMetadata, resolver.load());
         assertEquals(1, metadataRetrievalCount.get());
-
-        resolver.setChainExpirationTime(new Date(System.currentTimeMillis() - 1_000));
 
         val pool = Executors.newFixedThreadPool(6);
         try {

@@ -2,7 +2,8 @@ package org.pac4j.oidc.metadata;
 
 import com.nimbusds.oauth2.sdk.auth.ClientAuthentication;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
-import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NonNull;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
@@ -11,11 +12,13 @@ import org.pac4j.core.util.InitializableObject;
 import org.pac4j.oidc.config.OidcConfiguration;
 import org.pac4j.oidc.credentials.clientauth.ClientAuthenticationBuilder;
 import org.pac4j.oidc.credentials.clientauth.DefaultClientAuthenticationBuilder;
+import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.metadata.chain.FederationChainResolver;
 import org.pac4j.oidc.metadata.registration.FederationClientRegister;
 import org.pac4j.oidc.profile.creator.TokenValidator;
 
-import java.util.Date;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -28,7 +31,6 @@ import java.util.concurrent.Executors;
  * @since 6.4.0
  */
 @Slf4j
-@Accessors(chain = true)
 public class OidcFederationOpMetadataResolver extends InitializableObject implements IOidcOpMetadataResolver {
 
     private static final Executor FEDERATION_REFRESH_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -37,28 +39,24 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
         return thread;
     });
 
-    private volatile FederationChainResolver.ResolutionResult resolution;
+    private record CachedValues(FederationChainResolver.ResolutionResult resolution, TokenValidator tokenValidator,
+                                ClientAuthenticationBuilder tokenAuth, ClientAuthenticationBuilder parAuth) {}
 
-    // The registration and validator hooks can inspect the new chain on the loading thread only.
-    private final ThreadLocal<FederationChainResolver.ResolutionResult> pendingResolution = new ThreadLocal<>();
-
-    protected volatile ClientAuthenticationBuilder clientAuthToken;
-
-    protected volatile ClientAuthenticationBuilder clientAuthPar;
-
-    protected volatile TokenValidator tokenValidator;
-
-    protected volatile List<String> trustChain;
+    private volatile CachedValues cache;
 
     private final OidcConfiguration configuration;
 
     private final FederationChainResolver federationChainResolver = new FederationChainResolver();
     private final FederationClientRegister federationClientRegister = new FederationClientRegister();
 
-    private volatile boolean backgroundReloadInProgress;
+    /** How far before expiration to start refreshing the cached chain. */
+    @Getter
+    @Setter
+    @Accessors(chain = true)
+    @NonNull
+    private volatile Duration refreshMargin = Duration.ofMinutes(2);
 
-    @Setter(AccessLevel.PROTECTED)
-    private volatile Date chainExpirationTime;
+    private volatile boolean backgroundReloadInProgress;
 
     public OidcFederationOpMetadataResolver(final OidcConfiguration configuration) {
         this.configuration = configuration;
@@ -66,7 +64,7 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
 
     @Override
     protected void internalInit(final boolean forceReinit) {
-        if (resolution == null) {
+        if (cache == null) {
             LOGGER.debug("Blocking load of the provider metadata via federation");
             reloadSynchronously();
         } else {
@@ -76,10 +74,15 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
 
     @Override
     protected boolean shouldInitialize(final boolean forceReinit) {
-        if (backgroundReloadInProgress && resolution != null) {
+        val current = cache;
+        if (current == null) {
+            return true;
+        }
+        if (backgroundReloadInProgress) {
             return false;
         }
-        if (resolution == null || chainExpirationTime == null || new Date().after(chainExpirationTime)) {
+        val refreshAt = current.resolution().validUntil().minus(refreshMargin);
+        if (!Instant.now().isBefore(refreshAt)) {
             return true;
         }
         return super.shouldInitialize(forceReinit);
@@ -103,72 +106,69 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
     }
 
     protected void reloadSynchronously() {
-        val result = resolveMetadata();
-        pendingResolution.set(result);
-        try {
-            registerClient();
-            val tokenAuth = new DefaultClientAuthenticationBuilder(configuration, result.metadata());
-            tokenAuth.buildClientAuthentication();
-            val parAuth = new DefaultClientAuthenticationBuilder(configuration, result.metadata());
-            parAuth.buildClientAuthentication();
-            val validator = createTokenValidator();
+        val result = checkResultExpired(resolveMetadata());
+        registerClient(result);
+        val metadata = result.metadata();
+        val tokenAuth = new DefaultClientAuthenticationBuilder(configuration, metadata);
+        tokenAuth.buildClientAuthentication();
+        val parAuth = new DefaultClientAuthenticationBuilder(configuration, metadata);
+        parAuth.buildClientAuthentication();
+        val validator = createTokenValidator(metadata);
 
-            this.clientAuthToken = tokenAuth;
-            this.clientAuthPar = parAuth;
-            this.tokenValidator = validator;
-            this.trustChain = result.trustChain();
-            this.chainExpirationTime = result.expirationTime();
-            this.resolution = result;
-        } finally {
-            pendingResolution.remove();
-        }
+        // The chain may have expired during client registration or validator creation.
+        checkResultExpired(result);
+        cache = new CachedValues(result, validator, tokenAuth, parAuth);
     }
 
     protected FederationChainResolver.ResolutionResult resolveMetadata() {
         return federationChainResolver.resolve(configuration);
     }
 
-    protected void registerClient() {
-        val result = currentResolution();
+    protected void registerClient(final FederationChainResolver.ResolutionResult result) {
         federationClientRegister.register(configuration, result.metadata(), result.federationJWKS());
     }
 
-    protected TokenValidator createTokenValidator() {
-        return new TokenValidator(configuration, currentResolution().metadata());
+    protected TokenValidator createTokenValidator(final OIDCProviderMetadata metadata) {
+        return new TokenValidator(configuration, metadata);
     }
 
-    private FederationChainResolver.ResolutionResult currentResolution() {
-        val pending = pendingResolution.get();
-        return pending != null ? pending : resolution;
+    private FederationChainResolver.ResolutionResult checkResultExpired(final FederationChainResolver.ResolutionResult result) {
+        if (result == null || !Instant.now().isBefore(result.validUntil())) {
+            throw new OidcException("No valid OpenID Federation trust chain is available");
+        }
+        return result;
+    }
+
+    private CachedValues getInitializedCache() {
+        init();
+        val current = cache;
+        checkResultExpired(current == null ? null : current.resolution());
+        return current;
     }
 
     public List<String> getTrustChain() {
-        val pending = pendingResolution.get();
-        return pending != null ? pending.trustChain() : trustChain;
+        // Return null before initialization without triggering a load.
+        val current = cache;
+        return current == null ? null : checkResultExpired(current.resolution()).trustChain();
     }
 
     @Override
     public OIDCProviderMetadata load() {
-        init();
-        val result = currentResolution();
-        return result != null ? result.metadata() : null;
+        return getInitializedCache().resolution().metadata();
     }
 
     @Override
     public TokenValidator getTokenValidator() {
-        init();
-        return tokenValidator;
+        return getInitializedCache().tokenValidator();
     }
 
     @Override
     public ClientAuthentication getClientAuthenticationTokenEndpoint() {
-        init();
-        return clientAuthToken.getClientAuthentication();
+        return getInitializedCache().tokenAuth().getClientAuthentication();
     }
 
     @Override
     public ClientAuthentication getClientAuthenticationPAREndpoint() {
-        init();
-        return clientAuthPar.getClientAuthentication();
+        return getInitializedCache().parAuth().getClientAuthentication();
     }
 }
