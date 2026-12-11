@@ -45,7 +45,9 @@ public class DbProfileService extends AbstractProfileService<DbProfile> {
     /**
      * <p>Constructor for DbProfileService.</p>
      */
-    public DbProfileService() {}
+    public DbProfileService() {
+        super.setSerializer(new JsonSerializer(DbProfile.class));
+    }
 
     /**
      * <p>Constructor for DbProfileService.</p>
@@ -53,6 +55,7 @@ public class DbProfileService extends AbstractProfileService<DbProfile> {
      * @param dataSource a DataSource object
      */
     public DbProfileService(final DataSource dataSource) {
+        this();
         this.dataSource = dataSource;
     }
 
@@ -63,7 +66,7 @@ public class DbProfileService extends AbstractProfileService<DbProfile> {
      * @param passwordEncoder a {@link PasswordEncoder} object
      */
     public DbProfileService(final DataSource dataSource, final PasswordEncoder passwordEncoder) {
-        this.dataSource = dataSource;
+        this(dataSource);
         setPasswordEncoder(passwordEncoder);
     }
 
@@ -74,7 +77,6 @@ public class DbProfileService extends AbstractProfileService<DbProfile> {
         assertNotNull("dataSource", this.dataSource);
 
         setProfileDefinitionIfUndefined(new CommonProfileDefinition(x -> new DbProfile()));
-        setSerializer(new JsonSerializer(DbProfile.class));
 
         super.internalInit(forceReinit);
     }
@@ -148,7 +150,13 @@ public class DbProfileService extends AbstractProfileService<DbProfile> {
                 while (results.next()) {
                     val row = new TreeMap<String, Object>(String.CASE_INSENSITIVE_ORDER);
                     for (var i = 1; i <= metadata.getColumnCount(); i++) {
-                        row.put(metadata.getColumnLabel(i).toLowerCase(Locale.ROOT), results.getObject(i));
+                        val label = metadata.getColumnLabel(i);
+                        val field = SERIALIZED_PROFILE.equalsIgnoreCase(label) ? results.getString(i) : results.getObject(i);
+                        row.put(label.toLowerCase(Locale.ROOT), field);
+                        val quoted = '"' + label.replace("\"", "\"\"") + '"';
+                        if (names.contains(quoted)) {
+                            row.put(quoted, field);
+                        }
                     }
                     rows.add(row);
                 }

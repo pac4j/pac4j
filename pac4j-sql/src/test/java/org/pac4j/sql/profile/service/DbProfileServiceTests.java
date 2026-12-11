@@ -1,5 +1,6 @@
 package org.pac4j.sql.profile.service;
 
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import lombok.val;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import org.pac4j.core.exception.MultipleAccountsFoundException;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.service.AbstractProfileService;
 import org.pac4j.core.util.Pac4jConstants;
+import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.sql.profile.DbProfile;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.test.util.TestsHelper;
@@ -171,6 +173,68 @@ public final class DbProfileServiceTests implements TestsConstants {
                 assertTrue(DbServer.PASSWORD_ENCODER.matches(DB_PASS, results.getString(PASSWORD)));
                 assertEquals(username, results.getString(USERNAME));
             }
+        }
+    }
+
+    @Test
+    void keepsConfiguredSerializerWhenCreatingAndReadingProfiles() throws Exception {
+        val service = new DbProfileService(ds, DbServer.PASSWORD_ENCODER);
+        val serializer = new JsonSerializer(DbProfile.class);
+        serializer.getObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
+        service.setSerializer(serializer);
+        val profile = new DbProfile();
+        profile.setId("100000001");
+        profile.setLinkedId("custom-format");
+        profile.addAttribute(USERNAME, "serializer-user");
+        service.create(profile, DB_PASS);
+        val query = "select serializedprofile from users where id = ?";
+        try (val connection = ds.getConnection(); val select = connection.prepareStatement(query)) {
+            select.setString(1, profile.getId());
+            try (val rows = select.executeQuery()) {
+                if (!rows.next()) {
+                    fail("Missing profile row for ID " + profile.getId());
+                }
+                val stored = serializer.getObjectMapper().readTree(rows.getString(1));
+                assertEquals(profile.getLinkedId(), stored.path("linked_id").textValue());
+            }
+        }
+        service.reinit();
+        assertSame(serializer, service.getSerializer());
+        assertEquals(profile.getUsername(), service.findById(profile.getId()).getUsername());
+    }
+
+    @Test
+    void readsProfilesStoredInAClob() throws SQLException {
+        try (val connection = ds.getConnection(); val statement = connection.createStatement()) {
+            statement.executeUpdate("create table clob_accounts (id varchar(100) primary key, username varchar(100), "
+                + "password varchar(300), linkedid varchar(100), serializedprofile clob)");
+            val service = new DbProfileService(ds, DbServer.PASSWORD_ENCODER);
+            service.setUsersTable("clob_accounts");
+            val profile = new DbProfile();
+            profile.setId("clob-user");
+            profile.addAttribute(USERNAME, DB_USER);
+            service.create(profile, DB_PASS);
+            assertEquals(DB_USER, service.findById(profile.getId()).getUsername());
+        }
+    }
+
+    @Test
+    void authenticatesWithADelimitedPasswordColumn() throws SQLException {
+        try (val connection = ds.getConnection(); val statement = connection.createStatement()) {
+            statement.executeUpdate("create table quoted_accounts (id varchar(100) primary key, username varchar(100), "
+                + "\"Access Key\" varchar(300), linkedid varchar(100), serializedprofile varchar(6000))");
+            val service = new DbProfileService(ds, DbServer.PASSWORD_ENCODER);
+            service.setUsersTable("quoted_accounts");
+            service.setPasswordAttribute("\"Access Key\"");
+            val profile = new DbProfile();
+            profile.setId("quoted-user");
+            profile.addAttribute(USERNAME, DB_USER);
+            service.create(profile, DB_PASS);
+            val credentials = new UsernamePasswordCredentials(DB_USER, DB_PASS);
+            service.validate(null, credentials);
+            assertEquals(profile.getId(), credentials.getUserProfile().getId());
+            val row = service.read(List.of(service.getPasswordAttribute()), "id", profile.getId()).getFirst();
+            assertTrue(row.containsKey("Access Key"));
         }
     }
 
