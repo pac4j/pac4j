@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import net.shibboleth.shared.component.ComponentInitializationException;
 import net.shibboleth.shared.resolver.ResolverException;
+import org.apache.hc.core5.net.URIBuilder;
 import org.opensaml.saml.metadata.resolver.ChainingMetadataResolver;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
 import org.pac4j.core.context.HttpConstants;
@@ -38,7 +39,7 @@ public final class SAML2Utils implements HttpConstants {
      * @return a {@link String} object
      */
     public static String generateID() {
-        return "_".concat(CommonHelper.randomString(39)).toLowerCase();
+        return "_".concat(CommonHelper.randomString(39));
     }
 
     /**
@@ -67,8 +68,7 @@ public final class SAML2Utils implements HttpConstants {
         try {
             val normalizedUri1 = normalizePortNumbersInUri(uri1);
             val normalizedUri2 = normalizePortNumbersInUri(uri2);
-            val eq = normalizedUri1.equals(normalizedUri2);
-            return eq;
+            return normalizedUri1.equals(normalizedUri2);
         } catch (final URISyntaxException use) {
             LOGGER.error("Cannot compare 2 URIs.", use);
             return false;
@@ -87,18 +87,13 @@ public final class SAML2Utils implements HttpConstants {
      *             If a URI cannot be created because of wrong syntax.
      */
     private static URI normalizePortNumbersInUri(final URI uri) throws URISyntaxException {
-        var port = uri.getPort();
+        val port = uri.getPort();
         val scheme = uri.getScheme();
-
-        if (SCHEME_HTTP.equals(scheme) && port == DEFAULT_HTTP_PORT) {
-            port = -1;
+        if (SCHEME_HTTP.equalsIgnoreCase(scheme) && port == DEFAULT_HTTP_PORT
+            || SCHEME_HTTPS.equalsIgnoreCase(scheme) && port == DEFAULT_HTTPS_PORT) {
+            return new URIBuilder(uri).setPort(-1).build();
         }
-        if (SCHEME_HTTPS.equals(scheme) && port == DEFAULT_HTTPS_PORT) {
-            port = -1;
-        }
-
-        val result = new URI(scheme, uri.getUserInfo(), uri.getHost(), port, uri.getPath(), uri.getQuery(), uri.getFragment());
-        return result;
+        return uri;
     }
 
     /**

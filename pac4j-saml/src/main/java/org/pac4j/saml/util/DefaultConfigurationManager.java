@@ -102,11 +102,11 @@ public class DefaultConfigurationManager implements ConfigurationManager {
         }
     }
 
-    private static ParserPool initParserPool() {
+    static ParserPool initParserPool() {
 
         try {
             val parserPool = new BasicParserPool();
-            parserPool.setMaxPoolSize(100);
+            parserPool.setMaxPoolSize(1_000);
             parserPool.setCoalescing(true);
             parserPool.setIgnoreComments(true);
             parserPool.setNamespaceAware(true);

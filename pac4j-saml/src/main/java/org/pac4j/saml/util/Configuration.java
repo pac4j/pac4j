@@ -3,7 +3,6 @@ package org.pac4j.saml.util;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import net.shibboleth.shared.xml.ParserPool;
-import net.shibboleth.shared.xml.impl.BasicParserPool;
 import org.opensaml.core.xml.XMLObject;
 import org.opensaml.core.xml.XMLObjectBuilderFactory;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
@@ -13,9 +12,6 @@ import org.opensaml.core.xml.util.XMLObjectSupport;
 import org.pac4j.core.adapter.FrameworkAdapter;
 import org.pac4j.saml.exceptions.SAMLException;
 
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.Result;
-import javax.xml.transform.Source;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
@@ -54,23 +50,10 @@ public final class Configuration {
             configurationManagers = ServiceLoader.load(ConfigurationManager.class);
         final List<ConfigurationManager> configurationManagerList = new ArrayList<>();
         configurationManagers.forEach(configurationManagerList::add);
-        if (!configurationManagerList.isEmpty()) {
-            configurationManagerList.sort(FrameworkAdapter.INSTANCE::compareManagers);
-            configurationManagerList.get(0).configure();
-        }
-
-        try {
-            var parserPool = new BasicParserPool();
-            parserPool.setMaxPoolSize(1_000);
-            parserPool.setCoalescing(true);
-            parserPool.setIgnoreComments(true);
-            parserPool.setNamespaceAware(true);
-            parserPool.setExpandEntityReferences(false);
-            parserPool.initialize();
-            XMLObjectProviderRegistrySupport.setParserPool(parserPool);
-        } catch (Exception e) {
-            LOGGER.error("Error initializing parser pool", e);
-            throw new SAMLException(e.getMessage(), e);
+        configurationManagerList.stream().min(FrameworkAdapter.INSTANCE::compareManagers)
+            .orElseGet(DefaultConfigurationManager::new).configure();
+        if (XMLObjectProviderRegistrySupport.getParserPool() == null) {
+            XMLObjectProviderRegistrySupport.setParserPool(DefaultConfigurationManager.initParserPool());
         }
     }
 
@@ -119,18 +102,15 @@ public final class Configuration {
     public static StringWriter serializeSamlObject(final XMLObject samlObject) {
         val writer = new StringWriter();
         try {
-            val marshaller = getMarshallerFactory().getMarshaller(samlObject.getElementQName());
-            if (marshaller != null) {
-                val element = marshaller.marshall(samlObject);
-                Source domSource = new DOMSource(element);
-
-                Result result = new StreamResult(writer);
-                val tf = TransformerFactory.newInstance();
-                val transformer = tf.newTransformer();
-                transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-                transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "4");
-                transformer.transform(domSource, result);
+            var element = samlObject.getDOM();
+            if (element == null) {
+                val marshaller = getMarshallerFactory().getMarshaller(samlObject);
+                if (marshaller == null) {
+                    return writer;
+                }
+                element = marshaller.marshall(samlObject);
             }
+            TransformerFactory.newInstance().newTransformer().transform(new DOMSource(element), new StreamResult(writer));
         } catch (final Exception e) {
             throw new SAMLException(e.getMessage(), e);
         }

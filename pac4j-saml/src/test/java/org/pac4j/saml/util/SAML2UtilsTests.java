@@ -18,6 +18,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class SAML2UtilsTests {
 
     @Test
+    public void preservesOpaqueUris() {
+        val uri = URI.create("urn:example:staff");
+        assertTrue(SAML2Utils.urisEqualAfterPortNormalization(uri, uri));
+    }
+
+    @Test
+    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
+    public void normalizesDefaultPortsRegardlessOfSchemeCase() {
+        assertTrue(SAML2Utils.urisEqualAfterPortNormalization(URI.create("HTTPS://[::1]:443/saml"), URI.create("https://[::1]/saml")));
+    }
+
+    @Test
+    public void preservesEncodedComponentsWhenRemovingDefaultPort() {
+        val explicit = URI.create("https://example.org:443/files/a%2Fb?label=one%26two#part%2Fone");
+        assertTrue(SAML2Utils.urisEqualAfterPortNormalization(explicit,
+            URI.create("https://example.org/files/a%2Fb?label=one%26two#part%2Fone")));
+        assertFalse(SAML2Utils.urisEqualAfterPortNormalization(explicit,
+            URI.create("https://example.org/files/a/b?label=one%26two#part%2Fone")));
+    }
+
+    @Test
     public void twoNullUrisMustEqual() {
         assertTrue(SAML2Utils.urisEqualAfterPortNormalization(null, null));
     }

@@ -1,12 +1,19 @@
 package org.pac4j.saml.util;
 
 import lombok.val;
+import net.shibboleth.shared.xml.impl.BasicParserPool;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 import org.opensaml.core.config.ConfigurationService;
+import org.opensaml.core.xml.schema.XSString;
+import org.opensaml.core.xml.schema.impl.XSStringBuilder;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
 import org.opensaml.xmlsec.config.DecryptionParserPool;
 
+import javax.xml.namespace.QName;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -30,6 +37,41 @@ class DefaultConfigurationManagerTests {
     @AfterEach
     void clearParserFactory() {
         System.clearProperty(DOCUMENT_BUILDER_FACTORY_PROPERTY);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void bootstrapUsesTheManagersPoolOrProvidesADefault(final boolean suppliesPool) throws Exception {
+        val original = Configuration.getParserPool();
+        val configuredPool = suppliesPool ? original : null;
+        try (val managers = Mockito.mockConstruction(DefaultConfigurationManager.class, (manager, context) ->
+                Mockito.doAnswer(call -> {
+                    XMLObjectProviderRegistrySupport.setParserPool(configuredPool);
+                    return null;
+                }).when(manager).configure())) {
+            val bootstrap = Configuration.class.getDeclaredMethod("bootstrap");
+            bootstrap.setAccessible(true);
+            bootstrap.invoke(null);
+            assertFalse(managers.constructed().isEmpty());
+            if (suppliesPool) {
+                assertSame(configuredPool, Configuration.getParserPool());
+            } else {
+                val pool = assertInstanceOf(BasicParserPool.class, Configuration.getParserPool());
+                assertEquals(1_000, pool.getMaxPoolSize());
+                assertTrue(pool.isInitialized());
+            }
+        } finally {
+            XMLObjectProviderRegistrySupport.setParserPool(original);
+        }
+    }
+
+    @Test
+    void serializesAnExtensionWithARegisteredSchemaType() {
+        val label = new XSStringBuilder().buildObject(new QName("urn:example:directory", "Label", "dir"), XSString.TYPE_NAME);
+        label.setValue("Directory");
+        val xml = Configuration.serializeSamlObject(label).toString();
+        val stored = assertInstanceOf(XSString.class, Configuration.deserializeSamlObject(xml).orElseThrow());
+        assertEquals(label.getValue(), stored.getValue());
     }
 
     @Test

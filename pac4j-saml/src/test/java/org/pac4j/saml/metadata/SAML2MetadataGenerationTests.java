@@ -158,6 +158,14 @@ public class SAML2MetadataGenerationTests {
     }
 
     @Test
+    public void preservesTheSignatureWhenSerializingAnOpenSamlObject(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        configuration.setSignMetadata(true);
+        val descriptor = configuration.toMetadataGenerator().buildEntityDescriptor();
+        verifySignature(configuration, Configuration.serializeSamlObject(descriptor).toString());
+    }
+
+    @Test
     public void preservesTheSignatureOfTheSuppliedDescriptor(@TempDir final Path directory) throws Exception {
         val configuration = configuration(directory);
         configuration.setSignMetadata(true);
