@@ -6,6 +6,7 @@ import com.nimbusds.jose.crypto.AESEncrypter;
 import com.nimbusds.jose.crypto.DirectDecrypter;
 import com.nimbusds.jose.crypto.DirectEncrypter;
 import com.nimbusds.jose.util.Base64;
+import lombok.val;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
 
@@ -21,7 +22,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  */
 public class SecretEncryptionConfiguration extends AbstractEncryptionConfiguration {
 
-    private byte[] secret;
+    private volatile byte[] secret;
 
     /**
      * <p>Constructor for SecretEncryptionConfiguration.</p>
@@ -134,7 +135,8 @@ public class SecretEncryptionConfiguration extends AbstractEncryptionConfigurati
      * @return a {@link String} object
      */
     public String getSecret() {
-        return secret == null ? null : new String(secret, UTF_8);
+        val currentSecret = secret;
+        return currentSecret == null ? null : new String(currentSecret, UTF_8);
     }
 
     /**

@@ -14,6 +14,8 @@ import org.pac4j.jwt.config.signature.SignatureConfiguration;
 import org.pac4j.test.util.TestsConstants;
 
 import java.text.ParseException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,6 +46,28 @@ public final class SecretEncryptionConfigurationTests implements TestsConstants 
         config.setSecret(null);
         assertNull(config.getSecret());
         TestsHelper.expectException(config::init, TechnicalException.class, "secret cannot be null");
+    }
+
+    @Test
+    public void testClearSecretWhileReading() throws Exception {
+        val config = new SecretEncryptionConfiguration(VALUE);
+        val start = new CountDownLatch(1);
+        try (val executor = Executors.newSingleThreadExecutor()) {
+            val writer = executor.submit(() -> {
+                start.countDown();
+                for (int i = 0; i < 100_000; i++) {
+                    config.setSecret(VALUE);
+                    config.setSecret(null);
+                }
+            });
+            start.await();
+            for (int i = 0; i < 100_000; i++) {
+                val value = config.getSecret();
+                assertTrue(value == null || VALUE.equals(value));
+            }
+            writer.get();
+        }
+        assertNull(config.getSecret());
     }
 
     @Test
