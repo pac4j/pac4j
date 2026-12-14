@@ -15,6 +15,8 @@ import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.credentials.extractor.CredentialsExtractor;
 import org.pac4j.core.exception.TechnicalException;
+import org.pac4j.core.exception.http.AutomaticFormPostAction;
+import org.pac4j.core.exception.http.WithLocationAction;
 import org.pac4j.core.redirect.RedirectionActionBuilder;
 import org.pac4j.core.util.generator.ValueGenerator;
 import org.pac4j.saml.config.SAML2Configuration;
@@ -29,6 +31,7 @@ import org.pac4j.saml.crypto.KeyStoreCredentialProvider;
 import org.pac4j.saml.logout.impl.SAML2LogoutValidator;
 import org.pac4j.saml.metadata.SAML2InMemoryMetadataGenerator;
 import org.pac4j.saml.metadata.SAML2MetadataResolver;
+import org.pac4j.saml.profile.SAML2Profile;
 import org.pac4j.saml.profile.SAML2ProfileDefinition;
 import org.pac4j.saml.profile.api.SAML2ResponseValidator;
 import org.pac4j.saml.replay.ReplayCacheProvider;
@@ -37,6 +40,7 @@ import org.pac4j.saml.store.SAMLMessageStore;
 import org.pac4j.saml.util.Configuration;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.InputStreamResource;
@@ -46,6 +50,7 @@ import org.springframework.core.io.UrlResource;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
@@ -224,6 +229,56 @@ public final class SAML2ClientTests {
             () -> assertEquals(original.getServiceProviderEntityId(), current.getSAMLSelfEntityContext().getEntityId()),
             () -> assertSame(replacement, next.getSaml2Configuration()),
             () -> assertEquals(replacement.getServiceProviderEntityId(), next.getSAMLSelfEntityContext().getEntityId()));
+    }
+
+    @Test
+    public void logoutKeepsItsBindingWhenTheClientReloadsDuringStateGeneration() {
+        val client = getLogoutClient(SAMLConstants.SAML2_REDIRECT_BINDING_URI);
+        val replacement = getLogoutClient(SAMLConstants.SAML2_POST_BINDING_URI).getConfiguration();
+        client.setStateGenerator(context -> {
+            client.setStateGenerator(next -> "next");
+            client.setConfiguration(replacement);
+            client.reinit();
+            return "current";
+        });
+        client.init();
+        val originalBuilder = client.getLogoutActionBuilder();
+        val profile = new SAML2Profile();
+        profile.setId("user");
+        val ctx = new CallContext(MockWebContext.create().setRequestMethod("GET"), new MockSessionStore());
+
+        val current = client.getLogoutAction(ctx, profile, null).orElseThrow();
+        val next = client.getLogoutAction(ctx, profile, null).orElseThrow();
+
+        val location = assertInstanceOf(WithLocationAction.class, current).getLocation();
+        assertNotNull(location);
+        assertTrue(location.startsWith("https://idp.example.org/redirect?"));
+        assertEquals("https://idp.example.org/post", assertInstanceOf(AutomaticFormPostAction.class, next).getUrl());
+
+        // Another thread may already have looked up the old builder when reinit() replaced it.
+        val delayed = originalBuilder.getLogoutAction(ctx, profile, null).orElseThrow();
+        assertEquals("https://idp.example.org/post", assertInstanceOf(AutomaticFormPostAction.class, delayed).getUrl());
+    }
+
+    private static SAML2Client getLogoutClient(final String binding) {
+        val client = getClient();
+        val configuration = client.getConfiguration();
+        configuration.setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        configuration.setSpLogoutRequestBindingType(binding);
+        val metadata = """
+            <EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="urn:example:idp">
+              <IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+                <SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect"
+                                     Location="https://idp.example.org/redirect"/>
+                <SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+                                     Location="https://idp.example.org/post"/>
+                <SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect"
+                                     Location="https://idp.example.org/login"/>
+              </IDPSSODescriptor>
+            </EntityDescriptor>
+            """;
+        configuration.getIdentityProviderMetadata().setResource(new ByteArrayResource(metadata.getBytes(StandardCharsets.UTF_8)));
+        return client;
     }
 
     @Test
