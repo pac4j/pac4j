@@ -24,7 +24,7 @@ public class CasProxyProfile extends CasProfile {
     @Serial
     private static final long serialVersionUID = 4956675835922254493L;
 
-    protected AttributePrincipal attributePrincipal;
+    protected volatile AttributePrincipal attributePrincipal;
 
     /**
      * Store the CAS principal.
@@ -48,9 +48,10 @@ public class CasProxyProfile extends CasProfile {
      * @return the proxy ticket for the given service
      */
     public String getProxyTicketFor(final String service) {
-        if (this.attributePrincipal != null) {
+        val principal = attributePrincipal;
+        if (principal != null) {
             CasProtocolMessages.sent(CasProtocolMessages.CAS_SERVER, "proxy ticket request for the service: " + service);
-            val pt = this.attributePrincipal.getProxyTicketFor(service);
+            val pt = principal.getProxyTicketFor(service);
             CasProtocolMessages.received(CasProtocolMessages.CAS_SERVER, "proxy ticket: " + pt);
             return pt;
         }
