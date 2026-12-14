@@ -9,6 +9,9 @@ import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.test.util.TestsConstants;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,6 +50,29 @@ public final class HeaderMatcherTests implements TestsConstants {
         matcher.setExpectedValue(null);
         val context = MockWebContext.create().addRequestHeader(NAME, VALUE);
         assertFalse(matcher.matches(new CallContext(context, new MockSessionStore())));
+    }
+
+    @Test
+    public void testClearExpectedValueWhileMatching() throws Exception {
+        val matcher = new HeaderMatcher(NAME, VALUE);
+        val ctx = new CallContext(MockWebContext.create().addRequestHeader(NAME, VALUE), new MockSessionStore());
+        val start = new CountDownLatch(1);
+        try (val executor = Executors.newSingleThreadExecutor()) {
+            val writer = executor.submit(() -> {
+                start.await();
+                for (int i = 0; i < 10_000; i++) {
+                    matcher.setExpectedValue(VALUE);
+                    matcher.setExpectedValue(null);
+                }
+                return null;
+            });
+            start.countDown();
+            for (int i = 0; i < 100_000; i++) {
+                matcher.matches(ctx);
+            }
+            writer.get();
+        }
+        assertFalse(matcher.matches(ctx));
     }
 
     @Test

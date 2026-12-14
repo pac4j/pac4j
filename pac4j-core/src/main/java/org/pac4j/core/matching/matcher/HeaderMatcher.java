@@ -24,9 +24,9 @@ public class HeaderMatcher implements Matcher {
 
     private String headerName;
 
-    private String expectedValue;
+    private volatile String expectedValue;
 
-    protected Pattern pattern;
+    protected volatile Pattern pattern;
 
     /**
      * <p>Constructor for HeaderMatcher.</p>
@@ -50,9 +50,11 @@ public class HeaderMatcher implements Matcher {
         CommonHelper.assertNotBlank("headerName", headerName);
 
         val headerValue = ctx.webContext().getRequestHeader(this.headerName);
-        val headerNull = expectedValue == null && headerValue.isEmpty();
-        val headerMatches = headerValue.isPresent() && pattern != null && pattern.matcher(headerValue.get()).matches();
-        return headerNull || headerMatches;
+        if (headerValue.isEmpty()) {
+            return expectedValue == null;
+        }
+        val currentPattern = pattern;
+        return currentPattern != null && currentPattern.matcher(headerValue.get()).matches();
     }
 
     /**
