@@ -24,7 +24,10 @@ public class OidcLongTimeConverter implements AttributeConverter {
             return null;
         }
         try {
-            val seconds = new BigDecimal(number.toString());
+            // Float.toString() can round away whole seconds from a timestamp.
+            val seconds = number instanceof Float f
+                ? BigDecimal.valueOf(f.doubleValue())
+                : new BigDecimal(number.toString());
             val milliseconds = seconds.multiply(MILLIS_PER_SECOND);
             val wholeMilliseconds = milliseconds.setScale(0, RoundingMode.FLOOR);
             return new Date(wholeMilliseconds.longValueExact());

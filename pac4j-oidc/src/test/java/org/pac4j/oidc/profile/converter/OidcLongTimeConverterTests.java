@@ -44,6 +44,15 @@ public final class OidcLongTimeConverterTests {
     }
 
     @Test
+    public void shouldPreserveWholeAndFractionalSecondsFromFloats() {
+        val profile = new OidcProfile();
+        new OidcProfileDefinition().convertAndAdd(profile, Map.of(
+            "auth_time", 1_700_000_128F, "updated_at", 1_700_000.125F), null);
+        assertEquals(new Date(1_700_000_128_000L), profile.getAuthTime());
+        assertEquals(new Date(1_700_000_125L), profile.getUpdatedAt());
+    }
+
+    @Test
     public void shouldPreserveLargeLongSeconds() {
         val converter = new OidcLongTimeConverter();
         assertEquals(new Date(9_007_199_254_740_993_000L), converter.convert(9_007_199_254_740_993L));
