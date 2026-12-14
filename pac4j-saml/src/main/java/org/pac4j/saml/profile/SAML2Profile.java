@@ -62,25 +62,33 @@ public class SAML2Profile extends CommonProfile {
     }
 
     @Override
+    @JsonProperty("attributes")
+    @JsonDeserialize(contentUsing = SamlAttributeDeserializer.class)
+    public Map<String, Object> getAttributes() {
+        return super.getAttributes();
+    }
+
+    @Override
     @JsonProperty("authenticationAttributes")
-    @JsonDeserialize(contentUsing = AuthenticationAttributeDeserializer.class)
+    @JsonDeserialize(contentUsing = SamlAttributeDeserializer.class)
     public Map<String, Object> getAuthenticationAttributes() {
         return super.getAuthenticationAttributes();
     }
 
-    private static final class AuthenticationAttributeDeserializer extends UntypedObjectDeserializer {
+    private static final class SamlAttributeDeserializer extends UntypedObjectDeserializer {
         @Serial
         private static final long serialVersionUID = 1L;
 
-        private AuthenticationAttributeDeserializer() {
+        private SamlAttributeDeserializer() {
             super((JavaType) null, null);
         }
 
         @Override
         public Object deserialize(final JsonParser parser, final DeserializationContext context) throws IOException {
             val name = parser.currentName();
-            if (SAML2Authenticator.SAML_CONDITION_NOT_BEFORE_ATTRIBUTE.equals(name)
-                || SAML2Authenticator.SAML_CONDITION_NOT_ON_OR_AFTER_ATTRIBUTE.equals(name)) {
+            // An IdP attribute with the same name can contain a list of values instead of a condition.
+            if (parser.currentToken().isScalarValue() && (SAML2Authenticator.SAML_CONDITION_NOT_BEFORE_ATTRIBUTE.equals(name)
+                || SAML2Authenticator.SAML_CONDITION_NOT_ON_OR_AFTER_ATTRIBUTE.equals(name))) {
                 return context.readValue(parser, Instant.class);
             }
             return context.readValue(parser, Object.class);

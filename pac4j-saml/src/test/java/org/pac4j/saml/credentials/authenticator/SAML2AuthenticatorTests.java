@@ -16,6 +16,7 @@ import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.Gender;
 import org.pac4j.core.profile.definition.CommonProfileDefinition;
 import org.pac4j.core.util.Pac4jConstants;
+import org.pac4j.core.util.serializer.JsonSerializer;
 import org.pac4j.saml.credentials.SAML2AuthenticationCredentials;
 import org.pac4j.saml.credentials.SAML2AuthenticationCredentials.SAMLAttribute;
 import org.pac4j.saml.profile.SAML2Profile;
@@ -130,6 +131,48 @@ public class SAML2AuthenticatorTests {
             logger.setLevel(previousLevel);
             events.stop();
         }
+    }
+
+    @Test
+    public void preservesBothCopiesOfConditionsInTypedJson() {
+        val credentials = createCredentialsForTest(true, true);
+        val conditions = credentials.getConditions();
+        conditions.setNotBefore(Instant.parse("2025-03-01T10:15:30.123456789Z"));
+        conditions.setNotOnOrAfter(Instant.parse("2025-03-01T11:15:30.987654321Z"));
+
+        val restored = roundTripProfile(credentials);
+        assertAll(
+            () -> assertEquals(conditions.getNotBefore(), restored.getNotBefore()),
+            () -> assertEquals(conditions.getNotOnOrAfter(), restored.getNotOnOrAfter()),
+            () -> assertEquals(conditions.getNotBefore(),
+                restored.getAttribute(SAML2Authenticator.SAML_CONDITION_NOT_BEFORE_ATTRIBUTE)),
+            () -> assertEquals(conditions.getNotOnOrAfter(),
+                restored.getAttribute(SAML2Authenticator.SAML_CONDITION_NOT_ON_OR_AFTER_ATTRIBUTE))
+        );
+    }
+
+    @Test
+    public void preservesAnIdpAttributeNamedLikeAnAbsentCondition() {
+        val credentials = createCredentialsForTest(false, false);
+        val values = List.of("next visit");
+        val name = SAML2Authenticator.SAML_CONDITION_NOT_BEFORE_ATTRIBUTE;
+        credentials.setAttributes(List.of(new SAMLAttribute().setName(name).setAttributeValues(values)));
+
+        val restored = roundTripProfile(credentials);
+        assertNull(restored.getNotBefore());
+        assertEquals(values, restored.getAttribute(name));
+    }
+
+    private static SAML2Profile roundTripProfile(final SAML2AuthenticationCredentials credentials) {
+        val authenticator = new SAML2Authenticator(null, null, null);
+        authenticator.init();
+        authenticator.buildProfile(credentials);
+
+        val serializer = new JsonSerializer(SAML2Profile.class);
+        val json = serializer.serializeToString(credentials.getUserProfile());
+        val restored = (SAML2Profile) serializer.deserializeFromString(json);
+        assertNotNull(restored);
+        return restored;
     }
 
     @Test
