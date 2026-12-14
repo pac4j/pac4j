@@ -8,6 +8,8 @@ import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.openid4vp.client.EudiWalletClient;
 import org.pac4j.openid4vp.profile.ProfileIdResolver;
 import org.pac4j.core.config.properties.JwksProperties;
@@ -15,6 +17,7 @@ import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.JwkHelper;
 import org.pac4j.test.util.TestsHelper;
+import org.springframework.core.io.InputStreamResource;
 
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
@@ -157,11 +160,16 @@ class ClientIdPrefixTests {
         assertEquals("x509_san_dns:verifier.example.org", configuration.computeClientId());
     }
 
-    @Test
-    void testEudiClientComputesTheCertificateHashOnAnInitializedConfiguration() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void testEudiClientComputesTheCertificateHashOnAnInitializedConfiguration(boolean singleUse) throws Exception {
         val configuration = configuration(ClientIdPrefix.X509_SAN_DNS);
         configuration.setClientId("verifier.example.org");
-        configuration.setKeystore(keystore());
+        val store = keystore();
+        if (singleUse) {
+            store.setResource(new InputStreamResource(store.getResource().getInputStream()));
+        }
+        configuration.setKeystore(store);
         configuration.setProfileIdResolver(ProfileIdResolver.issuerAndClaim("sub"));
         configuration.init();
 

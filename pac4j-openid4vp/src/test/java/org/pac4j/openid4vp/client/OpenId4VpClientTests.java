@@ -1,5 +1,6 @@
 package org.pac4j.openid4vp.client;
 
+import com.nimbusds.jose.jwk.JWKSet;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -13,12 +14,17 @@ import org.pac4j.core.exception.http.HttpAction;
 import org.pac4j.core.http.ajax.AjaxRequestResolver;
 import org.pac4j.core.http.ajax.DefaultAjaxRequestResolver;
 import org.pac4j.core.redirect.RedirectionActionBuilder;
+import org.pac4j.core.util.JwkHelper;
 
 import org.pac4j.openid4vp.config.ClientIdPrefix;
 import org.pac4j.openid4vp.config.OpenId4VpConfiguration;
 import org.pac4j.openid4vp.profile.IssuerAndClaimProfileIdResolver;
 import org.pac4j.openid4vp.profile.ProfileIdResolver;
 import org.pac4j.test.util.TestsHelper;
+import org.springframework.core.io.InputStreamResource;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -64,6 +70,21 @@ class OpenId4VpClientTests {
         client.init();
         assertInstanceOf(IssuerAndClaimProfileIdResolver.class, client.getConfiguration().getProfileIdResolver());
         assertEquals("sub", ((IssuerAndClaimProfileIdResolver) client.getConfiguration().getProfileIdResolver()).getClaim());
+    }
+
+    @Test
+    void testClientCanRevalidateAConfigurationWithASingleUseJwks() throws Exception {
+        val client = validClient();
+        val configuration = client.getConfiguration();
+        val key = JwkHelper.generateKey(OpenId4VpConfiguration.DEFAULT_SIGNING_ALGORITHM, "key-1");
+        val bytes = new JWKSet(key).toString(false).getBytes(StandardCharsets.UTF_8);
+        configuration.getJwks().setResource(new InputStreamResource(new ByteArrayInputStream(bytes)));
+        configuration.init();
+
+        client.init();
+
+        assertEquals(2, configuration.getNbAttempts());
+        assertEquals(key.toPublicJWK(), configuration.getRequestObjectSigningKey().toPublicJWK());
     }
 
     @Test
