@@ -3,6 +3,7 @@ package org.pac4j.cas.logout.processor;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.cas.client.CasClient;
@@ -35,19 +36,23 @@ class CasLogoutProcessorTests {
     private final CallContext ctx = new CallContext(context, new MockSessionStore());
     private final SessionKeyCredentials credentials = new SessionKeyCredentials(LogoutType.FRONT, "ST-42-example");
 
-    @Test
-    void resolvesRelativePrefixAgainstTheCurrentRequest() {
-        val client = new CasClient("/cas/login");
+    @ParameterizedTest
+    @CsvSource({
+        "/cas/login, https://app.example:8443/cas/logout",
+        "//sso.example/cas/login, https://sso.example/cas/logout"
+    })
+    void resolvesRelativePrefixAgainstTheCurrentRequest(final String loginUrl, final String logoutUrl) {
+        val client = new CasClient(loginUrl);
         client.setCallbackUrl("/callback");
         client.setUrlResolver(new DefaultUrlResolver(true));
         context.setScheme("https");
-        context.setServerName("sso.example");
+        context.setServerName("app.example");
         context.setServerPort(8443);
         context.addRequestParameter(CasConfiguration.RELAY_STATE_PARAMETER, "step+2");
 
         val action = assertInstanceOf(FoundAction.class, client.processLogout(ctx, credentials));
 
-        assertEquals("https://sso.example:8443/cas/logout?_eventId=next&RelayState=step%2B2", action.getLocation());
+        assertEquals(logoutUrl + "?_eventId=next&RelayState=step%2B2", action.getLocation());
     }
 
     @Test

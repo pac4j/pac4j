@@ -9,8 +9,11 @@ import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.WebContextHelper;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+
 /**
- * Default URL resolver: use the provided URL as is or append the server and port for relative URLs.
+ * Optionally complete relative URLs from the request, preserving any explicit host and port.
  *
  * @author Jerome Leleu
  * @since 1.8.1
@@ -43,6 +46,9 @@ public class DefaultUrlResolver implements UrlResolver {
             || Strings.CI.startsWithAny(url, HttpConstants.HTTP_URL_PREFIX, HttpConstants.HTTPS_URL_PREFIX)) {
             return url;
         }
+        if (url.startsWith("//") && hasHost(url)) {
+            return context.getScheme() + ":" + url;
+        }
         val sb = new StringBuilder().append(context.getScheme()).append("://");
         val host = context.getServerName();
         if (host != null && host.indexOf(':') >= 0 && !host.startsWith("[")) {
@@ -57,5 +63,13 @@ public class DefaultUrlResolver implements UrlResolver {
             sb.append(':').append(port);
         }
         return sb.append(url.startsWith("/") ? url : "/" + url).toString();
+    }
+
+    private static boolean hasHost(final String url) {
+        try {
+            return new URI(url).getHost() != null;
+        } catch (final URISyntaxException e) {
+            return false;
+        }
     }
 }

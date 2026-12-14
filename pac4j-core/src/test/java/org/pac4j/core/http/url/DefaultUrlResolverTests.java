@@ -65,6 +65,31 @@ public final class DefaultUrlResolverTests implements TestsConstants {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"http", "https"})
+    public void testSchemeRelativeUrlInheritsOnlyTheScheme(final String scheme) {
+        val context = MockWebContext.create().setScheme(scheme);
+        context.setServerName("app.example");
+        context.setServerPort(8080);
+        val url = "//sso.example:8443/cas/login?service=a%2Fb#section";
+
+        assertEquals(scheme + ":" + url, resolver.compute(url, context));
+    }
+
+    @Test
+    public void testSchemeRelativeUrlWithoutCompletion() {
+        val url = "//sso.example/cas/login";
+        assertEquals(url, new DefaultUrlResolver().compute(url, MockWebContext.create()));
+        assertEquals(url, resolver.compute(url, null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"///cas/login", "//"})
+    public void testLeadingSlashesWithoutHostRemainLocal(final String path) {
+        val context = MockWebContext.create();
+        assertEquals("http://localhost" + path, resolver.compute(path, context));
+    }
+
+    @ParameterizedTest
     @ValueSource(ints = {-1, 0})
     public void testNoPortReportedByWebContext(final int unspecifiedPort) {
         val context = MockWebContext.create().setScheme("https");
