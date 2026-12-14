@@ -51,7 +51,7 @@ public final class StravaApi20 extends DefaultApi20 {
         CommonHelper.assertNotBlank("callback", callback, "Must provide a valid callback url.");
 
         val params = additionalParams == null ? new LinkedHashMap<String, String>() : new LinkedHashMap<>(additionalParams);
-        params.put("approval_prompt", this.approvalPrompt);
+        params.putIfAbsent("approval_prompt", this.approvalPrompt);
         return super.getAuthorizationUrl(responseType, apiKey, callback, scope, state, params);
     }
 

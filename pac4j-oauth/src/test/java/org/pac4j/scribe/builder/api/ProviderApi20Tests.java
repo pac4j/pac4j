@@ -38,6 +38,13 @@ class ProviderApi20Tests {
     }
 
     @Test
+    void stravaPreservesTheApprovalPromptFromAdditionalParameters() {
+        val params = Map.of("approval_prompt", "force");
+        val url = new StravaApi20("auto").getAuthorizationUrl("code", "app", CALLBACK, null, null, params);
+        assertEquals(List.of("force"), values(url, "approval_prompt"));
+    }
+
+    @Test
     void stravaAcceptsReadOnlyAdditionalParameters() {
         val params = Map.of("locale", "en");
         val strava = new StravaApi20("auto").getAuthorizationUrl("code", "app", CALLBACK, null, null, params);
