@@ -1,6 +1,7 @@
 package org.pac4j.jee.http.adapter;
 
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.val;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.context.HttpConstants;
@@ -14,7 +15,9 @@ import org.pac4j.test.util.TestsConstants;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.StringWriter;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -73,6 +76,34 @@ public final class JEEHttpActionAdapterTest implements TestsConstants {
     }
 
     @Test
+    public void replacesBufferedContentWithTheExplicitErrorBody() throws IOException {
+        val buffer = new StringWriter();
+        buffer.write("draft");
+        when(response.getWriter()).thenReturn(new PrintWriter(buffer));
+        doAnswer(invocation -> {
+            buffer.getBuffer().setLength(0);
+            return null;
+        }).when(response).resetBuffer();
+
+        JEEHttpActionAdapter.INSTANCE.adapt(new StatusAction(400).setContent(VALUE), context);
+
+        assertEquals(VALUE, buffer.toString());
+        verify(response).setStatus(400);
+        verify(response, never()).reset();
+    }
+
+    @Test
+    public void leavesCommittedResponsesUntouchedOnExplicitError() throws IOException {
+        when(response.isCommitted()).thenReturn(true);
+
+        JEEHttpActionAdapter.INSTANCE.adapt(new StatusAction(400).setContent(VALUE), context);
+
+        verify(response, never()).resetBuffer();
+        verify(response, never()).setStatus(400);
+        verify(response, never()).getWriter();
+    }
+
+    @Test
     public void testErrorWithNullContent() throws IOException {
         when(context.getSavedAuthenticateHeader()).thenReturn("Basic realm=\"example\"");
         JEEHttpActionAdapter.INSTANCE.adapt(new UnauthorizedAction().setContent(null), context);
@@ -85,6 +116,7 @@ public final class JEEHttpActionAdapterTest implements TestsConstants {
     public void testActionWithContent() {
         JEEHttpActionAdapter.INSTANCE.adapt(new OkAction(VALUE), context);
         verify(response).setStatus(200);
+        verify(response, never()).resetBuffer();
         verify(writer).write(VALUE);
     }
 }

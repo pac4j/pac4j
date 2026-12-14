@@ -47,14 +47,19 @@ public class JEEHttpActionAdapter implements HttpActionAdapter {
 
         try {
             if (code >= 400) {
+                val hasErrorBody = content != null && !content.isEmpty();
+                if (hasErrorBody && response.isCommitted()) {
+                    return null;
+                }
                 val savedAuthHeader = jeeContext.getSavedAuthenticateHeader();
                 if (savedAuthHeader != null) {
                     response.setHeader(HttpConstants.AUTHENTICATE_HEADER, savedAuthHeader);
                 }
-                if (content == null || content.isEmpty()) {
+                if (!hasErrorBody) {
                     response.sendError(code);
                     return null;
                 }
+                response.resetBuffer();
             }
             response.setStatus(code);
             if (content != null) {
