@@ -165,12 +165,21 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
             for (val attribute : getLdapAttributes(attributes)) {
                 modifications.add(new AttributeModification(AttributeModification.Type.REPLACE, attribute));
             }
-            if (attributes.containsKey(LINKEDID) && attributes.get(LINKEDID) == null) {
+            val dn = getEntryId(attributes);
+            val clearLinkedId = attributes.containsKey(LINKEDID) && attributes.get(LINKEDID) == null;
+            if (clearLinkedId) {
                 modifications.add(new AttributeModification(AttributeModification.Type.REPLACE, new LdapAttribute(LINKEDID)));
             }
-            val modifyRequest = new ModifyRequest(
-                getEntryId(attributes), modifications.toArray(new AttributeModification[modifications.size()]));
-            modify.execute(modifyRequest);
+            try {
+                modify.execute(new ModifyRequest(dn, modifications.toArray(AttributeModification[]::new)));
+            } catch (final LdapException e) {
+                if (!clearLinkedId || modifications.size() == 1 || e.getResultCode() != ResultCode.UNDEFINED_ATTRIBUTE_TYPE) {
+                    throw e;
+                }
+                // LDAP rejected the entire update. Retry without clearing the optional linkedid attribute.
+                modifications.removeLast();
+                modify.execute(new ModifyRequest(dn, modifications.toArray(AttributeModification[]::new)));
+            }
         } catch (final LdapException e) {
             throw new TechnicalException(e);
         }

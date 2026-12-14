@@ -3,9 +3,12 @@ package org.pac4j.ldap.profile.service;
 import com.unboundid.ldap.listener.InMemoryDirectoryServer;
 import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
 import com.unboundid.ldap.listener.InMemoryListenerConfig;
+import com.unboundid.ldap.listener.interceptor.InMemoryInterceptedModifyRequest;
+import com.unboundid.ldap.listener.interceptor.InMemoryOperationInterceptor;
 import com.unboundid.ldap.sdk.LDAPException;
 import com.unboundid.ldap.sdk.ResultCode;
 import com.unboundid.ldif.LDIFException;
+import lombok.Setter;
 import lombok.val;
 import org.pac4j.test.util.TestsConstants;
 
@@ -28,6 +31,9 @@ public final class LdapServer implements TestsConstants {
 
     private InMemoryDirectoryServer ds;
 
+    @Setter
+    private volatile String undefinedAttribute;
+
     public void start() {
         for (port = 33389; port < 35000; port++) {
             try {
@@ -49,6 +55,16 @@ public final class LdapServer implements TestsConstants {
     protected void startServer() throws LDAPException, LDIFException {
         val dsConfig = new InMemoryDirectoryServerConfig(BASE_DN);
         dsConfig.setSchema(null);
+        dsConfig.addInMemoryOperationInterceptor(new InMemoryOperationInterceptor() {
+            @Override
+            public void processModifyRequest(final InMemoryInterceptedModifyRequest request) throws LDAPException {
+                for (val change : request.getRequest().getModifications()) {
+                    if (change.getAttributeName().equalsIgnoreCase(undefinedAttribute)) {
+                        throw new LDAPException(ResultCode.UNDEFINED_ATTRIBUTE_TYPE, change.getAttributeName());
+                    }
+                }
+            }
+        });
         dsConfig.setEnforceAttributeSyntaxCompliance(false);
         dsConfig.setEnforceSingleStructuralObjectClass(false);
         dsConfig.setListenerConfigs(new InMemoryListenerConfig("myListener", null, port, null, null, null));

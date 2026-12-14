@@ -228,6 +228,24 @@ public final class LdapProfileServiceTests implements TestsConstants {
     }
 
     @Test
+    void testUpdatesProfileWhenSchemaDoesNotDefineLinkedId() {
+        ldapServer.setUndefinedAttribute(AbstractProfileService.LINKEDID);
+        val service = new LdapProfileService(connectionFactory, authenticator, LdapServer.BASE_PEOPLE_DN);
+        service.setIdAttribute(LdapServer.CN);
+        service.setUsernameAttribute(LdapServer.SN);
+        val profile = new LdapProfile();
+        profile.setId(GOOD_USERNAME);
+        profile.addAttribute(USERNAME, LDAP_USER2);
+
+        service.update(profile, null);
+        assertEquals(LDAP_USER2, service.findById(GOOD_USERNAME).getUsername());
+
+        profile.setLinkedId(LDAP_LINKED_ID);
+        val error = assertThrows(TechnicalException.class, () -> service.update(profile, null));
+        assertEquals(ResultCode.UNDEFINED_ATTRIBUTE_TYPE, assertInstanceOf(LdapException.class, error.getCause()).getResultCode());
+    }
+
+    @Test
     void testClearsLinkedIdWithoutChangingPassword() {
         val service = new LdapProfileService(connectionFactory, authenticator, LdapServer.BASE_PEOPLE_DN);
         service.setIdAttribute(LdapServer.CN);
