@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Object that can be (re-)initialized.
  * To avoid deadlock during first initialization, do not wait for asynchronous tasks that call {@link #init()} on this instance.
+ * A nested call to {@link #init()} may return before another thread finishes initializing the dependency, even without a cycle.
  *
  * @author Jerome Leleu
  * @since 1.4.0
