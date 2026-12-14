@@ -42,7 +42,7 @@ public class JwtGenerator {
 
     private EncryptionConfiguration encryptionConfiguration;
 
-    private Date expirationTime;
+    private volatile Date expirationTime;
 
     /**
      * <p>Constructor for JwtGenerator.</p>
@@ -83,9 +83,7 @@ public class JwtGenerator {
         for (val entry : claims.entrySet()) {
             builder.claim(entry.getKey(), entry.getValue());
         }
-        if (this.expirationTime != null) {
-            builder.expirationTime(this.expirationTime);
-        }
+        applyConfiguredExpiration(builder);
         return internalGenerate(builder.build());
     }
 
@@ -161,12 +159,17 @@ public class JwtGenerator {
         builder.claim(INTERNAL_LINKEDID, profile.getLinkedId());
 
         builder.subject(profile.getTypedId());
-        if (this.expirationTime != null) {
-            builder.expirationTime(this.expirationTime);
-        }
+        applyConfiguredExpiration(builder);
 
         // claims
         return builder.build();
+    }
+
+    private void applyConfiguredExpiration(final JWTClaimsSet.Builder builder) {
+        val configuredExpiration = expirationTime;
+        if (configuredExpiration != null) {
+            builder.expirationTime(configuredExpiration);
+        }
     }
 
     /**
@@ -175,7 +178,8 @@ public class JwtGenerator {
      * @return a {@link Date} object
      */
     public Date getExpirationTime() {
-        return expirationTime == null ? null : new Date(expirationTime.getTime());
+        val configuredExpiration = expirationTime;
+        return configuredExpiration == null ? null : new Date(configuredExpiration.getTime());
     }
 
     /**
