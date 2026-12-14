@@ -16,10 +16,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.http.interceptor.HttpInterceptor;
+import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oidc.client.OidcClient;
 import org.pac4j.oidc.exceptions.OidcConfigurationException;
 import org.pac4j.oidc.metadata.IOidcOpMetadataResolver;
 import org.pac4j.oidc.metadata.OidcOpMetadataResolver;
+import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.util.TestsConstants;
 import org.slf4j.LoggerFactory;
 
@@ -32,6 +34,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -243,6 +246,31 @@ public class OidcConfigurationTests implements TestsConstants {
     public void testAddCustomParamAfterSet() {
         config.setCustomParams(Map.of("display", "popup")).addCustomParam("prompt", "none");
         assertEquals(Map.of("display", "popup", "prompt", "none"), config.getCustomParams());
+    }
+
+    @Test
+    void testCustomParamsRemainReadableDuringAnUpdate() throws InterruptedException {
+        val source = new ConcurrentHashMap<>(Map.of("display", "popup"));
+        config.setCustomParams(source);
+        val context = new OidcConfigurationContext(MockWebContext.create(), config);
+        val entries = context.getCustomParams().entrySet().iterator();
+        Thread.startVirtualThread(() -> config.addCustomParam("prompt", "none")).join();
+
+        assertEquals(Map.entry("display", "popup"), entries.next());
+        assertEquals("none", context.getCustomParams().get("prompt"));
+        assertFalse(source.containsKey("prompt"));
+    }
+
+    @Test
+    void testAzureDiscoveryFallsBackToTenantForBlankUris() {
+        val azure = new AzureAd2OidcConfiguration("example");
+        val expected = "https://login.microsoftonline.com/example/v2.0/.well-known/openid-configuration";
+        azure.setDiscoveryURI(Pac4jConstants.EMPTY_STRING);
+        assertEquals(expected, azure.getDiscoveryURI());
+        azure.setDiscoveryURI("  ");
+        assertEquals(expected, azure.getDiscoveryURI());
+        azure.setDiscoveryURI("https://op.example.org/discovery");
+        assertEquals("https://op.example.org/discovery", azure.getDiscoveryURI());
     }
 
     @Test

@@ -7,7 +7,6 @@ import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.http.callback.CallbackUrlResolver;
 import org.pac4j.core.http.callback.PathParameterCallbackUrlResolver;
 import org.pac4j.core.util.HttpUtils;
-import org.pac4j.oidc.client.azuread.AzureAdResourceRetriever;
 import org.pac4j.oidc.config.AzureAd2OidcConfiguration;
 import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.exceptions.OidcTokenException;
@@ -53,9 +52,6 @@ public class AzureAd2Client extends OidcClient {
     /** {@inheritDoc} */
     @Override
     protected void internalInit(final boolean forceReinit) {
-        if (getConfiguration().getResourceRetriever() == null) {
-            getConfiguration().setResourceRetriever(new AzureAdResourceRetriever());
-        }
         setProfileCreatorIfUndefined(new AzureAdProfileCreator(getConfiguration(), this));
 
         super.internalInit(forceReinit);

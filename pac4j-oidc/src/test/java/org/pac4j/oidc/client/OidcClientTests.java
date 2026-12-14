@@ -1,5 +1,6 @@
 package org.pac4j.oidc.client;
 
+import com.nimbusds.jose.util.DefaultResourceRetriever;
 import com.nimbusds.jose.util.ResourceRetriever;
 import com.nimbusds.oauth2.sdk.AccessTokenResponse;
 import com.nimbusds.oauth2.sdk.token.BearerAccessToken;
@@ -178,6 +179,26 @@ class OidcClientTests {
     }
 
     @Test
+    void appliesAzureResourceTimeoutsOnInitAndReinit() {
+        val config = new AzureAd2OidcConfiguration();
+        config.setClientId("application");
+        config.setOpMetadataResolver(mock(IOidcOpMetadataResolver.class));
+        config.setConnectTimeout(1200).setReadTimeout(3400);
+        val client = new AzureAd2Client(config);
+        client.setCallbackUrl(CALLBACK);
+        client.init();
+        val initial = assertInstanceOf(DefaultResourceRetriever.class, config.getResourceRetriever());
+        assertEquals(1200, initial.getConnectTimeout());
+        assertEquals(3400, initial.getReadTimeout());
+
+        config.setConnectTimeout(2500).setReadTimeout(4200);
+        client.reinit();
+        val updated = assertInstanceOf(DefaultResourceRetriever.class, config.getResourceRetriever());
+        assertEquals(2500, updated.getConnectTimeout());
+        assertEquals(4200, updated.getReadTimeout());
+    }
+
+    @Test
     void keepsAnExplicitAzureResourceRetriever() {
         val config = new AzureAd2OidcConfiguration();
         config.setClientId("application");
@@ -187,6 +208,8 @@ class OidcClientTests {
         val client = new AzureAd2Client(config);
         client.setCallbackUrl(CALLBACK);
         client.init();
+        assertSame(retriever, config.getResourceRetriever());
+        client.reinit();
         assertSame(retriever, config.getResourceRetriever());
     }
 

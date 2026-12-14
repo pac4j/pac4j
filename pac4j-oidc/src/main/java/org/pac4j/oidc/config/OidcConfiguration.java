@@ -82,7 +82,7 @@ public class OidcConfiguration extends BaseClientConfiguration {
     private String scope;
 
     /* Map containing user defined parameters */
-    private Map<String, String> customParams = new HashMap<>();
+    private volatile Map<String, String> customParams = new LinkedHashMap<>();
 
     /* client authentication method used at token End Point */
     private ClientAuthenticationMethod clientAuthenticationMethod;
@@ -103,7 +103,7 @@ public class OidcConfiguration extends BaseClientConfiguration {
     private boolean useNonceOnRefresh = true;
 
     /* disable PKCE, even when supported by the OP */
-    private boolean disablePkce = false;
+    private volatile boolean disablePkce = false;
 
     /* use PKCE, when null, lookup support from metadata */
     private CodeChallengeMethod pkceMethod;
@@ -277,6 +277,7 @@ public class OidcConfiguration extends BaseClientConfiguration {
      *
      * @param customParams a {@link Map} object
      */
+    @Synchronized
     public OidcConfiguration setCustomParams(final Map<String, String> customParams) {
         assertNotNull("customParams", customParams);
         this.customParams = new LinkedHashMap<>(customParams);
@@ -289,8 +290,12 @@ public class OidcConfiguration extends BaseClientConfiguration {
      * @param key   a {@link String} object
      * @param value a {@link String} object
      */
+    @Synchronized
     public OidcConfiguration addCustomParam(final String key, final String value) {
-        this.customParams.put(key, value);
+        // A redirect may still be iterating over the previous parameters.
+        val updated = new LinkedHashMap<>(customParams);
+        updated.put(key, value);
+        customParams = updated;
         return this;
     }
 

@@ -54,7 +54,7 @@ public class AzureAd2OidcConfiguration extends OidcConfiguration {
     @Override
     public String getDiscoveryURI() {
         val configuredURI = super.getDiscoveryURI();
-        if (configuredURI != null) {
+        if (StringUtils.isNotBlank(configuredURI)) {
             return configuredURI;
         }
         return "https://login.microsoftonline.com/" + getTenant() + "/v2.0/.well-known/openid-configuration";
