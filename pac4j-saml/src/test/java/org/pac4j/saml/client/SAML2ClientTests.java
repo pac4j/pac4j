@@ -2,6 +2,9 @@ package org.pac4j.saml.client;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
@@ -36,6 +39,7 @@ import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 
@@ -43,6 +47,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
 
@@ -228,6 +233,66 @@ public final class SAML2ClientTests {
             .addRequestParameter("RelayState", "state-123");
         val credentials = (SAML2Credentials) client.getCredentials(new CallContext(webContext, new MockSessionStore())).orElseThrow();
         return credentials.getContext();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    public void reinitResolvesTheNewCallbackInFileMetadata(final boolean regenerate, @TempDir final Path directory) {
+        val client = getClient();
+        val configuration = client.getConfiguration().setServiceProviderEntityId(null);
+        configuration.getServiceProviderMetadata().setResource(new FileSystemResource(directory.resolve("sp.xml")));
+        client.setCallbackUrl("https://sp.example.org/first");
+        client.init();
+        val firstCallback = configuration.resolveAssertionConsumerServiceUrl();
+
+        configuration.setForceServiceProviderMetadataGeneration(regenerate);
+        client.setCallbackUrl("https://sp.example.org/second");
+        client.reinit();
+
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+        val context = client.getContextProvider().buildServiceProviderContext(ctx, client);
+        assertEquals(configuration.resolveAssertionConsumerServiceUrl(), context.getSPAssertionConsumerService().getLocation());
+        if (!regenerate) {
+            assertEquals(firstCallback, context.getSPAssertionConsumerService("0").getLocation());
+        }
+        assertEquals(regenerate ? "https://sp.example.org/second" : "https://sp.example.org/first",
+            configuration.getServiceProviderEntityId());
+    }
+
+    @Test
+    public void reinitDerivesANewEntityIdForANewMetadataFile(@TempDir final Path directory) {
+        val client = getClient();
+        val configuration = client.getConfiguration().setServiceProviderEntityId(null);
+        configuration.getServiceProviderMetadata().setResource(new FileSystemResource(directory.resolve("first.xml")));
+        client.setCallbackUrl("https://sp.example.org/first");
+        client.init();
+
+        configuration.getServiceProviderMetadata().setResource(new FileSystemResource(directory.resolve("second.xml")));
+        client.setCallbackUrl("https://sp.example.org/second");
+        client.reinit();
+
+        assertEquals("https://sp.example.org/second", configuration.getServiceProviderEntityId());
+        assertNotNull(client.getServiceProviderMetadataResolver().getEntityDescriptorElement());
+    }
+
+    @Test
+    public void reinitAndMetadataCopiesCanReadASingleUseKeystore() throws IOException {
+        val client = getClient();
+        val configuration = client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        val keystore = configuration.getKeystore();
+        keystore.setResource(new InputStreamResource(keystore.getResource().getInputStream()));
+        client.init();
+        val original = configuration.getCredentialProvider().getCredential().getPublicKey();
+
+        assertAll(
+            () -> {
+                val copy = configuration.withMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+                assertEquals(original, copy.getCredentialProvider().getCredential().getPublicKey());
+            },
+            () -> {
+                client.reinit();
+                assertEquals(original, configuration.getCredentialProvider().getCredential().getPublicKey());
+            });
     }
 
     @Test

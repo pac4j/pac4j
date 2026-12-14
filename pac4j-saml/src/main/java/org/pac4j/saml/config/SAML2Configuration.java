@@ -36,6 +36,7 @@ import org.pac4j.saml.store.EmptyStoreFactory;
 import org.pac4j.saml.store.SAMLMessageStoreFactory;
 import org.pac4j.saml.util.SAML2HttpClientBuilder;
 import org.pac4j.saml.util.SAML2UrlResource;
+import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 
 import javax.net.ssl.HostnameVerifier;
@@ -148,7 +149,10 @@ public class SAML2Configuration extends BaseClientConfiguration {
 
     private static class Defaults {
         private CredentialProvider credentialProvider;
+        private volatile FileEntityId fileEntityId;
     }
+
+    private record FileEntityId(Resource resource, String entityId) { }
 
     private SAML2ObjectBuilder<AuthnRequest> samlAuthnRequestBuilder = new SAML2AuthnRequestBuilder();
 
@@ -288,6 +292,13 @@ public class SAML2Configuration extends BaseClientConfiguration {
         if (StringUtils.isNotBlank(serviceProviderEntityId) || callbackUrl == null) {
             return serviceProviderEntityId;
         }
+        // Merging a new callback into existing metadata requires the entity ID used to generate that file.
+        val saved = defaults.fileEntityId;
+        if (saved != null && !forceServiceProviderMetadataGeneration && serviceProviderMetadata != null
+            && (metadataGenerator == null || metadataGenerator instanceof SAML2FileSystemMetadataGenerator)
+            && saved.resource().equals(serviceProviderMetadata.getResource()) && saved.resource().exists()) {
+            return saved.entityId();
+        }
         try {
             val url = new URL(callbackUrl);
             return url.getQuery() == null ? url.toString()
@@ -402,6 +413,10 @@ public class SAML2Configuration extends BaseClientConfiguration {
             return credentialProvider;
         }
         if (defaults.credentialProvider == null) {
+            val generator = keystore.getKeystoreGenerator();
+            if (generator == null || generator instanceof FileSystemKeystoreGenerator) {
+                keystore.makeReadableMultipleTimes();
+            }
             defaults.credentialProvider = new KeyStoreCredentialProvider(this);
         }
         return defaults.credentialProvider;
@@ -430,7 +445,15 @@ public class SAML2Configuration extends BaseClientConfiguration {
                 generator.setRequestedAttributes(getRequestedServiceProviderAttributes());
                 generator.setCredentialProvider(getCredentialProvider());
                 generator.setMetadataSigner(getMetadataSigner());
-                generator.setEntityId(getServiceProviderEntityId());
+                val entityId = getServiceProviderEntityId();
+                generator.setEntityId(entityId);
+                val resource = serviceProviderMetadata == null ? null : serviceProviderMetadata.getResource();
+                if (generator instanceof SAML2FileSystemMetadataGenerator && resource != null && resource.isFile()
+                    && entityId != null && StringUtils.isBlank(serviceProviderEntityId)) {
+                    defaults.fileEntityId = new FileEntityId(resource, entityId);
+                } else {
+                    defaults.fileEntityId = null;
+                }
 
                 generator.setRequestInitiatorLocation(resolveRequestInitiatorLocation());
                 generator.setAssertionConsumerServiceUrl(resolveAssertionConsumerServiceUrl());

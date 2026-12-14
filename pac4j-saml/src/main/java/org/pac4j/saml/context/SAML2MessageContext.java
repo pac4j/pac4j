@@ -28,6 +28,7 @@ import org.pac4j.saml.transport.Pac4jSAMLResponse;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Allow to store additional information for SAML processing.
@@ -141,8 +142,7 @@ public class SAML2MessageContext {
      * @return a {@link AssertionConsumerService} object
      */
     public AssertionConsumerService getSPAssertionConsumerService() {
-        val spssoDescriptor = getSPSSODescriptor();
-        return getSPAssertionConsumerService(spssoDescriptor, spssoDescriptor.getAssertionConsumerServices());
+        return getSPAssertionConsumerService((String) null);
     }
 
     /**
@@ -188,6 +188,17 @@ public class SAML2MessageContext {
             }
             throw new SAMLException("Assertion consumer service with index " + acsIndex
                 + " could not be found for spDescriptor " + spssoDescriptor);
+        }
+
+        // Merged metadata can still mark a previous callback as the default.
+        if (saml2Configuration != null && services.size() > 1) {
+            val location = saml2Configuration.resolveAssertionConsumerServiceUrl();
+            val binding = saml2Configuration.getResponseBindingType();
+            for (val service : services) {
+                if (location != null && location.equals(service.getLocation()) && Objects.equals(binding, service.getBinding())) {
+                    return service;
+                }
+            }
         }
 
         return getSPAssertionConsumerService(spssoDescriptor, services);

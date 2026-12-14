@@ -20,7 +20,6 @@ import org.pac4j.core.exception.TechnicalException;
 import lombok.AccessLevel;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.config.properties.KeystoreProperties;
-import org.pac4j.core.config.properties.ResourceProperties;
 import org.pac4j.core.util.Announcement;
 import org.pac4j.core.util.JwkHelper;
 import org.pac4j.openid4vp.transaction.VpTransaction;
@@ -30,9 +29,7 @@ import org.pac4j.openid4vp.profile.ProfileIdResolver;
 import org.pac4j.openid4vp.verifier.CredentialVerifier;
 import org.pac4j.openid4vp.verifier.SdJwtVcVerifier;
 import org.pac4j.openid4vp.verifier.MdocVerifier;
-import org.springframework.core.io.ByteArrayResource;
 
-import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -248,9 +245,9 @@ public class OpenId4VpConfiguration extends BaseClientConfiguration {
 
         if (clientIdPrefix.isSignedRequest()) {
             if (jwks != null && jwks.isDefined()) {
-                makeReadableMultipleTimes(jwks);
+                jwks.makeReadableMultipleTimes();
             } else if (keystore != null && keystore.getKeystoreGenerator() == null) {
-                makeReadableMultipleTimes(keystore);
+                keystore.makeReadableMultipleTimes();
             }
             requestObjectSigningKey = JwkHelper.resolveSigningKey(jwks, keystore, DEFAULT_SIGNING_ALGORITHM);
         } else {
@@ -289,20 +286,6 @@ public class OpenId4VpConfiguration extends BaseClientConfiguration {
         }
         LOGGER.debug("OpenID4VP configuration checked: {} credential queries, verifier formats={}, signed requests={}",
             dcqlQuery.getCredentials().size(), credentialVerifiers.keySet(), clientIdPrefix.isSignedRequest());
-    }
-
-    // The client revalidates the configuration after applying its settings. Only open streams need buffering.
-    private static void makeReadableMultipleTimes(final ResourceProperties properties) {
-        synchronized (properties) {
-            val resource = properties.getResource();
-            if (resource != null && resource.isOpen()) {
-                try {
-                    properties.setResource(new ByteArrayResource(resource.getContentAsByteArray()));
-                } catch (final IOException e) {
-                    throw new TechnicalException(e);
-                }
-            }
-        }
     }
 
     /**
