@@ -25,9 +25,13 @@ import org.pac4j.test.util.TestsHelper;
 
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.KeyStore;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -62,6 +66,23 @@ public final class JwkHelperTests {
         val jwkSet = JWKSet.load(jwksPath.toFile());
         assertEquals(1, jwkSet.getKeys().size());
         assertEquals("generated-kid", jwkSet.getKeys().get(0).getKeyID());
+    }
+
+    @Test
+    public void testConcurrentFirstLoadsShareThePersistedKey(@TempDir final Path directory) throws Exception {
+        val file = directory.resolve("rp.jwks");
+        val properties = new JwksProperties(file.toString());
+        val start = new CyclicBarrier(2);
+        try (val executor = Executors.newSingleThreadExecutor()) {
+            val published = executor.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                return JwkHelper.loadJwkFromOrCreateJwks(properties).toPublicJWK();
+            });
+            start.await(10, TimeUnit.SECONDS);
+            val redirect = JwkHelper.loadJwkFromOrCreateJwks(properties, null).toPublicJWK();
+            assertEquals(redirect, published.get(10, TimeUnit.SECONDS));
+            assertEquals(List.of(redirect), JWKSet.load(file.toFile()).toPublicJWKSet().getKeys());
+        }
     }
 
     @Test
@@ -287,7 +308,7 @@ public final class JwkHelperTests {
     }
 
     @Test
-    public void testResolveTheSigningKeyFromTheJwks(@TempDir final java.nio.file.Path directory) {
+    public void testResolveTheSigningKeyFromTheJwks(@TempDir final Path directory) {
         val jwks = new JwksProperties()
             .setResource(new FileSystemResource(directory.resolve("keys.jwks").toFile()));
 

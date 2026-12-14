@@ -102,20 +102,20 @@ public class JwkHelper {
         LOGGER.debug("Loading signingKey from JWKS");
         val jwksResource = jwksProperties.getResource();
         val kid = jwksProperties.getKid();
-        if (!jwksResource.exists()) {
-            if (!jwksResource.isFile()) {
-                throw new TechnicalException("Cannot create JWKS resource which is not a file: " + jwksResource);
-            }
-            LOGGER.debug("No signingKey found in JWKS: generating one for the algorithm: {}", createdKeyAlgorithm);
-            try {
-                val generatedKey = generateKey(createdKeyAlgorithm, kid);
-
-                val path = jwksResource.getFile().toPath().toString();
-                saveJwkPrivate(generatedKey, path);
-
-                return generatedKey;
-            } catch (final IOException e) {
-                throw new TechnicalException(e);
+        // Callers sharing this resource must wait for the first write to finish before checking for the file.
+        synchronized (jwksResource) {
+            if (!jwksResource.exists()) {
+                if (!jwksResource.isFile()) {
+                    throw new TechnicalException("Cannot create JWKS resource which is not a file: " + jwksResource);
+                }
+                LOGGER.debug("No signingKey found in JWKS: generating one for the algorithm: {}", createdKeyAlgorithm);
+                try {
+                    val generatedKey = generateKey(createdKeyAlgorithm, kid);
+                    saveJwkPrivate(generatedKey, jwksResource.getFile().toPath().toString());
+                    return generatedKey;
+                } catch (final IOException e) {
+                    throw new TechnicalException(e);
+                }
             }
         }
         LOGGER.debug("Reading signingKey from: {}", jwksResource);
