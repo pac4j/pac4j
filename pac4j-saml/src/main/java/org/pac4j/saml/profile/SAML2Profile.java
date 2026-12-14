@@ -69,7 +69,7 @@ public class SAML2Profile extends CommonProfile {
     }
 
     @Override
-    @JsonProperty("authenticationAttributes")
+    @JsonProperty
     @JsonDeserialize(contentUsing = SamlAttributeDeserializer.class)
     public Map<String, Object> getAuthenticationAttributes() {
         return super.getAuthenticationAttributes();

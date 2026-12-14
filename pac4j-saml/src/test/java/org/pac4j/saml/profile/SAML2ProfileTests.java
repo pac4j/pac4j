@@ -1,5 +1,6 @@
 package org.pac4j.saml.profile;
 
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import lombok.val;
 import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,25 @@ public class SAML2ProfileTests {
         val serializer = new JsonSerializer(SAML2Profile.class);
         val restored = (SAML2Profile) serializer.deserializeFromString(serializer.serializeToString(profile()));
         assertRestored(restored);
+    }
+
+    @Test
+    public void readsAndWritesSnakeCaseAuthenticationAttributes() throws Exception {
+        val mapper = new JsonSerializer(SAML2Profile.class).getObjectMapper()
+            .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
+        val json = """
+            {
+              "class": "org.pac4j.saml.profile.SAML2Profile",
+              "authentication_attributes": {"notBefore": "2025-03-01T10:15:30.123456789Z", "rating": 2.5}
+            }
+            """;
+        val restored = mapper.readValue(json, SAML2Profile.class);
+        assertEquals(START, restored.getNotBefore());
+        assertEquals(2.5, restored.getAuthenticationAttribute("rating"));
+
+        val written = mapper.readTree(mapper.writeValueAsString(restored));
+        assertTrue(written.has("authentication_attributes"));
+        assertFalse(written.has("authenticationAttributes"));
     }
 
     @Test
