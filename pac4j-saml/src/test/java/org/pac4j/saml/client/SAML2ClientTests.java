@@ -176,29 +176,59 @@ public final class SAML2ClientTests {
 
     @Test
     public void reinitUsesTheUpdatedMessageStoreForCallbacks() throws IOException {
-        val client = getClient();
-        val configuration = client.getConfiguration();
-        configuration.setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
-        configuration.setAssertionConsumerServiceUrl("https://auth.izslt.it/cas/login?client_name=idptest");
+        val client = getPostCallbackClient();
         client.init();
 
         val store = Mockito.mock(SAMLMessageStore.class);
-        configuration.setSamlMessageStoreFactory((context, sessionStore) -> store);
+        client.getConfiguration().setSamlMessageStoreFactory((context, sessionStore) -> store);
         client.reinit();
 
-        val response = new ClassPathResource("sample_authn_response.xml").getContentAsByteArray();
-        val webContext = MockWebContext.create().setRequestMethod("POST")
-            .addRequestParameter("SAMLResponse", Base64.getEncoder().encodeToString(response));
-        val result = client.getCredentials(new CallContext(webContext, new MockSessionStore())).orElseThrow();
-        assertSame(store, ((SAML2Credentials) result).getContext().getSamlMessageStore());
+        assertSame(store, extractPostCallbackContext(client).getSamlMessageStore());
+    }
+
+    @Test
+    public void reinitKeepsTheCustomContextProviderForCallbacks() throws IOException {
+        val client = getPostCallbackClient();
+        client.init();
+        val store = Mockito.mock(SAMLMessageStore.class);
+        val idp = client.getIdentityProviderMetadataResolver();
+        val sp = client.getServiceProviderMetadataResolver();
+        val provider = new SAML2ContextProvider(idp, sp, (context, sessionStore) -> store);
+        client.setContextProvider(provider);
+        client.setCredentialsExtractor(new SAML2CredentialsExtractor(client, idp, sp, client.getSoapPipelineProvider()));
+
+        client.reinit();
+
+        assertSame(store, extractPostCallbackContext(client).getSamlMessageStore());
+        assertSame(provider, client.getContextProvider());
+    }
+
+    @Test
+    public void callbackKeepsItsConfigurationWhenTheClientReloadsDuringDecoding() throws IOException {
+        val client = getPostCallbackClient();
+        client.init();
+        val original = client.getConfiguration();
+        val replacement = getPostCallbackClient().getConfiguration().setServiceProviderEntityId("urn:example:second");
+        val webContext = Mockito.spy(postCallbackRequest());
+        // Reload after the initial context has been built, when the decoder reads the response.
+        Mockito.doAnswer(invocation -> {
+            client.setConfiguration(replacement);
+            client.reinit();
+            return invocation.callRealMethod();
+        }).when(webContext).getRequestParameter("SAMLResponse");
+
+        val current = extractPostCallbackContext(client, webContext);
+        val next = extractPostCallbackContext(client);
+        assertAll(
+            () -> assertSame(original, current.getSaml2Configuration()),
+            () -> assertEquals(original.getServiceProviderEntityId(), current.getSAMLSelfEntityContext().getEntityId()),
+            () -> assertSame(replacement, next.getSaml2Configuration()),
+            () -> assertEquals(replacement.getServiceProviderEntityId(), next.getSAMLSelfEntityContext().getEntityId()));
     }
 
     @Test
     public void callbackRetainsTheEntityMetadataAndProtocol() throws IOException {
-        val client = getClient();
-        val configuration = client.getConfiguration();
-        configuration.setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
-        configuration.setAssertionConsumerServiceUrl("https://auth.izslt.it/cas/login?client_name=idptest");
+        val client = getPostCallbackClient();
         client.init();
 
         val context = extractPostCallbackContext(client);
@@ -217,20 +247,32 @@ public final class SAML2ClientTests {
 
     @Test
     public void installsACredentialsExtractorBeforeClientInitialization() throws IOException {
-        val client = getClient();
-        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
-        client.getConfiguration().setAssertionConsumerServiceUrl("https://auth.izslt.it/cas/login?client_name=idptest");
+        val client = getPostCallbackClient();
         client.setCredentialsExtractor(new SAML2CredentialsExtractor(client, Mockito.mock(SAML2MetadataResolver.class),
             Mockito.mock(SAML2MetadataResolver.class), Mockito.mock(SOAPPipelineProvider.class)));
         client.init();
         assertSame(client.getConfiguration(), extractPostCallbackContext(client).getSaml2Configuration());
     }
 
-    private static SAML2MessageContext extractPostCallbackContext(final SAML2Client client) throws IOException {
+    private static SAML2Client getPostCallbackClient() {
+        val client = getClient();
+        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        client.getConfiguration().setAssertionConsumerServiceUrl("https://auth.izslt.it/cas/login?client_name=idptest");
+        return client;
+    }
+
+    private static MockWebContext postCallbackRequest() throws IOException {
         val response = new ClassPathResource("sample_authn_response.xml").getContentAsByteArray();
-        val webContext = MockWebContext.create().setRequestMethod("POST")
+        return MockWebContext.create().setRequestMethod("POST")
             .addRequestParameter("SAMLResponse", Base64.getEncoder().encodeToString(response))
             .addRequestParameter("RelayState", "state-123");
+    }
+
+    private static SAML2MessageContext extractPostCallbackContext(final SAML2Client client) throws IOException {
+        return extractPostCallbackContext(client, postCallbackRequest());
+    }
+
+    private static SAML2MessageContext extractPostCallbackContext(final SAML2Client client, final MockWebContext webContext) {
         val credentials = (SAML2Credentials) client.getCredentials(new CallContext(webContext, new MockSessionStore())).orElseThrow();
         return credentials.getContext();
     }

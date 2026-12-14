@@ -95,6 +95,10 @@ public class SAML2Client extends IndirectClient {
 
     @Getter(AccessLevel.NONE)
     @Setter(AccessLevel.NONE)
+    private SAMLContextProvider defaultContextProvider;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
     private SAML2ResponseValidator defaultAuthnResponseValidator;
 
     @Getter(AccessLevel.NONE)
@@ -268,12 +272,13 @@ public class SAML2Client extends IndirectClient {
     }
 
     protected void initSAMLContextProvider(final boolean forceReinit) {
-        if (this.contextProvider == null || forceReinit) {
+        if (contextProvider == null || (forceReinit && contextProvider == defaultContextProvider)) {
             assertTrue(this.configuration.isAllowUnsolicitedResponses()
                     || !(this.configuration.getSamlMessageStoreFactory() instanceof EmptyStoreFactory),
                 "Rejecting unsolicited responses requires a SAML message store");
-            this.contextProvider = new SAML2ContextProvider(this.identityProviderMetadataResolver, this.serviceProviderMetadataResolver,
+            defaultContextProvider = new SAML2ContextProvider(this.identityProviderMetadataResolver, this.serviceProviderMetadataResolver,
                 this.configuration.getSamlMessageStoreFactory());
+            contextProvider = defaultContextProvider;
         }
     }
 

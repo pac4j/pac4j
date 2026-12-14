@@ -67,7 +67,9 @@ public class SAML2CredentialsExtractor implements CredentialsExtractor {
     @Override
     public Optional<Credentials> extract(final CallContext ctx) {
         val samlContext = saml2Client.getContextProvider().buildContext(ctx, saml2Client);
-        samlContext.setSaml2Configuration(saml2Client.getConfiguration());
+        if (samlContext.getSaml2Configuration() == null) {
+            samlContext.setSaml2Configuration(saml2Client.getConfiguration());
+        }
         val peerContext = samlContext.getSAMLPeerEntityContext();
 
         peerContext.setRole(IDPSSODescriptor.DEFAULT_ELEMENT_NAME);
@@ -135,7 +137,7 @@ public class SAML2CredentialsExtractor implements CredentialsExtractor {
      */
     protected SAML2MessageContext prepareDecodedContext(final SAML2MessageContext context, final AbstractPac4jDecoder decoder) {
         val decodedCtx = new SAML2MessageContext(decoder.getCallContext());
-        decodedCtx.setSaml2Configuration(saml2Client.getConfiguration());
+        decodedCtx.setSaml2Configuration(context.getSaml2Configuration());
 
         decodedCtx.setMessageContext(decoder.getMessageContext());
         val message = (SAMLObject) decoder.getMessageContext().getMessage();
