@@ -1,5 +1,6 @@
 package org.pac4j.test.context.session;
 
+import lombok.val;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.session.PrefixedSessionStore;
 import org.pac4j.core.context.session.SessionStore;
@@ -19,6 +20,9 @@ public class MockSessionStore extends PrefixedSessionStore {
 
     private record TrackedSession(MockSessionStore owner, String id) {}
 
+    // All views of a session share its original store and lock, but each has its own prefix.
+    private final MockSessionStore owner;
+
     protected Map<String, Object> store;
 
     protected String id;
@@ -28,15 +32,26 @@ public class MockSessionStore extends PrefixedSessionStore {
     }
 
     public MockSessionStore(final Map<String, Object> store) {
+        this.owner = this;
         this.store = store;
+        if (!store.isEmpty()) {
+            id = UUID.randomUUID().toString();
+        }
+    }
+
+    private MockSessionStore(final MockSessionStore owner) {
+        this.owner = owner;
+        this.store = owner.store;
     }
 
     @Override
     public Optional<String> getSessionId(final WebContext context, final boolean createSession) {
-        if (createSession) {
-            generateIdIfNecessary();
+        synchronized (owner) {
+            if (createSession) {
+                owner.generateIdIfNecessary();
+            }
+            return Optional.ofNullable(owner.id);
         }
-        return Optional.ofNullable(id);
     }
 
     protected void generateIdIfNecessary() {
@@ -47,32 +62,38 @@ public class MockSessionStore extends PrefixedSessionStore {
 
     @Override
     public Optional get(final WebContext context, final String key) {
-        return Optional.ofNullable(store.get(computePrefixedKey(key)));
+        synchronized (owner) {
+            return Optional.ofNullable(store.get(computePrefixedKey(key)));
+        }
     }
 
     @Override
     public void set(final WebContext context, final String key, final Object value) {
-        final String prefixedKey = computePrefixedKey(key);
-        if (value == null) {
-            if (store.containsKey(prefixedKey)) {
+        val prefixedKey = computePrefixedKey(key);
+        synchronized (owner) {
+            if (value != null) {
+                store.put(prefixedKey, value);
+                owner.generateIdIfNecessary();
+            } else if (store.containsKey(prefixedKey)) {
                 store.remove(prefixedKey);
             }
-        } else {
-            store.put(prefixedKey, value);
-            generateIdIfNecessary();
         }
     }
 
     @Override
     public boolean destroySession(final WebContext context) {
-        store.clear();
-        id = null;
+        synchronized (owner) {
+            store.clear();
+            owner.id = null;
+        }
         return true;
     }
 
     @Override
     public Optional<Object> getTrackableSession(final WebContext context) {
-        return id == null ? Optional.empty() : Optional.of(new TrackedSession(this, id));
+        synchronized (owner) {
+            return owner.id == null ? Optional.empty() : Optional.of(new TrackedSession(owner, owner.id));
+        }
     }
 
     @Override
@@ -81,7 +102,13 @@ public class MockSessionStore extends PrefixedSessionStore {
             return Optional.empty();
         }
         if (trackableSession instanceof TrackedSession tracked) {
-            return tracked.id().equals(tracked.owner().id) ? Optional.of(tracked.owner()) : Optional.empty();
+            val original = tracked.owner();
+            synchronized (original) {
+                if (!tracked.id().equals(original.id)) {
+                    return Optional.empty();
+                }
+                return Optional.of(new MockSessionStore(original).setPrefix(getPrefix()));
+            }
         }
         // Older versions exposed the attribute map as the trackable session.
         return Optional.of(new MockSessionStore((Map<String, Object>) trackableSession).setPrefix(getPrefix()));
@@ -89,8 +116,10 @@ public class MockSessionStore extends PrefixedSessionStore {
 
     @Override
     public boolean renewSession(final WebContext context) {
-        id = null;
-        generateIdIfNecessary();
+        synchronized (owner) {
+            owner.id = null;
+            owner.generateIdIfNecessary();
+        }
         return true;
     }
 }

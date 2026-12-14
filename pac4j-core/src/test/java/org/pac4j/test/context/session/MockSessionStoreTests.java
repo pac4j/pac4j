@@ -7,6 +7,9 @@ import org.pac4j.test.context.MockWebContext;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -78,6 +81,63 @@ class MockSessionStoreTests {
     }
 
     @Test
+    void tracksPreloadedAttributesWithoutAnInitialWrite() {
+        val attributes = new HashMap<String, Object>();
+        attributes.put("language", "fr");
+        val store = new MockSessionStore(attributes);
+        val tracked = store.getTrackableSession(context).orElseThrow();
+        val rebuilt = store.buildFromTrackableSession(context, tracked).orElseThrow();
+        assertTrue(store.getSessionId(context, false).isPresent());
+        assertEquals(store.getSessionId(context, false), rebuilt.getSessionId(context, false));
+        assertEquals(Optional.of("fr"), rebuilt.get(context, "language"));
+    }
+
+    @Test
+    void rebuiltStoresShareTheSessionButHaveIndependentPrefixes() {
+        val original = new MockSessionStore().setPrefix("app.");
+        original.set(context, "language", "fr");
+        val tracked = original.getTrackableSession(context).orElseThrow();
+        val factory = new MockSessionStore().setPrefix("other.");
+        val rebuilt = assertInstanceOf(MockSessionStore.class, factory.buildFromTrackableSession(context, tracked).orElseThrow());
+        assertNotSame(original, rebuilt);
+        assertEquals("other.", rebuilt.getPrefix());
+        rebuilt.set(context, "language", "de");
+        assertEquals(Optional.of("fr"), original.get(context, "language"));
+
+        rebuilt.setPrefix("app.");
+        rebuilt.set(context, "language", "en");
+        assertEquals(Optional.of("en"), original.get(context, "language"));
+        assertEquals("other.", factory.getPrefix());
+        assertTrue(rebuilt.renewSession(context));
+        assertEquals(original.getSessionId(context, false), rebuilt.getSessionId(context, false));
+        assertTrue(original.buildFromTrackableSession(context, tracked).isEmpty());
+    }
+
+    @Test
+    void keepsTheSessionTrackableDuringConcurrentRenewal() throws Exception {
+        val store = new MockSessionStore();
+        store.set(context, "language", "fr");
+        val start = new CyclicBarrier(2);
+        try (val executor = Executors.newSingleThreadExecutor()) {
+            val writer = executor.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                for (int i = 0; i < 1_000; i++) {
+                    store.renewSession(context);
+                }
+                return null;
+            });
+            start.await(10, TimeUnit.SECONDS);
+            for (int i = 0; i < 1_000; i++) {
+                val tracked = store.getTrackableSession(context).orElseThrow();
+                // Renewal between the two calls may have invalidated this handle.
+                store.buildFromTrackableSession(context, tracked).ifPresent(rebuilt ->
+                    assertEquals(Optional.of("fr"), rebuilt.get(context, "language")));
+            }
+            writer.get(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
     void acceptsLegacyAttributeMapsAndAnAbsentHandle() {
         val store = new MockSessionStore().setPrefix("app.");
         val attributes = new HashMap<String, Object>();
@@ -86,6 +146,7 @@ class MockSessionStoreTests {
         assertTrue(store.buildFromTrackableSession(context, null).isEmpty());
         val rebuilt = store.buildFromTrackableSession(context, attributes).orElseThrow();
         assertEquals(Optional.of("fr"), rebuilt.get(context, "language"));
+        assertTrue(rebuilt.getTrackableSession(context).isPresent());
         rebuilt.set(context, "language", "en");
         assertEquals("en", attributes.get("app.language"));
     }
