@@ -16,6 +16,7 @@ public interface AuthorizationGenerator {
 
     /**
      * Generate the authorization information from and for the user profile.
+     * Do not reuse the same mutable profile instance across clients or authentication attempts.
      *
      * @param ctx the current context
      * @param profile the user profile for which to generate the authorization information.
