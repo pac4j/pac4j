@@ -84,6 +84,23 @@ public class SAML2Client extends IndirectClient {
 
     protected SAML2WebSSOMessageSender webSsoMessageSender;
 
+    // On reinitialization, replace only the components that the client installed itself.
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private SAML2MetadataResolver defaultIdentityProviderMetadataResolver;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private SAML2MetadataResolver defaultServiceProviderMetadataResolver;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private SAML2ResponseValidator defaultAuthnResponseValidator;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private SAML2LogoutValidator defaultLogoutValidator;
+
     @Getter(AccessLevel.NONE)
     @Setter(AccessLevel.NONE)
     private SAML2CredentialsExtractor defaultCredentialsExtractor;
@@ -186,8 +203,12 @@ public class SAML2Client extends IndirectClient {
     protected void initAuthenticator(final boolean forceReinit) {
         val current = getAuthenticator();
         if (current == null || (forceReinit && current == defaultAuthenticator)) {
+            val profileDefinition = current == null ? null : defaultAuthenticator.getProfileDefinition();
             defaultAuthenticator = new SAML2Authenticator(authnResponseValidator, this.logoutValidator,
                 this.configuration.getAttributeAsId(), this.configuration.getMappedAttributes());
+            if (profileDefinition != null) {
+                defaultAuthenticator.setProfileDefinition(profileDefinition);
+            }
             if (current == null) {
                 setAuthenticatorIfUndefined(defaultAuthenticator);
             } else {
@@ -210,25 +231,27 @@ public class SAML2Client extends IndirectClient {
 
 
     protected void initSAMLLogoutResponseValidator(final boolean forceReinit) {
-        if (logoutValidator == null || forceReinit) {
-            this.logoutValidator = new SAML2LogoutValidator(this.signatureTrustEngineProvider,
+        if (logoutValidator == null || (forceReinit && logoutValidator == defaultLogoutValidator)) {
+            defaultLogoutValidator = new SAML2LogoutValidator(this.signatureTrustEngineProvider,
                 this.decrypter, findSessionLogoutHandler(),
                 this.replayCache, this.configuration.getUriComparator());
-            this.logoutValidator.setClockSkewSeconds(this.configuration.getClockSkewSeconds());
-            this.logoutValidator.setPartialLogoutTreatedAsSuccess(this.configuration.isPartialLogoutTreatedAsSuccess());
+            defaultLogoutValidator.setClockSkewSeconds(this.configuration.getClockSkewSeconds());
+            defaultLogoutValidator.setPartialLogoutTreatedAsSuccess(this.configuration.isPartialLogoutTreatedAsSuccess());
+            logoutValidator = defaultLogoutValidator;
         }
     }
 
     protected void initSAMLResponseValidator(final boolean forceReinit) {
         // Build the SAML response validator
-        if (authnResponseValidator == null || forceReinit) {
-            this.authnResponseValidator = new SAML2AuthnResponseValidator(
+        if (authnResponseValidator == null || (forceReinit && authnResponseValidator == defaultAuthnResponseValidator)) {
+            defaultAuthnResponseValidator = new SAML2AuthnResponseValidator(
                 this.signatureTrustEngineProvider,
                 this.decrypter,
                 this.replayCache,
                 this.configuration,
                 findSessionLogoutHandler());
-            this.authnResponseValidator.setClockSkewSeconds(this.configuration.getClockSkewSeconds());
+            defaultAuthnResponseValidator.setClockSkewSeconds(this.configuration.getClockSkewSeconds());
+            authnResponseValidator = defaultAuthnResponseValidator;
         }
     }
 
@@ -255,15 +278,20 @@ public class SAML2Client extends IndirectClient {
     }
 
     protected void initServiceProviderMetadataResolver(final boolean forceReinit) {
-        if (this.serviceProviderMetadataResolver == null || forceReinit) {
-            this.serviceProviderMetadataResolver = new SAML2ServiceProviderMetadataResolver(configuration);
+        val current = serviceProviderMetadataResolver;
+        if (current == null || (forceReinit && current == defaultServiceProviderMetadataResolver)) {
+            defaultServiceProviderMetadataResolver = new SAML2ServiceProviderMetadataResolver(configuration);
+            serviceProviderMetadataResolver = defaultServiceProviderMetadataResolver;
         }
     }
 
     protected void initIdentityProviderMetadataResolver(final boolean forceReinit) {
-        if (identityProviderMetadataResolver == null || forceReinit) {
-            this.identityProviderMetadataResolver = this.configuration.getIdentityProviderMetadataResolver();
-            this.identityProviderMetadataResolver.resolve(forceReinit);
+        val current = identityProviderMetadataResolver;
+        if (current == null || (forceReinit && current == defaultIdentityProviderMetadataResolver)) {
+            val resolver = configuration.getIdentityProviderMetadataResolver();
+            resolver.resolve(forceReinit);
+            defaultIdentityProviderMetadataResolver = resolver;
+            identityProviderMetadataResolver = resolver;
         }
     }
 

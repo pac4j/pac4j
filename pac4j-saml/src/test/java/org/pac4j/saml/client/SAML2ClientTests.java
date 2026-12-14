@@ -19,11 +19,14 @@ import org.pac4j.saml.context.SAML2ContextProvider;
 import org.pac4j.saml.context.SAML2MessageContext;
 import org.pac4j.saml.credentials.SAML2AuthenticationCredentials;
 import org.pac4j.saml.credentials.SAML2Credentials;
+import org.pac4j.saml.credentials.authenticator.SAML2Authenticator;
 import org.pac4j.saml.credentials.extractor.SAML2CredentialsExtractor;
 import org.pac4j.saml.crypto.CredentialProvider;
 import org.pac4j.saml.crypto.KeyStoreCredentialProvider;
+import org.pac4j.saml.logout.impl.SAML2LogoutValidator;
 import org.pac4j.saml.metadata.SAML2InMemoryMetadataGenerator;
 import org.pac4j.saml.metadata.SAML2MetadataResolver;
+import org.pac4j.saml.profile.SAML2ProfileDefinition;
 import org.pac4j.saml.profile.api.SAML2ResponseValidator;
 import org.pac4j.saml.replay.ReplayCacheProvider;
 import org.pac4j.saml.sso.artifact.SOAPPipelineProvider;
@@ -228,18 +231,69 @@ public final class SAML2ClientTests {
     }
 
     @Test
+    public void reinitKeepsTheProfileDefinitionOnTheRefreshedAuthenticator() {
+        val client = getClient();
+        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        client.init();
+        val original = (SAML2Authenticator) client.getAuthenticator();
+        val definition = new SAML2ProfileDefinition();
+        original.setProfileDefinition(definition);
+
+        client.reinit();
+
+        val refreshed = (SAML2Authenticator) client.getAuthenticator();
+        assertNotSame(original, refreshed);
+        assertSame(definition, refreshed.getProfileDefinition());
+    }
+
+    @Test
+    public void reinitKeepsValidatorsAndMetadataResolversSetOnTheClient() {
+        val client = getClient();
+        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        val login = Mockito.mock(SAML2ResponseValidator.class);
+        val logout = Mockito.mock(SAML2LogoutValidator.class);
+        val idp = Mockito.mock(SAML2MetadataResolver.class);
+        val sp = Mockito.mock(SAML2MetadataResolver.class);
+        client.setAuthnResponseValidator(login).setLogoutValidator(logout);
+        client.setIdentityProviderMetadataResolver(idp).setServiceProviderMetadataResolver(sp);
+        client.init();
+
+        client.reinit();
+
+        assertAll(
+            () -> assertSame(login, client.getAuthnResponseValidator()),
+            () -> assertSame(logout, client.getLogoutValidator()),
+            () -> assertSame(idp, client.getIdentityProviderMetadataResolver()),
+            () -> assertSame(sp, client.getServiceProviderMetadataResolver()));
+    }
+
+    @Test
+    public void reinitRefreshesDefaultValidatorsAndMetadataResolvers() {
+        val client = getClient();
+        client.getConfiguration().setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        client.init();
+        val login = client.getAuthnResponseValidator();
+        val logout = client.getLogoutValidator();
+        val sp = client.getServiceProviderMetadataResolver();
+        val idp = Mockito.mock(SAML2MetadataResolver.class);
+        client.getConfiguration().setIdentityProviderMetadataResolver(idp);
+
+        client.reinit();
+
+        assertAll(
+            () -> assertNotSame(login, client.getAuthnResponseValidator()),
+            () -> assertNotSame(logout, client.getLogoutValidator()),
+            () -> assertSame(idp, client.getIdentityProviderMetadataResolver()),
+            () -> assertNotSame(sp, client.getServiceProviderMetadataResolver()));
+    }
+
+    @Test
     public void reinitUsesTheUpdatedProfileIdMapping() {
         val validator = Mockito.mock(SAML2ResponseValidator.class);
-        val configuration = getClient().getConfiguration();
+        val client = getClient();
+        val configuration = client.getConfiguration();
         configuration.setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
-        val client = new SAML2Client(configuration) {
-            @Override
-            protected void initSAMLResponseValidator(final boolean forceReinit) {
-                setAuthnResponseValidator(validator);
-            }
-        };
-        client.setName("SAML2Client");
-        client.setCallbackUrl("https://example.org/callback");
+        client.setAuthnResponseValidator(validator);
         client.init();
         configuration.setAttributeAsId("employeeNumber");
         client.reinit();
