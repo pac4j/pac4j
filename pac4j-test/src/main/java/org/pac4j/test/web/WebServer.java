@@ -52,21 +52,32 @@ public class WebServer extends NanoHTTPD {
     @Override
     public Response serve(final IHTTPSession session) {
         val method = session.getMethod();
-        if (Method.POST.equals(method) || Method.PUT.equals(method)) {
+        val bodyMethod = Method.POST.equals(method) || Method.PUT.equals(method);
+        var selector = getSelector(session);
+        val skipBody = bodyMethod && selector != null;
+        if (bodyMethod && !skipBody) {
             try {
                 session.parseBody(new HashMap<>());
+                selector = getSelector(session);
             } catch (final IOException e) {
                 return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "Could not read the request body");
             } catch (final ResponseException e) {
                 return newFixedLengthResponse(e.getStatus(), MIME_PLAINTEXT, e.getMessage());
             }
         }
-        val selectors = session.getParameters().get("r");
-        val response = responses.get(selectors == null || selectors.isEmpty() ? null : selectors.getFirst());
-        if (response != null) {
-            return newFixedLengthResponse(response.getStatus(), response.getMimeType(), response.getBody());
-        } else {
-            return newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "no response available");
+        val response = responses.get(selector);
+        val reply = response == null
+            ? newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "no response available")
+            : newFixedLengthResponse(response.getStatus(), response.getMimeType(), response.getBody());
+        if (skipBody) {
+            // NanoHTTPD would otherwise read any remaining body bytes as the next request.
+            reply.closeConnection(true);
         }
+        return reply;
+    }
+
+    private static String getSelector(final IHTTPSession session) {
+        val selectors = session.getParameters().get("r");
+        return selectors == null || selectors.isEmpty() ? null : selectors.getFirst();
     }
 }

@@ -3,8 +3,11 @@ package org.pac4j.test.web;
 import fi.iki.elonen.NanoHTTPD;
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.exception.TechnicalException;
 
+import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -12,6 +15,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -42,6 +46,49 @@ class WebServerTests {
             val queryReply = client.send(request.uri(URI.create(url + "?r=query")).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, queryReply.statusCode());
             assertEquals("query reply", queryReply.body());
+
+            val next = client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, next.statusCode());
+            assertEquals("query reply", next.body());
+        } finally {
+            server.stop();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"POST", "PUT"})
+    void routesByQueryWhenTheClientWaitsForContinue(final String method) throws Exception {
+        assertQueryReply(new WebServer(0), method, true);
+    }
+
+    @Test
+    void routesByQueryAfterTheSubclassHasReadTheBody() throws Exception {
+        val server = new WebServer(0) {
+            @Override
+            public Response serve(final IHTTPSession session) {
+                try {
+                    val body = new HashMap<String, String>();
+                    session.parseBody(body);
+                    assertEquals("hello", body.get("postData"));
+                } catch (final IOException | ResponseException e) {
+                    throw new AssertionError(e);
+                }
+                return super.serve(session);
+            }
+        };
+        assertQueryReply(server, "POST", false);
+    }
+
+    private void assertQueryReply(final WebServer server, final String method, final boolean expectContinue) throws Exception {
+        server.defineResponse("query", new ServerResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "query reply"));
+        server.start(1_000, true);
+        try (val client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()) {
+            val url = URI.create("http://localhost:" + server.getListeningPort() + "/?r=query");
+            val request = HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(5)).expectContinue(expectContinue)
+                .header("Content-Type", "text/plain").method(method, HttpRequest.BodyPublishers.ofString("hello")).build();
+            val reply = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, reply.statusCode());
+            assertEquals("query reply", reply.body());
         } finally {
             server.stop();
         }
