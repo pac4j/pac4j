@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.saml.metadata.resolver.impl.AbstractMetadataResolver;
+import org.pac4j.core.config.properties.ResourceProperties;
 import org.pac4j.saml.util.Configuration;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.WritableResource;
@@ -17,13 +18,20 @@ import java.nio.charset.StandardCharsets;
  * @author Misagh Moayyed
  * @since 4.0.1
  */
-@RequiredArgsConstructor
+@RequiredArgsConstructor(staticName = "fromProperties")
 public class SAML2FileSystemMetadataGenerator extends BaseSAML2MetadataGenerator {
 
-    private final Resource metadataResource;
+    private final ResourceProperties metadataProperties;
+
+    public SAML2FileSystemMetadataGenerator(final Resource metadataResource) {
+        this(new ResourceProperties().setResource(metadataResource));
+    }
 
     @Override
     protected AbstractMetadataResolver createMetadataResolver() throws Exception {
+        // Merging and resolving the stored descriptor may read the same resource twice.
+        metadataProperties.makeReadableMultipleTimes();
+        val metadataResource = metadataProperties.getResource();
         if (metadataResource != null && metadataResource.isReadable()) {
             return readMetadataResource(metadataResource);
         }
@@ -32,6 +40,7 @@ public class SAML2FileSystemMetadataGenerator extends BaseSAML2MetadataGenerator
 
     @Override
     public boolean storeMetadata(final String metadata, final boolean force) throws Exception {
+        val metadataResource = metadataProperties.getResource();
         if (metadataResource == null || StringUtils.isBlank(metadata)) {
             logger.info("No metadata or resource is provided");
             return false;
@@ -53,11 +62,12 @@ public class SAML2FileSystemMetadataGenerator extends BaseSAML2MetadataGenerator
                 }
             }
             // Validate before opening the destination. Reformatting signed XML would invalidate its signature.
-            Configuration.getParserPool().parse(new StringReader(metadata));
+            val document = Configuration.getParserPool().parse(new StringReader(metadata));
+            val xml = StringUtils.replaceOnce(metadata, document.getXmlEncoding(), StandardCharsets.UTF_8.name());
 
             val destination = WritableResource.class.cast(metadataResource);
             try (var spMetadataOutputStream = destination.getOutputStream()) {
-                spMetadataOutputStream.write(metadata.getBytes(StandardCharsets.UTF_8));
+                spMetadataOutputStream.write(xml.getBytes(StandardCharsets.UTF_8));
             }
             if (destination.exists()) {
                 if (isSignMetadata()) {

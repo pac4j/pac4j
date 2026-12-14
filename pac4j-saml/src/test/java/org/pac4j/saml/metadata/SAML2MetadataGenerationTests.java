@@ -23,12 +23,19 @@ import org.pac4j.saml.util.Configuration;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.InputStreamResource;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -79,6 +86,84 @@ public class SAML2MetadataGenerationTests {
         val entity = reader.buildMetadataResolver().resolveSingle(new CriteriaSet(new EntityIdCriterion(original.getEntityID())));
         assertNotNull(entity);
         assertEquals(original.getID(), entity.getID());
+    }
+
+    @Test
+    public void publishesCompleteMetadataOnConcurrentFirstReads(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        configuration.setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        val resolver = new SAML2ServiceProviderMetadataResolver(configuration);
+        val readers = 8;
+        val start = new CyclicBarrier(readers);
+        val results = new ArrayList<Future<String>>();
+        try (val executor = Executors.newFixedThreadPool(readers)) {
+            for (int i = 0; i < readers; i++) {
+                results.add(executor.submit(() -> {
+                    start.await(10, TimeUnit.SECONDS);
+                    return resolver.getMetadata();
+                }));
+            }
+            for (val result : results) {
+                val xml = result.get(10, TimeUnit.SECONDS);
+                val descriptor = (EntityDescriptor) Configuration.deserializeSamlObject(xml).orElseThrow();
+                assertEquals(1, sp(descriptor).getAssertionConsumerServices().size());
+                assertEquals(4, sp(descriptor).getSingleLogoutServices().size());
+            }
+        }
+    }
+
+    @Test
+    public void signsStoredMetadataForPublicationWithoutReplacingItsEndpoints(@TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        new SAML2ServiceProviderMetadataResolver(configuration);
+        configuration.setCallbackUrl("https://sp.example.org/second");
+        new SAML2ServiceProviderMetadataResolver(configuration);
+        val file = directory.resolve("metadata.xml");
+        val original = Files.readString(file);
+
+        configuration.setSignMetadata(true);
+        val resolver = new SAML2ServiceProviderMetadataResolver(configuration);
+        val xml = resolver.getMetadata();
+        verifySignature(configuration, xml);
+        val descriptor = (EntityDescriptor) Configuration.deserializeSamlObject(xml).orElseThrow();
+        assertEquals(2, sp(descriptor).getAssertionConsumerServices().size());
+        assertEquals(original, Files.readString(file));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    public void reloadsMetadataFromASingleUseStream(final boolean explicitGenerator, @TempDir final Path directory) throws Exception {
+        val configuration = configuration(directory);
+        val generator = configuration.toMetadataGenerator();
+        val original = generator.buildEntityDescriptor();
+        val bytes = generator.getMetadata(original).getBytes(StandardCharsets.UTF_8);
+        val resource = new InputStreamResource(new ByteArrayInputStream(bytes));
+        configuration.getServiceProviderMetadata().setResource(resource);
+        if (explicitGenerator) {
+            configuration.setMetadataGenerator(new SAML2FileSystemMetadataGenerator(resource));
+        }
+
+        val resolver = new SAML2ServiceProviderMetadataResolver(configuration);
+        assertEquals(original.getID(), ((EntityDescriptor) resolver.getEntityDescriptorElement()).getID());
+        resolver.resolve(true);
+        assertEquals(original.getID(), ((EntityDescriptor) resolver.getEntityDescriptorElement()).getID());
+    }
+
+    @Test
+    public void writesMetadataWithAMatchingXmlEncoding(@TempDir final Path directory) throws Exception {
+        val file = directory.resolve("metadata.xml");
+        val generator = new SAML2FileSystemMetadataGenerator(new FileSystemResource(file));
+        val xml = """
+            <?xml version="1.0" encoding="ISO-8859-1"?>
+            <EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="urn:pac4j:sp">
+                <Organization><OrganizationName xml:lang="fr">café</OrganizationName></Organization>
+            </EntityDescriptor>
+            """;
+        assertTrue(generator.storeMetadata(xml, true));
+        try (val stream = Files.newInputStream(file)) {
+            val document = Configuration.getParserPool().parse(stream);
+            assertEquals("café", document.getElementsByTagNameNS("*", "OrganizationName").item(0).getTextContent());
+        }
     }
 
     @Test

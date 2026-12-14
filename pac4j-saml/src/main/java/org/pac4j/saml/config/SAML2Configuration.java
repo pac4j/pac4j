@@ -511,7 +511,7 @@ public class SAML2Configuration extends BaseClientConfiguration {
                         val resource = serviceProviderMetadata.getResource();
                         return resource instanceof UrlResource urlResource && isHttpUrl(urlResource)
                             ? new SAML2HttpUrlMetadataGenerator(urlResource.getURL(), getHttpClient())
-                            : new SAML2FileSystemMetadataGenerator(resource);
+                            : SAML2FileSystemMetadataGenerator.fromProperties(serviceProviderMetadata);
                     } catch (final Exception e) {
                         throw new TechnicalException(e);
                     }

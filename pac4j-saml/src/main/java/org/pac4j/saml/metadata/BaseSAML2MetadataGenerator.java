@@ -169,12 +169,15 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
 
     @Override
     public String getMetadata(final EntityDescriptor entityDescriptor) throws Exception {
-        if (entityDescriptor.getDOM() != null) {
-            return SerializeSupport.nodeToString(entityDescriptor.getDOM());
+        // OpenSAML attaches a DOM to the descriptor and its children during marshalling.
+        synchronized (entityDescriptor) {
+            var element = entityDescriptor.getDOM();
+            if (element == null) {
+                element = Objects.requireNonNull(this.marshallerFactory
+                    .getMarshaller(EntityDescriptor.DEFAULT_ELEMENT_NAME)).marshall(entityDescriptor);
+            }
+            return SerializeSupport.nodeToString(element);
         }
-        val entityDescriptorElement = Objects.requireNonNull(this.marshallerFactory
-            .getMarshaller(EntityDescriptor.DEFAULT_ELEMENT_NAME)).marshall(entityDescriptor);
-        return SerializeSupport.nodeToString(entityDescriptorElement);
     }
 
     @Override

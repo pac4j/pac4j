@@ -11,7 +11,13 @@ import org.springframework.core.io.FileUrlResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.net.URI;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -74,7 +80,18 @@ public class SAML2MetadataLoadingTests {
         });
         server.start();
         try {
-            val resolver = resolver(new UrlResource("http://localhost:" + server.getAddress().getPort() + "/metadata"));
+            val uri = URI.create("http://localhost:" + server.getAddress().getPort() + "/metadata");
+            val resolver = resolver(new UrlResource(URL.of(uri, new URLStreamHandler() {
+                @Override
+                protected URLConnection openConnection(final URL url) throws IOException {
+                    return uri.toURL().openConnection();
+                }
+
+                @Override
+                protected URLConnection openConnection(final URL url, final Proxy proxy) {
+                    throw new AssertionError("The JVM should select the proxy when none is configured");
+                }
+            })));
             resolver.resolve();
             assertEquals("mmoayyed.example.net", resolver.getEntityId());
             assertTrue(ranges.get() > 0);

@@ -60,7 +60,7 @@ import java.util.concurrent.Future;
 public class SAML2IdentityProviderMetadataResolver extends SpringResourceLoader<MetadataResolver> implements SAML2MetadataResolver {
 
     @Setter
-    private Proxy proxy = Proxy.NO_PROXY;
+    private Proxy proxy;
     @Setter
     private HostnameVerifier hostnameVerifier;
     @Setter
