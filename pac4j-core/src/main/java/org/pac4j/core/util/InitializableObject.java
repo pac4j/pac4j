@@ -5,6 +5,8 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
+import lombok.val;
+import org.pac4j.core.exception.TechnicalException;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -78,6 +80,7 @@ public abstract class InitializableObject {
      *
      * @param caller the caller
      * @param forceReinit whether the object should be re-initialized
+     * @throws TechnicalException if the object is still uninitialized after a failed attempt and this call does not retry it
      */
     public void init(final String caller, final boolean forceReinit) {
         final boolean alreadyInitializing = initializing;
@@ -95,6 +98,9 @@ public abstract class InitializableObject {
             // Acquiring this lock also lets a first caller wait for an initialization already in progress.
             if (!alreadyInitializing && shouldInitialize(forceReinit)) {
                 initialize(forceReinit);
+            } else if (!isInitialized() && nbAttempts.get() > 0) {
+                val name = getClass().isAnonymousClass() ? getClass().getName() : getClass().getSimpleName();
+                throw new TechnicalException(name + " initialization failed");
             }
         }
     }

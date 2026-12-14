@@ -1,12 +1,15 @@
 package org.pac4j.core.util;
 
-import lombok.extern.slf4j.Slf4j;
+import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.store.GuavaStore;
 import org.pac4j.test.util.TestsHelper;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -18,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author Jerome Leleu
  * @since 1.4.0
  */
-@Slf4j
 public final class InitializableObjectTests {
 
     @Test
@@ -42,27 +44,62 @@ public final class InitializableObjectTests {
     @Test
     public void testInitCalledOnlyOnceDespiteFailuresButNotEnoughTimeBetweenRetries() {
         var io = new CustomInitializableObject(true);
+        io.setMinTimeIntervalBetweenAttemptsInMilliseconds(Long.MAX_VALUE);
         assertEquals(0, io.getCounter());
         assertEquals(0, io.getNbAttempts());
         assertNull(io.getLastAttempt());
 
-        catchInit(io);
+        assertThrows(TechnicalException.class, io::init);
         assertEquals(1, io.getCounter());
         assertEquals(1, io.getNbAttempts());
         assertNotNull(io.getLastAttempt());
 
-        catchInit(io);
+        val failure = assertThrows(TechnicalException.class, io::init);
+        assertEquals("CustomInitializableObject initialization failed", failure.getMessage());
         assertEquals(1, io.getCounter());
         assertEquals(1, io.getNbAttempts());
         assertNotNull(io.getLastAttempt());
     }
 
-    private void catchInit(final InitializableObject initializableObject) {
-        try {
-            initializableObject.init();
-        } catch (final TechnicalException e) {
-            LOGGER.debug("Expected TechnicalException");
-        }
+    @Test
+    public void testSuccessfulRetryAfterFailure() {
+        val io = new CustomInitializableObject(true);
+        io.setMinTimeIntervalBetweenAttemptsInMilliseconds(-1);
+        assertThrows(TechnicalException.class, io::init);
+        assertFalse(io.isInitialized());
+
+        io.fails = false;
+        io.init();
+        assertTrue(io.isInitialized());
+        io.init();
+        assertEquals(2, io.getNbAttempts());
+    }
+
+    @Test
+    public void testFailedReinitKeepsPreviouslyInitializedObjectUsable() {
+        val io = new CustomInitializableObject(false);
+        io.init();
+        io.fails = true;
+        assertThrows(TechnicalException.class, io::reinit);
+
+        io.init();
+        assertTrue(io.isInitialized());
+        assertEquals(2, io.getNbAttempts());
+    }
+
+    @Test
+    public void testFailureReportedAfterMaxAttemptsUntilForcedRetry() {
+        val io = new CustomInitializableObject(true);
+        io.setMaxAttempts(1);
+        io.setMinTimeIntervalBetweenAttemptsInMilliseconds(-1);
+        assertThrows(TechnicalException.class, io::init);
+        io.fails = false;
+        assertThrows(TechnicalException.class, io::init);
+        assertEquals(1, io.getNbAttempts());
+
+        io.reinit();
+        assertTrue(io.isInitialized());
+        assertEquals(2, io.getNbAttempts());
     }
 
     @Test
@@ -73,13 +110,13 @@ public final class InitializableObjectTests {
         assertEquals(0, io.getNbAttempts());
         assertNull(io.getLastAttempt());
 
-        catchInit(io);
+        assertThrows(TechnicalException.class, io::init);
         assertEquals(1, io.getCounter());
         assertEquals(1, io.getNbAttempts());
         assertNotNull(io.getLastAttempt());
         TestsHelper.wait(400);
 
-        catchInit(io);
+        assertThrows(TechnicalException.class, io::init);
         assertEquals(2, io.getCounter());
         assertEquals(2, io.getNbAttempts());
         assertNotNull(io.getLastAttempt());
@@ -93,7 +130,7 @@ public final class InitializableObjectTests {
         assertEquals(0, io.getNbAttempts());
         assertNull(io.getLastAttempt());
 
-        catchInit(io);
+        io.init();
         assertEquals(0, io.getCounter());
         assertEquals(0, io.getNbAttempts());
         assertNull(io.getLastAttempt());
@@ -114,8 +151,9 @@ public final class InitializableObjectTests {
         assertTrue(io.isInitialized());
     }
 
-    @Test
-    public void testConcurrentFirstReadWaitsForInitializedStore() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    public void testConcurrentFirstReadWaitsForStoreInitialization(final boolean fails) throws Exception {
         var initializing = new CompletableFuture<Void>();
         var proceed = new CompletableFuture<Void>();
         var store = new GuavaStore<String, String>(10, 1, TimeUnit.MINUTES) {
@@ -123,6 +161,9 @@ public final class InitializableObjectTests {
             protected void beforeInternalInit(final boolean forceReinit) {
                 initializing.complete(null);
                 proceed.join();
+                if (fails) {
+                    throw new IllegalStateException("Store initialization failed");
+                }
             }
         };
         var first = CompletableFuture.runAsync(() -> store.init(), Thread.ofPlatform().daemon()::start);
@@ -138,8 +179,16 @@ public final class InitializableObjectTests {
         } finally {
             proceed.complete(null);
         }
-        first.get(5, TimeUnit.SECONDS);
-        assertTrue(second.get(5, TimeUnit.SECONDS).isEmpty());
+        if (fails) {
+            val firstFailure = assertThrows(ExecutionException.class, () -> first.get(5, TimeUnit.SECONDS));
+            assertInstanceOf(IllegalStateException.class, firstFailure.getCause());
+            val secondFailure = assertThrows(ExecutionException.class, () -> second.get(5, TimeUnit.SECONDS));
+            assertInstanceOf(TechnicalException.class, secondFailure.getCause());
+            assertFalse(store.isInitialized());
+        } else {
+            first.get(5, TimeUnit.SECONDS);
+            assertTrue(second.get(5, TimeUnit.SECONDS).isEmpty());
+        }
         assertEquals(1, store.getNbAttempts());
     }
 
