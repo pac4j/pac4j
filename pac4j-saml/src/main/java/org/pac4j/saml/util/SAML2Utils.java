@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import net.shibboleth.shared.component.ComponentInitializationException;
 import net.shibboleth.shared.resolver.ResolverException;
+import org.apache.commons.lang3.CharUtils;
 import org.apache.hc.core5.net.URIBuilder;
 import org.opensaml.saml.metadata.resolver.ChainingMetadataResolver;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
@@ -16,6 +17,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * SAML2 utilities.
@@ -25,6 +27,8 @@ import java.util.List;
  */
 @Slf4j
 public final class SAML2Utils implements HttpConstants {
+
+    private static final Pattern PERCENT_ENCODED_BYTE = Pattern.compile("%([0-9a-fA-F]{2})");
 
     /**
      * Private constructor, to prevent instantiation of this utility class.
@@ -43,7 +47,8 @@ public final class SAML2Utils implements HttpConstants {
     }
 
     /**
-     * Compares two URIs for equality, ignoring default port numbers for selected protocols.
+     * Compares URIs ignoring default HTTP(S) ports and percent-encoding of unreserved
+     * characters in the path, query and fragment of hierarchical URIs.
      *
      * By default, {@link URI#equals(Object)} doesn't take into account default port numbers,
      * so http://server:80/resource is a different URI than http://server/resource.
@@ -66,34 +71,32 @@ public final class SAML2Utils implements HttpConstants {
         }
 
         try {
-            val normalizedUri1 = normalizePortNumbersInUri(uri1);
-            val normalizedUri2 = normalizePortNumbersInUri(uri2);
-            return normalizedUri1.equals(normalizedUri2);
+            return normalizeForComparison(uri1).equals(normalizeForComparison(uri2));
         } catch (final URISyntaxException use) {
             LOGGER.error("Cannot compare 2 URIs.", use);
             return false;
         }
     }
 
-    /**
-     * Normalizes a URI. If it contains the default port for the used scheme, the method replaces the port with "default".
-     *
-     * @param uri
-     *            The URI to normalize.
-     *
-     * @return A normalized URI.
-     *
-     * @throws URISyntaxException
-     *             If a URI cannot be created because of wrong syntax.
-     */
-    private static URI normalizePortNumbersInUri(final URI uri) throws URISyntaxException {
+    private static URI normalizeForComparison(final URI uri) throws URISyntaxException {
         val port = uri.getPort();
         val scheme = uri.getScheme();
-        if (SCHEME_HTTP.equalsIgnoreCase(scheme) && port == DEFAULT_HTTP_PORT
-            || SCHEME_HTTPS.equalsIgnoreCase(scheme) && port == DEFAULT_HTTPS_PORT) {
-            return new URIBuilder(uri).setPort(-1).build();
+        val defaultPort = SCHEME_HTTP.equalsIgnoreCase(scheme) && port == DEFAULT_HTTP_PORT
+            || SCHEME_HTTPS.equalsIgnoreCase(scheme) && port == DEFAULT_HTTPS_PORT;
+        val normalized = defaultPort ? new URIBuilder(uri).setPort(-1).build() : uri;
+        val raw = normalized.toString();
+        if (normalized.isOpaque() || !raw.contains("%")) {
+            return normalized;
         }
-        return uri;
+
+        val authority = normalized.getRawAuthority();
+        val start = authority == null ? 0 : raw.indexOf("//") + 2 + authority.length();
+        val suffix = PERCENT_ENCODED_BYTE.matcher(raw.substring(start)).replaceAll(match -> {
+            val decoded = (char) Integer.parseInt(match.group(1), 16);
+            return CharUtils.isAsciiAlphanumeric(decoded) || "-._~".indexOf(decoded) >= 0
+                ? String.valueOf(decoded) : match.group();
+        });
+        return new URI(raw.substring(0, start) + suffix);
     }
 
     /**

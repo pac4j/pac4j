@@ -21,12 +21,36 @@ public final class SAML2UtilsTests {
     public void preservesOpaqueUris() {
         val uri = URI.create("urn:example:staff");
         assertTrue(SAML2Utils.urisEqualAfterPortNormalization(uri, uri));
+        assertFalse(SAML2Utils.urisEqualAfterPortNormalization(uri, URI.create("urn:example:%73taff")));
     }
 
     @Test
     @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
     public void normalizesDefaultPortsRegardlessOfSchemeCase() {
         assertTrue(SAML2Utils.urisEqualAfterPortNormalization(URI.create("HTTPS://[::1]:443/saml"), URI.create("https://[::1]/saml")));
+    }
+
+    @Test
+    public void treatsEncodedUnreservedCharactersAsEquivalent() {
+        val plain = URI.create("https://example.org/catalog/~team");
+        assertTrue(SAML2Utils.urisEqualAfterPortNormalization(plain, URI.create("https://example.org/catalog/%7Eteam")));
+        assertTrue(SAML2Utils.urisEqualAfterPortNormalization(URI.create("https://example.org:443/catalog/%7eteam"), plain));
+        assertTrue(SAML2Utils.urisEqualAfterPortNormalization(
+            URI.create("https://example.org/%41%2D%7a?label=%30%5f#part%2Eone"),
+            URI.create("https://example.org/A-z?label=0_#part.one")));
+    }
+
+    @Test
+    public void preservesEncodingInTheAuthority() {
+        assertFalse(SAML2Utils.urisEqualAfterPortNormalization(
+            URI.create("https://%65xample.org/catalog"), URI.create("https://example.org/catalog")));
+    }
+
+    @Test
+    public void preservesEncodedSeparatorsAndPercentSigns() {
+        val encoded = URI.create("https://example.org/%7Eteam?label=one%26two");
+        assertFalse(SAML2Utils.urisEqualAfterPortNormalization(encoded, URI.create("https://example.org/~team?label=one&two")));
+        assertFalse(SAML2Utils.urisEqualAfterPortNormalization(encoded, URI.create("https://example.org/%257Eteam?label=one%26two")));
     }
 
     @Test
