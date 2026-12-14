@@ -10,6 +10,7 @@ import org.pac4j.core.exception.http.*;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.util.TestsConstants;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,6 +79,49 @@ public final class HttpActionHelperTest implements TestsConstants {
         val content = HttpActionHelper.buildFormPostContent(context);
         assertTrue(content.contains("<input type='hidden' name=\"color\" value=\"blue\" />\n"
             + "<input type='hidden' name=\"color\" value=\"green\" />"));
+    }
+
+    @Test
+    public void testBuildFormPostContentKeepsQueryParametersOnlyInAction() {
+        val context = Mockito.spy(MockWebContext.create().setFullRequestURL(CALLBACK_URL + "?tag=a&tag=b"));
+        Mockito.when(context.getRequestParameters()).thenReturn(Map.of(
+            "tag", new String[] {"a", "b"}, "q", new String[] {"ok"}));
+
+        val content = HttpActionHelper.buildFormPostContent(context);
+
+        assertTrue(content.contains("<form action=\"" + CALLBACK_URL + "?tag=a&amp;tag=b\""));
+        assertFalse(content.contains("name=\"tag\""));
+        assertTrue(content.contains("name=\"q\" value=\"ok\""));
+    }
+
+    @Test
+    public void testBuildFormPostContentKeepsRepeatedBodyValuesSharedWithQuery() {
+        val context = Mockito.spy(MockWebContext.create().setFullRequestURL(CALLBACK_URL + "?t%61g=a+b&tag=a%20b"));
+        Mockito.when(context.getRequestParameters()).thenReturn(Map.of(
+            "tag", new String[] {"a b", "a b", "first", "a b", "a b"}));
+
+        val content = HttpActionHelper.buildFormPostContent(context);
+
+        assertEquals(List.of(
+            "<input type='hidden' name=\"tag\" value=\"first\" />",
+            "<input type='hidden' name=\"tag\" value=\"a b\" />",
+            "<input type='hidden' name=\"tag\" value=\"a b\" />"),
+            content.lines().filter(line -> line.startsWith("<input type='hidden'")).toList());
+    }
+
+    @Test
+    public void testBuildFormPostContentSkipsMalformedQueryFieldsAndHandlesEmptyValues() {
+        val context = Mockito.spy(MockWebContext.create().setFullRequestURL(CALLBACK_URL + "?bad=%zz&flag&empty=&tag=a%26b%3Dc"));
+        Mockito.when(context.getRequestParameters()).thenReturn(Map.of(
+            "flag", new String[] {Pac4jConstants.EMPTY_STRING}, "empty", new String[] {Pac4jConstants.EMPTY_STRING},
+            "tag", new String[] {"a&b=c", "other"}));
+
+        val content = HttpActionHelper.buildFormPostContent(context);
+
+        assertFalse(content.contains("name=\"flag\""));
+        assertFalse(content.contains("name=\"empty\""));
+        assertFalse(content.contains("value=\"a&amp;b=c\""));
+        assertTrue(content.contains("name=\"tag\" value=\"other\""));
     }
 
     @Test

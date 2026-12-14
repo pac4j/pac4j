@@ -10,7 +10,12 @@ import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.WebContextHelper;
 import org.pac4j.core.exception.http.*;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
 
 import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
@@ -121,10 +126,16 @@ public final class HttpActionHelper {
         buffer.append("<body>\n");
         buffer.append("<form action=\"" + escapeHtml4(requestedUrl) + "\" name=\"f\" method=\"post\">\n");
         if (parameters != null) {
+            val queryParameters = parseQueryParameters(requestedUrl);
             for (val entry : parameters.entrySet()) {
                 val values = entry.getValue();
                 if (values != null) {
+                    val queryValues = queryParameters.get(entry.getKey());
                     for (val value : values) {
+                        // The form action already carries each query value. Keep any extra occurrences from the body.
+                        if (queryValues != null && queryValues.remove(value)) {
+                            continue;
+                        }
                         buffer.append("<input type='hidden' name=\"" + escapeHtml4(entry.getKey())
                             + "\" value=\"" + escapeHtml4(value) + "\" />\n");
                     }
@@ -137,5 +148,23 @@ public final class HttpActionHelper {
         buffer.append("</body>\n");
         buffer.append("</html>\n");
         return buffer.toString();
+    }
+
+    private static Map<String, List<String>> parseQueryParameters(final String url) {
+        val query = StringUtils.substringAfter(StringUtils.substringBefore(url, '#'), '?');
+        if (StringUtils.isEmpty(query)) {
+            return Map.of();
+        }
+        val parameters = new HashMap<String, List<String>>();
+        for (val field : StringUtils.split(query, '&')) {
+            try {
+                val name = URLDecoder.decode(StringUtils.substringBefore(field, '='), StandardCharsets.UTF_8);
+                val value = URLDecoder.decode(StringUtils.substringAfter(field, '='), StandardCharsets.UTF_8);
+                parameters.computeIfAbsent(name, key -> new LinkedList<>()).add(value);
+            } catch (final IllegalArgumentException ignored) {
+                // An invalid escape in one field should not prevent restoring the others.
+            }
+        }
+        return parameters;
     }
 }
