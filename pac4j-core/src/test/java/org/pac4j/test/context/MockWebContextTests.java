@@ -2,6 +2,8 @@ package org.pac4j.test.context;
 
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.util.Pac4jConstants;
 
@@ -27,6 +29,30 @@ class MockWebContextTests {
         assertEquals("http://localhost:80/team%20calendar", context.getRequestURL());
         context.setQueryString(Pac4jConstants.EMPTY_STRING);
         assertEquals("http://localhost:80/team%20calendar?", context.getFullRequestURL());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"app_web", "équipe.example"})
+    void preservesMockServerNamesWhenBuildingTheRequestUrl(final String serverName) {
+        val context = MockWebContext.create().setPath("/café menu").setQueryString("name=Jean%2BLuc");
+        context.setServerName(serverName);
+        assertEquals("http://" + serverName + ":80/caf%C3%A9%20menu?name=Jean%2BLuc", context.getFullRequestURL());
+    }
+
+    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
+    @ParameterizedTest
+    @ValueSource(strings = {"::1", "[::1]"})
+    void bracketsIpv6OnceAndOmitsAnUnspecifiedPort(final String serverName) {
+        val context = MockWebContext.create();
+        context.setServerName(serverName);
+        context.setServerPort(-1);
+        assertEquals("http://[::1]/", context.getFullRequestURL());
+    }
+
+    @Test
+    void preservesLeadingSlashesInTheRequestPath() {
+        val context = MockWebContext.create().setPath("//team calendar/items");
+        assertEquals("http://localhost:80//team%20calendar/items", context.getFullRequestURL());
     }
 
     @Test

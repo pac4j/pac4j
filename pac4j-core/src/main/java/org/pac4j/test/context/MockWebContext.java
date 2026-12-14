@@ -189,7 +189,13 @@ public final class MockWebContext implements WebContext {
         }
         val requestPath = path != null && path.startsWith("/") ? path : "/" + Objects.toString(path, Pac4jConstants.EMPTY_STRING);
         try {
-            val url = new URI(scheme, null, serverName, serverPort, requestPath, null, null).toASCIIString();
+            val host = serverName != null && serverName.contains(":") && !serverName.startsWith("[")
+                ? "[" + serverName + "]" : serverName;
+            val authority = serverPort == -1 ? host : host + ":" + serverPort;
+            val origin = new URI(scheme, authority, null, null, null);
+            // A leading dot keeps a path starting with // from being parsed as an authority.
+            val encodedPath = new URI(null, null, "." + requestPath, null).toASCIIString().substring(1);
+            val url = origin + encodedPath;
             return queryString == null ? url : url + '?' + queryString;
         } catch (final URISyntaxException e) {
             throw new IllegalArgumentException("Invalid mock request URL", e);
