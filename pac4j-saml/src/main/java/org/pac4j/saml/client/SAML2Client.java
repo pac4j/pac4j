@@ -128,6 +128,10 @@ public class SAML2Client extends IndirectClient {
     protected void internalInit(final boolean forceReinit) {
         assertNotNull("configuration", this.configuration);
 
+        if (forceReinit && isInitialized() && getLogoutProcessor() instanceof SAML2LogoutProcessor processor) {
+            processor.retainProvidersForReload();
+        }
+
         // First of all, initialize the configuration. It may dynamically load some properties, if it is not a static one.
         val callbackUrl = computeFinalCallbackUrl(null);
         configuration.setCallbackUrl(callbackUrl);

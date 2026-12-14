@@ -20,7 +20,9 @@ import org.pac4j.core.util.HttpActionHelper;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.saml.client.SAML2Client;
 import org.pac4j.saml.context.SAML2MessageContext;
+import org.pac4j.saml.context.SAMLContextProvider;
 import org.pac4j.saml.credentials.SAML2Credentials;
+import org.pac4j.saml.crypto.SignatureSigningParametersProvider;
 import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.logout.impl.SAML2LogoutResponseBuilder;
 import org.pac4j.saml.logout.impl.SAML2LogoutResponseMessageSender;
@@ -42,6 +44,10 @@ public class SAML2LogoutProcessor implements LogoutProcessor {
 
     private final SAML2LogoutResponseMessageSender saml2LogoutResponseMessageSender;
 
+    private SAMLContextProvider retainedContextProvider;
+
+    private SignatureSigningParametersProvider retainedSigningProvider;
+
     @Setter
     @Getter
     private String postLogoutURL;
@@ -58,9 +64,27 @@ public class SAML2LogoutProcessor implements LogoutProcessor {
         this.spLogoutResponseBindingType = client.getConfiguration().getSpLogoutResponseBindingType();
         this.saml2LogoutResponseBuilder = new SAML2LogoutResponseBuilder(spLogoutResponseBindingType);
         this.saml2LogoutResponseMessageSender = new SAML2LogoutResponseMessageSender(
-            descriptor -> client.getSignatureSigningParametersProvider().build(descriptor), spLogoutResponseBindingType,
+            descriptor -> signingProvider().build(descriptor), spLogoutResponseBindingType,
             false, client.getConfiguration().isSpLogoutRequestSigned());
         this.postLogoutURL = client.getConfiguration().getPostLogoutURL();
+    }
+
+    /**
+     * Keep the providers paired with this processor's binding while the client installs its replacement.
+     */
+    public final synchronized void retainProvidersForReload() {
+        if (retainedContextProvider == null) {
+            retainedContextProvider = saml2Client.getContextProvider();
+            retainedSigningProvider = saml2Client.getSignatureSigningParametersProvider();
+        }
+    }
+
+    private synchronized SAMLContextProvider contextProvider() {
+        return retainedContextProvider != null ? retainedContextProvider : saml2Client.getContextProvider();
+    }
+
+    private synchronized SignatureSigningParametersProvider signingProvider() {
+        return retainedSigningProvider != null ? retainedSigningProvider : saml2Client.getSignatureSigningParametersProvider();
     }
 
     /** {@inheritDoc} */
@@ -68,7 +92,7 @@ public class SAML2LogoutProcessor implements LogoutProcessor {
     public HttpAction processLogout(final CallContext ctx, final Credentials credentials) {
         val saml2Credentials = (SAML2Credentials) credentials;
         val message = saml2Credentials.getContext().getMessageContext().getMessage();
-        val samlContext = saml2Client.getContextProvider().buildContext(ctx, saml2Client);
+        val samlContext = contextProvider().buildContext(ctx, saml2Client);
 
         // IDP-initiated
         if (message instanceof LogoutRequest) {
