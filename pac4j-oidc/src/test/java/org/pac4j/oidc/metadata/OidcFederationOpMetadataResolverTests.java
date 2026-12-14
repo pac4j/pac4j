@@ -36,6 +36,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -153,6 +154,43 @@ public final class OidcFederationOpMetadataResolverTests {
             Mockito.verify(entityConfigurationGenerator).generateEntityStatement();
         } finally {
             webServer.stop();
+        }
+    }
+
+    @Test
+    public void concurrentLoadsWaitForInitialCachePublication() throws Exception {
+        val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
+        val chain = new FederationChainResolver.ResolutionResult(metadata, new JWKSet(), null, Instant.now().plusSeconds(600));
+        val resolver = Mockito.spy(new OidcFederationOpMetadataResolver(configuration));
+        val creatingValidator = new CountDownLatch(1);
+        val finishInitialization = new CountDownLatch(1);
+        Mockito.doReturn(chain).when(resolver).resolveMetadata();
+        Mockito.doAnswer(invocation -> {
+            creatingValidator.countDown();
+            assertTrue(finishInitialization.await(5, TimeUnit.SECONDS));
+            return mockedTokenValidator;
+        }).when(resolver).createTokenValidator(metadata);
+
+        val pool = Executors.newFixedThreadPool(2);
+        try {
+            val first = pool.submit(resolver::load);
+            assertTrue(creatingValidator.await(5, TimeUnit.SECONDS));
+            val secondStarted = new CountDownLatch(1);
+            val second = pool.submit(() -> {
+                secondStarted.countDown();
+                return resolver.load();
+            });
+            assertTrue(secondStarted.await(5, TimeUnit.SECONDS));
+            assertThrows(TimeoutException.class, () -> second.get(200, TimeUnit.MILLISECONDS));
+
+            finishInitialization.countDown();
+            assertSame(metadata, first.get(5, TimeUnit.SECONDS));
+            assertSame(metadata, second.get(5, TimeUnit.SECONDS));
+            assertSame(mockedTokenValidator, resolver.getTokenValidator());
+            Mockito.verify(resolver).resolveMetadata();
+        } finally {
+            finishInitialization.countDown();
+            pool.shutdownNow();
         }
     }
 

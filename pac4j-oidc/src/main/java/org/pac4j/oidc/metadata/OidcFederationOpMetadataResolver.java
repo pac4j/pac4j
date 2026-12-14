@@ -140,7 +140,16 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
     }
 
     private CachedValues getInitializedCache() {
-        init();
+        if (cache == null) {
+            // InitializableObject.init() returns immediately if another thread is initializing.
+            synchronized (this) {
+                if (cache == null) {
+                    init();
+                }
+            }
+        } else {
+            init();
+        }
         val current = cache;
         checkResultExpired(current == null ? null : current.resolution());
         return current;
