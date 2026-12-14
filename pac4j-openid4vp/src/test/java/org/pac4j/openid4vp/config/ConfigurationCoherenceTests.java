@@ -6,6 +6,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.openid4vp.dcql.DcqlQuery;
+import org.pac4j.openid4vp.verifier.CredentialVerifier;
+import org.pac4j.openid4vp.verifier.MdocVerifier;
 import org.pac4j.openid4vp.verifier.SdJwtVcVerifier;
 import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.exception.TechnicalException;
@@ -14,6 +16,7 @@ import org.pac4j.test.util.TestsHelper;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -83,6 +86,21 @@ class ConfigurationCoherenceTests {
         configuration.init();
 
         assertSame(replacement, configuration.getCredentialVerifiers().get(CredentialFormat.SD_JWT_VC));
+    }
+
+    @Test
+    void testAddingAVerifierDuringIterationOverAConcurrentMap() {
+        val verifiers = new ConcurrentHashMap<CredentialFormat, CredentialVerifier>();
+        val first = new SdJwtVcVerifier();
+        verifiers.put(first.getFormat(), first);
+        val configuration = valid().setCredentialVerifiers(verifiers);
+        val iterator = configuration.getCredentialVerifiers().values().iterator();
+
+        val second = new MdocVerifier();
+        configuration.addCredentialVerifier(second);
+
+        assertSame(first, iterator.next());
+        assertSame(second, verifiers.get(second.getFormat()));
     }
 
     @Test

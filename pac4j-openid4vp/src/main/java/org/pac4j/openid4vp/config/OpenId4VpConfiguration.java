@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentMap;
 
 import static org.pac4j.core.util.CommonHelper.assertNotBlank;
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
@@ -467,13 +468,18 @@ public class OpenId4VpConfiguration extends BaseClientConfiguration {
     }
 
     /**
-     * Set the verifiers in registration order. Further calls to {@link #addCredentialVerifier} can replace or add entries.
+     * Set the verifiers by format. A {@link ConcurrentMap} is shared with the caller so that
+     * {@link #addCredentialVerifier} can update it during iteration. Other maps are copied in iteration order.
      *
      * @param credentialVerifiers the verifiers by format
      * @return this configuration
      */
     public OpenId4VpConfiguration setCredentialVerifiers(final Map<CredentialFormat, CredentialVerifier> credentialVerifiers) {
-        this.credentialVerifiers = credentialVerifiers == null ? null : new LinkedHashMap<>(credentialVerifiers);
+        if (credentialVerifiers == null || credentialVerifiers instanceof ConcurrentMap<?, ?>) {
+            this.credentialVerifiers = credentialVerifiers;
+        } else {
+            this.credentialVerifiers = new LinkedHashMap<>(credentialVerifiers);
+        }
         return this;
     }
 
