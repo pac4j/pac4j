@@ -48,6 +48,31 @@ class FacebookProfileTests {
     }
 
     @Test
+    void retainsAlbumsWithExpandedAndScalarCoverPhotos() {
+        val profile = definition.extractUserProfile("""
+            {"id":"account","albums":{"data":[
+                {"name":"Travel","cover_photo":{"id":"cover-1","name":"Beach"}},
+                {"name":"Garden","cover_photo":"cover-2"},
+                {"name":"Family","cover_photo":{}},
+                {"name":"Winter","cover_photo":null},
+                {"name":"Summer"}]}}
+            """);
+        val albums = profile.getAlbums();
+        assertNotNull(albums);
+        assertEquals(5, albums.size());
+        assertEquals("cover-1", albums.getFirst().getCoverPhoto());
+        assertEquals("cover-2", albums.get(1).getCoverPhoto());
+        assertNull(albums.get(2).getCoverPhoto());
+        assertNull(albums.get(3).getCoverPhoto());
+        assertNull(albums.getLast().getCoverPhoto());
+
+        val serializer = new JsonSerializer(FacebookProfile.class);
+        val restored = (FacebookProfile) serializer.deserializeFromString(serializer.serializeToString(profile));
+        assertEquals("cover-1", restored.getAlbums().getFirst().getCoverPhoto());
+        assertEquals("cover-2", restored.getAlbums().get(1).getCoverPhoto());
+    }
+
+    @Test
     void retainsTypedAttributesAfterJsonPersistence() {
         val profile = definition.extractUserProfile(ACCOUNT);
         profile.addAttribute("custom", Map.of("colors", List.of("blue")));

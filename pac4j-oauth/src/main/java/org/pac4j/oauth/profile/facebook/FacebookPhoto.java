@@ -7,6 +7,9 @@ import java.util.Date;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.databind.JsonNode;
+import lombok.val;
 
 import static org.pac4j.core.util.CommonHelper.newDate;
 
@@ -29,7 +32,6 @@ public final class FacebookPhoto implements Serializable {
 
     private String link;
 
-    @JsonAlias("cover_photo")
     private String coverPhoto;
 
     private String privacy;
@@ -137,6 +139,12 @@ public final class FacebookPhoto implements Serializable {
      */
     public void setCoverPhoto(String coverPhoto) {
         this.coverPhoto = coverPhoto;
+    }
+
+    @JsonSetter("cover_photo")
+    void readCoverPhoto(final JsonNode value) {
+        val photoId = value != null && value.isObject() ? value.get("id") : value;
+        setCoverPhoto(photoId != null && (photoId.isTextual() || photoId.isIntegralNumber()) ? photoId.asText() : null);
     }
 
     /**
