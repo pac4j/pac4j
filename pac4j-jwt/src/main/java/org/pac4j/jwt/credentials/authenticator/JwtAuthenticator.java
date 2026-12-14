@@ -73,7 +73,7 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
 
     private String realmName = Pac4jConstants.DEFAULT_REALM_NAME;
 
-    private Date expirationTime;
+    private volatile Date expirationTime;
 
     /**
      * The clock skew (in seconds) accepted when checking the expiration ({@code exp}) and not before ({@code nbf}) dates.
@@ -347,7 +347,8 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
             if (expTime.before(new Date(now.getTime() - clockSkewSeconds * 1000))) {
                 throw new CredentialsException("The JWT is expired");
             }
-            if (this.expirationTime != null && expTime.after(this.expirationTime)) {
+            val expirationLimit = expirationTime;
+            if (expirationLimit != null && expTime.after(expirationLimit)) {
                 throw new CredentialsException("The JWT expiration exceeds the configured limit");
             }
         }
@@ -449,6 +450,7 @@ public class JwtAuthenticator extends ProfileDefinitionAware implements Authenti
      * @return a {@link Date} object
      */
     public Date getExpirationTime() {
-        return expirationTime == null ? null : new Date(expirationTime.getTime());
+        val expirationLimit = expirationTime;
+        return expirationLimit == null ? null : new Date(expirationLimit.getTime());
     }
 }
