@@ -27,12 +27,14 @@ import org.pac4j.saml.config.SAML2Configuration;
 import org.pac4j.saml.context.SAML2MessageContext;
 import org.pac4j.saml.crypto.ExplicitSignatureTrustEngineProvider;
 import org.pac4j.saml.crypto.SAML2SignatureTrustEngineProvider;
+import org.pac4j.saml.exceptions.SAMLEndpointMismatchException;
 import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.exceptions.SAMLSignatureValidationException;
 import org.pac4j.saml.metadata.SAML2IdentityProviderMetadataResolver;
 import org.pac4j.saml.metadata.SAML2ServiceProviderMetadataResolver;
 import org.pac4j.saml.profile.api.SAML2ResponseValidator;
 import org.pac4j.saml.replay.ReplayCacheProvider;
+import org.pac4j.saml.transport.Pac4jHTTPPostDecoder;
 import org.pac4j.saml.util.Configuration;
 import org.pac4j.saml.util.ExcludingParametersURIComparator;
 import org.pac4j.test.context.MockWebContext;
@@ -238,6 +240,33 @@ public class SAML2LogoutValidatorTests {
         assertDoesNotThrow(() -> validator.validateDestinationEndpoint(response, context));
         context.getSAMLBindingContext().setBindingUri(post.getBinding());
         assertThrows(SAMLException.class, () -> validator.validateDestinationEndpoint(response, context));
+    }
+
+    @Test
+    public void fallsBackToSimpleSignOnlyWhenNoPostLogoutServiceIsAdvertised() {
+        val call = new CallContext(getMockWebContext().setRequestMethod("POST"), new MockSessionStore());
+        val context = new SAML2MessageContext(call);
+        context.setSaml2Configuration(new SAML2Configuration());
+        context.getSAMLBindingContext().setBindingUri(new Pac4jHTTPPostDecoder(call).getBindingURI(context));
+        val sp = new SPSSODescriptorBuilder().buildObject();
+        context.getSAMLSelfMetadataContext().setRoleDescriptor(sp);
+        val simpleSign = new SingleLogoutServiceBuilder().buildObject();
+        simpleSign.setBinding(SAMLConstants.SAML2_POST_SIMPLE_SIGN_BINDING_URI);
+        simpleSign.setLocation("https://sp.example.org/logout/simple-sign");
+        sp.getSingleLogoutServices().add(simpleSign);
+
+        val validator = getLogoutValidator(null);
+        val response = new LogoutResponseBuilder().buildObject();
+        response.setDestination(simpleSign.getLocation());
+        assertDoesNotThrow(() -> validator.validateDestinationEndpoint(response, context));
+
+        val post = new SingleLogoutServiceBuilder().buildObject();
+        post.setBinding(SAMLConstants.SAML2_POST_BINDING_URI);
+        post.setLocation("https://sp.example.org/logout/post");
+        sp.getSingleLogoutServices().add(post);
+        assertThrows(SAMLEndpointMismatchException.class, () -> validator.validateDestinationEndpoint(response, context));
+        response.setDestination(post.getLocation());
+        assertDoesNotThrow(() -> validator.validateDestinationEndpoint(response, context));
     }
 
     @Test
