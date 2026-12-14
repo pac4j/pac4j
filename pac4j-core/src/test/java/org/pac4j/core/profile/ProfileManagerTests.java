@@ -379,6 +379,23 @@ public final class ProfileManagerTests {
     }
 
     @Test
+    public void saveRequestProfileSkipsRenewalOfReplacedProfile() {
+        val expired = Mockito.mock(CommonProfile.class);
+        Mockito.when(expired.getClientName()).thenReturn(CLIENT1);
+        Mockito.when(expired.isExpired()).thenReturn(true);
+        val client = Mockito.mock(BaseClient.class);
+        Mockito.when(client.getName()).thenReturn(CLIENT1);
+        profileManager.setConfig(new Config(client));
+        context.setRequestAttribute(Pac4jConstants.USER_PROFILES, Map.of(CLIENT1, expired));
+
+        profileManager.save(false, profile1, true);
+
+        Mockito.verify(client, Mockito.never()).renewUserProfile(any(), eq(expired));
+        assertEquals(List.of(profile1), profileManager.getProfiles());
+        assertTrue(sessionStore.getSessionId(context, false).isEmpty());
+    }
+
+    @Test
     public void saveTwoProfilesMulti() {
         profiles.put(CLIENT1, profile1);
         profiles.put(CLIENT2, profile2);

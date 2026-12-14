@@ -93,6 +93,12 @@ public class ProfileManager {
      * @return the map of profiles
      */
     protected LinkedHashMap<String, UserProfile> retrieveAll(final boolean readFromSession) {
+        val profiles = loadProfiles(readFromSession);
+        removeOrRenewExpiredProfiles(profiles, readFromSession);
+        return profiles;
+    }
+
+    private LinkedHashMap<String, UserProfile> loadProfiles(final boolean readFromSession) {
         val profiles = new LinkedHashMap<String, UserProfile>();
         this.context.getRequestAttribute(Pac4jConstants.USER_PROFILES)
             .ifPresent(requestAttribute -> {
@@ -107,8 +113,6 @@ public class ProfileManager {
                 });
         }
 
-        removeOrRenewExpiredProfiles(profiles, readFromSession);
-
         return profiles;
     }
 
@@ -119,6 +123,13 @@ public class ProfileManager {
      * @param readFromSession a boolean
      */
     protected void removeOrRenewExpiredProfiles(final LinkedHashMap<String, UserProfile> profiles, final boolean readFromSession) {
+        val expiredKeys = removeOrRenewExpiredProfiles(profiles);
+        if (!expiredKeys.isEmpty()) {
+            saveUpdatedProfiles(profiles, expiredKeys, readFromSession);
+        }
+    }
+
+    private Set<String> removeOrRenewExpiredProfiles(final LinkedHashMap<String, UserProfile> profiles) {
         val expiredKeys = new HashSet<String>();
         for (Iterator<Map.Entry<String, UserProfile>> profileIterator = profiles.entrySet().iterator(); profileIterator.hasNext(); ) {
             val entry= profileIterator.next();
@@ -147,9 +158,7 @@ public class ProfileManager {
                     profileIterator.remove();
             }
         }
-        if (!expiredKeys.isEmpty()) {
-            saveUpdatedProfiles(profiles, expiredKeys, readFromSession);
-        }
+        return expiredKeys;
     }
 
     private void saveUpdatedProfiles(final LinkedHashMap<String, UserProfile> profiles,
@@ -194,8 +203,9 @@ public class ProfileManager {
 
         val clientName = retrieveClientName(profile);
         if (multiProfile) {
-            profiles = retrieveAll(saveInSession);
+            profiles = loadProfiles(saveInSession);
             profiles.remove(clientName);
+            removeOrRenewExpiredProfiles(profiles);
         } else {
             profiles = new LinkedHashMap<>();
         }

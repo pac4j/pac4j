@@ -191,7 +191,10 @@ public final class DefaultCallbackLogicTests implements TestsConstants {
     }
 
     @Test
-    public void testMultiProfileCallbackRenewsExistingProfile() {
+    public void testMultiProfileCallbackRenewsOnlyOtherClientsProfiles() {
+        val replaced = mock(CommonProfile.class);
+        Mockito.when(replaced.isExpired()).thenReturn(true);
+        Mockito.when(replaced.getClientName()).thenReturn(NAME);
         val expired = mock(CommonProfile.class);
         Mockito.when(expired.isExpired()).thenReturn(true);
         Mockito.when(expired.getClientName()).thenReturn(VALUE);
@@ -199,10 +202,10 @@ public final class DefaultCallbackLogicTests implements TestsConstants {
         renewed.setClientName(VALUE);
         val previousClient = Mockito.spy(new MockIndirectClient(VALUE));
         Mockito.doReturn(Optional.of(renewed)).when(previousClient).renewUserProfile(Mockito.any(), Mockito.same(expired));
-        sessionStore.set(context, Pac4jConstants.USER_PROFILES, Map.of(VALUE, expired));
+        sessionStore.set(context, Pac4jConstants.USER_PROFILES, Map.of(NAME, replaced, VALUE, expired));
 
         val profile = new CommonProfile();
-        val client = new MockIndirectClient(NAME, null, Optional.of(new MockCredentials()), profile);
+        val client = Mockito.spy(new MockIndirectClient(NAME, null, Optional.of(new MockCredentials()), profile));
         client.setMultiProfile(true);
         config.setClients(new Clients(CALLBACK_URL, previousClient, client));
         context.addRequestParameter(Pac4jConstants.DEFAULT_CLIENT_NAME_PARAMETER, NAME);
@@ -210,6 +213,7 @@ public final class DefaultCallbackLogicTests implements TestsConstants {
         val profiles = (Map<?, ?>) sessionStore.get(context, Pac4jConstants.USER_PROFILES).orElseThrow();
         assertSame(renewed, profiles.get(VALUE));
         assertSame(profile, profiles.get(NAME));
+        Mockito.verify(client, Mockito.never()).renewUserProfile(Mockito.any(), Mockito.same(replaced));
     }
 
     @Test
