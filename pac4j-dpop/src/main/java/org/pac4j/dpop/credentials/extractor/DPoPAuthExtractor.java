@@ -138,6 +138,7 @@ public class DPoPAuthExtractor extends InitializableObject implements Credential
     @Override
     public Optional<Credentials> extract(final CallContext ctx) {
         init();
+        CommonHelper.assertTrue(isInitialized(), "DPoPAuthExtractor initialization failed");
 
         val credentials = tokenExtractor.extract(ctx);
         if (credentials.isPresent()) {

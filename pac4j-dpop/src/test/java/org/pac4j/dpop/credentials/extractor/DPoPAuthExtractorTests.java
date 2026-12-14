@@ -67,6 +67,18 @@ final class DPoPAuthExtractorTests {
     }
 
     @Test
+    void reportsInitializationFailureWhileRetryIsDeferred() {
+        extractor.setJwsAlgorithms(Set.of(JWSAlgorithm.EdDSA));
+        extractor.setMinTimeIntervalBetweenAttemptsInMilliseconds(Long.MAX_VALUE);
+
+        val first = assertThrows(IllegalArgumentException.class, () -> extract(MockWebContext.create()));
+        assertTrue(first.getMessage().contains(JWSAlgorithm.EdDSA.getName()));
+
+        val second = assertThrows(TechnicalException.class, () -> extract(MockWebContext.create()));
+        assertEquals("DPoPAuthExtractor initialization failed", second.getMessage());
+    }
+
+    @Test
     void refusesAnotherAuthenticationScheme() throws Exception {
         val accessToken = accessToken(key, null);
         val context = request("GET", URL, null, proof(key, "GET", URL, accessToken))
