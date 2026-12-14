@@ -243,10 +243,12 @@ public class OidcProfileCreator extends ProfileDefinitionAware implements Profil
     private void addMissingClaims(final UserProfile profile, final JWTClaimsSet claims) {
         val definition = getProfileDefinition();
         val mapping = definition.getAttributesMapper();
+        // Only earlier sources take precedence. Lists mapped to the same attribute in this source can merge.
+        val existingAttributes = profile.getAttributes().keySet();
         for (val entry : claims.getClaims().entrySet()) {
             val name = entry.getKey();
             val attribute = mapping == null ? name : mapping.getOrDefault(name, name);
-            if (!JwtClaims.SUBJECT.equals(name) && profile.getAttribute(attribute) == null) {
+            if (!JwtClaims.SUBJECT.equals(name) && !existingAttributes.contains(attribute)) {
                 definition.convertAndAdd(profile, PROFILE_ATTRIBUTE, name, entry.getValue());
             }
         }

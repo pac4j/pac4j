@@ -184,6 +184,42 @@ public class OidcProfileCreatorTests implements TestsConstants {
     }
 
     @Test
+    public void shouldMergeMappedListsOnlyWithinTheHighestPrioritySource() throws Exception {
+        when(configuration.isCallUserInfoEndpoint()).thenReturn(true);
+        when(configuration.isIncludeAccessTokenClaimsInProfile()).thenReturn(true);
+        when(configuration.getMappedClaims()).thenReturn(Map.of(
+            "local_teams", "teams", "project_teams", "teams",
+            "home_city", "cities", "work_city", "cities",
+            "spoken_languages", "languages", "written_languages", "languages"));
+        when(metadata.getUserInfoEndpointURI()).thenReturn(java.net.URI.create("https://op.example/userinfo"));
+        val userInfo = UserInfo.parse("""
+            {"sub":"pac4j","home_city":["Paris"]}
+            """);
+        when(configuration.send(any(), any())).thenReturn(new UserInfoSuccessResponse(userInfo).toHTTPResponse());
+
+        val idClaims = new JWTClaimsSet.Builder(idTokenClaims.toJWTClaimsSet())
+            .claim("local_teams", List.of("A", "B")).claim("project_teams", List.of("B", "C"))
+            .claim("work_city", List.of("Lyon")).build();
+        val accessClaims = new JWTClaimsSet.Builder(idTokenClaims.toJWTClaimsSet())
+            .claim("local_teams", List.of("D")).claim("work_city", List.of("Nice"))
+            .claim("spoken_languages", List.of("fr")).claim("written_languages", List.of("en")).build();
+        val credentials = new OidcCredentials();
+        credentials.setIdToken(new PlainJWT(idClaims).serialize());
+        credentials.setAccessTokenObject(new BearerAccessToken(new PlainJWT(accessClaims).serialize()));
+
+        val creator = new OidcProfileCreator(configuration, new OidcClient(configuration));
+        val profile = creator.create(new CallContext(MockWebContext.create(), new MockSessionStore()), credentials).orElseThrow();
+        val teams = (Collection<?>) profile.getAttribute("teams");
+        val languages = (Collection<?>) profile.getAttribute("languages");
+        assertAll(
+            () -> assertEquals(List.of("Paris"), profile.getAttribute("cities")),
+            () -> assertEquals(3, teams.size()),
+            () -> assertTrue(teams.containsAll(List.of("A", "B", "C"))),
+            () -> assertEquals(2, languages.size()),
+            () -> assertTrue(languages.containsAll(List.of("fr", "en"))));
+    }
+
+    @Test
     public void testUserInfoSubjectNotMatchingTheIdTokenSubject() throws Exception {
         // the access token belongs to another user than the one of the validated ID token
         val webServer = startUserInfoEndpoint("another-user");
