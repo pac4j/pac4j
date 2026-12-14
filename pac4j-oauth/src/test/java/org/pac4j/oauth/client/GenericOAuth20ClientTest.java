@@ -4,13 +4,17 @@ import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.profile.converter.*;
 import org.pac4j.oauth.profile.generic.GenericOAuth20ProfileDefinition;
+import org.reflections.Reflections;
 
 import java.util.Currency;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mockConstruction;
 import static org.pac4j.test.util.TestsConstants.CALLBACK_URL;
 import static org.pac4j.test.util.TestsConstants.ID;
 
@@ -59,6 +63,23 @@ public class GenericOAuth20ClientTest {
         val definition = (GenericOAuth20ProfileDefinition) client.getConfiguration().getProfileDefinition();
         val profile = definition.extractUserProfile("{\"id\":\"1\",\"currency\":\"EUR\"}");
         assertEquals(Currency.getInstance("EUR"), profile.getAttribute("currency"));
+    }
+
+    @Test
+    void keepsConvertersConfiguredDuringDiscovery() {
+        val client = new GenericOAuth20Client();
+        client.setCallbackUrl(CALLBACK_URL);
+        client.init();
+
+        try (val writer = Executors.newSingleThreadExecutor();
+             val discovery = mockConstruction(Reflections.class, (scanner, context) -> {
+                 writer.submit(() -> client.setConverterClasses(List.of(CurrencyConverter.class))).get(5, TimeUnit.SECONDS);
+             })) {
+            val converters = client.getConverters();
+            assertEquals(1, discovery.constructed().size());
+            assertEquals(List.of(CurrencyConverter.class), converters);
+            assertEquals(converters, client.getConverters());
+        }
     }
 
     @Test

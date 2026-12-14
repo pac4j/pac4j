@@ -15,11 +15,11 @@ import org.reflections.util.ClasspathHelper;
 import org.reflections.util.ConfigurationBuilder;
 
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * <p>This class is a generic OAuth2 client to authenticate users in a standard OAuth2 server.</p>
@@ -46,7 +46,7 @@ public class GenericOAuth20Client extends OAuth20Client {
     private Map<String, String> profileAttrs;
     private Map<String, String> customParams;
 
-    private List<Class<? extends AbstractAttributeConverter>> converterClasses;
+    private final AtomicReference<List<Class<? extends AbstractAttributeConverter>>> converterClasses = new AtomicReference<>();
 
     /**
      * <p>Constructor for GenericOAuth20Client.</p>
@@ -60,13 +60,13 @@ public class GenericOAuth20Client extends OAuth20Client {
                 .setUrls(ClasspathHelper.forPackage(AttributeConverter.class.getPackageName())));
 
             var subTypes = reflections.getSubTypesOf(AbstractAttributeConverter.class);
-            return subTypes.stream()
+            return new CopyOnWriteArrayList<>(subTypes.stream()
                 .filter(c -> !Modifier.isAbstract(c.getModifiers()))
-                .collect(Collectors.toList());
+                .toList());
         } catch (Exception e) {
             LOGGER.warn(e.toString());
         }
-        return new ArrayList<>(0);
+        return new CopyOnWriteArrayList<>();
     }
 
     /** {@inheritDoc} */
@@ -124,14 +124,18 @@ public class GenericOAuth20Client extends OAuth20Client {
     }
 
     public List<Class<? extends AbstractAttributeConverter>> getConverterClasses() {
-        if (converterClasses == null) {
-            converterClasses = findAttributeConverterClasses();
+        val current = converterClasses.get();
+        if (current != null) {
+            return current;
         }
-        return converterClasses;
+        val discovered = findAttributeConverterClasses();
+        // Keep any configuration supplied while the classpath was being scanned.
+        val configured = converterClasses.compareAndExchange(null, discovered);
+        return configured == null ? discovered : configured;
     }
 
     public GenericOAuth20Client setConverterClasses(final List<Class<? extends AbstractAttributeConverter>> converters) {
-        converterClasses = converters == null ? null : new ArrayList<>(converters);
+        converterClasses.set(converters == null ? null : new CopyOnWriteArrayList<>(converters));
         return this;
     }
 
