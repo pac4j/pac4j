@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
+import lombok.val;
 import org.pac4j.core.client.DirectClient;
 import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.credentials.extractor.HeaderExtractor;
@@ -135,8 +136,10 @@ public class HeaderClient extends DirectClient {
                 defaultExtractor = new HeaderExtractor(headerName, prefixHeader);
                 setCredentialsExtractorIfUndefined(defaultExtractor);
             } else {
-                defaultExtractor.setHeaderName(headerName);
-                defaultExtractor.setPrefixHeader(prefixHeader);
+                val trimValue = defaultExtractor.isTrimValue();
+                defaultExtractor = new HeaderExtractor(headerName, prefixHeader);
+                defaultExtractor.setTrimValue(trimValue);
+                setCredentialsExtractor(defaultExtractor);
             }
         }
         if (getAuthenticator() == Authenticator.ALWAYS_VALIDATE) {

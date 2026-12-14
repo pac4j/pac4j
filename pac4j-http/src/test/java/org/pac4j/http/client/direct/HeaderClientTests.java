@@ -4,6 +4,7 @@ import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.client.Client;
 import org.pac4j.core.context.CallContext;
+import org.pac4j.core.context.WebContext;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.credentials.authenticator.Authenticator;
@@ -22,6 +23,8 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * This class tests the {@link HeaderClient} class.
@@ -66,6 +69,19 @@ public final class HeaderClientTests implements TestsConstants {
         client.setHeaderName("X-New").setPrefixHeader("Token ").reinit();
 
         val context = MockWebContext.create().addRequestHeader("X-New", "Token  " + TOKEN + " ");
+        val credentials = (TokenCredentials) client.getCredentials(new CallContext(context, new MockSessionStore())).orElseThrow();
+        assertEquals(TOKEN, credentials.getToken());
+    }
+
+    @Test
+    public void keepsTheOriginalPrefixForARequestInProgressDuringReinitialization() {
+        val client = new HeaderClient("X-Old", "Old ", new SimpleTestTokenAuthenticator());
+        val context = mock(WebContext.class);
+        when(context.getRequestHeader("X-Old")).thenAnswer(invocation -> {
+            client.setHeaderName("X-New").setPrefixHeader("New ").reinit();
+            return Optional.of("Old " + TOKEN);
+        });
+
         val credentials = (TokenCredentials) client.getCredentials(new CallContext(context, new MockSessionStore())).orElseThrow();
         assertEquals(TOKEN, credentials.getToken());
     }
