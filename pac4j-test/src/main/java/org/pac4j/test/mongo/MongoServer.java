@@ -30,8 +30,11 @@ public final class MongoServer implements TestsConstants {
 
     public synchronized void stop() {
         if (running != null) {
-            running.close();
-            running = null;
+            try {
+                running.close();
+            } finally {
+                running = null;
+            }
         }
     }
 }

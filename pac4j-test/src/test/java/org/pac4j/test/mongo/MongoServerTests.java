@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedConstruction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -39,6 +40,21 @@ class MongoServerTests {
             server.start(27018);
             server.stop();
             assertEquals(2, launches.constructed().size());
+        }
+    }
+
+    @Test
+    void allowsRestartAfterCleanupFails() {
+        val failure = new IllegalStateException("Cleanup failed after shutdown");
+        doThrow(failure).doNothing().when(running).close();
+        try (val launches = mockProcessStarts()) {
+            server.start(27017);
+            assertSame(failure, assertThrows(IllegalStateException.class, server::stop));
+
+            server.start(27018);
+            server.stop();
+            assertEquals(2, launches.constructed().size());
+            verify(running, times(2)).close();
         }
     }
 
