@@ -19,7 +19,9 @@ import org.pac4j.jwt.credentials.authenticator.JwtAuthenticator;
 import org.pac4j.jwt.profile.JwtGenerator;
 import org.pac4j.oidc.profile.google.GoogleOidcProfile;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 
@@ -80,6 +82,30 @@ public final class OidcProfileTests implements TestsConstants {
         definition.convertAndAdd(profile, Map.of("access_token", "sample-access", "refresh_token", "sample-refresh"), null);
         assertEquals("sample-access", profile.getAccessToken().getValue());
         assertEquals("sample-refresh", profile.getRefreshToken().getValue());
+    }
+
+    @Test
+    public void shouldPreserveTheAccessTokenWhenCopyingProfileAttributes() {
+        val original = new OidcProfile();
+        original.setAccessToken(populatedAccessToken);
+        val copy = new OidcProfile();
+        new OidcProfileDefinition().convertAndAdd(copy, original.getAttributes(), null);
+
+        val restored = copy.getAccessToken();
+        assertAll(
+            () -> assertEquals(populatedAccessToken.getValue(), restored.getValue()),
+            () -> assertEquals(populatedAccessToken.getScope(), restored.getScope()),
+            () -> assertEquals(populatedAccessToken.getLifetime(), restored.getLifetime()),
+            () -> assertEquals(original.getAttribute(OidcProfileDefinition.ACCESS_TOKEN),
+                copy.getAttribute(OidcProfileDefinition.ACCESS_TOKEN)));
+    }
+
+    @Test
+    public void shouldTreatBase64JsonWithoutTokenFieldsAsARawAccessToken() {
+        val raw = Base64.getEncoder().encodeToString("{\"id\":42}".getBytes(StandardCharsets.UTF_8));
+        val profile = new OidcProfile();
+        new OidcProfileDefinition().convertAndAdd(profile, Map.of(OidcProfileDefinition.ACCESS_TOKEN, raw), null);
+        assertEquals(raw, restoreJsonProfile(profile).getAccessToken().getValue());
     }
 
     @Test

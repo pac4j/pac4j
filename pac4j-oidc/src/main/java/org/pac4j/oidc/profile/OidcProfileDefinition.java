@@ -88,8 +88,16 @@ public class OidcProfileDefinition extends CommonProfileDefinition {
         primary(PHONE_NUMBER_VERIFIED, Converters.BOOLEAN);
         primary(UPDATED_AT, new OidcLongTimeConverter());
         primary(ACCESS_TOKEN, attribute -> {
-            val token = attribute instanceof String value ? new BearerAccessToken(value) : attribute;
-            return token instanceof AccessToken access ? OidcHelper.encodeAccessToken(access) : null;
+            if (attribute instanceof String value) {
+                // A copied profile already contains the encoded token, including its scope and lifetime.
+                try {
+                    OidcProfile.decodeAccessToken(value);
+                    return value;
+                } catch (final IllegalArgumentException e) {
+                    return OidcHelper.encodeAccessToken(new BearerAccessToken(value));
+                }
+            }
+            return attribute instanceof AccessToken token ? OidcHelper.encodeAccessToken(token) : null;
         });
         primary(REFRESH_TOKEN, attribute -> {
             val token = attribute instanceof String value ? new RefreshToken(value) : attribute;

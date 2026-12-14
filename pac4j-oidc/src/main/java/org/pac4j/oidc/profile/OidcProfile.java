@@ -17,12 +17,10 @@ import org.pac4j.oidc.util.OidcHelper;
 
 import java.io.Serial;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
-import java.util.Map;
 
 /**
  * <p>This class is the user profile for sites using OpenID Connect protocol.</p>
@@ -36,6 +34,8 @@ public class OidcProfile extends AbstractJwtProfile {
 
     @Serial
     private static final long serialVersionUID = -52855988661742374L;
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     @Override
     @JsonIgnore
@@ -157,18 +157,17 @@ public class OidcProfile extends AbstractJwtProfile {
 
     @JsonIgnore
     public AccessToken getAccessToken() {
+        val attribute = getAttribute(OidcProfileDefinition.ACCESS_TOKEN);
+        if (attribute instanceof AccessToken token) {
+            return token;
+        }
+        return attribute != null ? decodeAccessToken(attribute.toString()) : null;
+    }
+
+    static AccessToken decodeAccessToken(final String value) {
         try {
-            val accessTokenObject = getAttribute(OidcProfileDefinition.ACCESS_TOKEN);
-            if (accessTokenObject instanceof AccessToken token) {
-                return token;
-            }
-            if (accessTokenObject != null) {
-                val accessTokenBase64 = accessTokenObject.toString();
-                val base64Decoded = new String(Base64.getDecoder().decode(accessTokenBase64), StandardCharsets.UTF_8);
-                val accessTokenJSON = new JSONObject(new ObjectMapper().readValue(base64Decoded, Map.class));
-                return AccessToken.parse(accessTokenJSON);
-            }
-            return null;
+            val json = OBJECT_MAPPER.readValue(Base64.getDecoder().decode(value), JSONObject.class);
+            return AccessToken.parse(json);
         } catch (final Exception e) {
             throw new IllegalArgumentException(e);
         }
