@@ -15,6 +15,8 @@ import org.pac4j.test.util.TestsConstants;
 import java.io.UnsupportedEncodingException;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,6 +44,45 @@ public final class SecretSignatureConfigurationTests implements TestsConstants {
         config.setSecret(null);
         assertNull(config.getSecret());
         TestsHelper.expectException(config::init, TechnicalException.class, "secret cannot be null");
+    }
+
+    @Test
+    public void testClearSecretWhileReading() throws Exception {
+        val config = new SecretSignatureConfiguration(VALUE);
+        val start = new CountDownLatch(1);
+        try (val executor = Executors.newSingleThreadExecutor()) {
+            val writer = executor.submit(() -> {
+                start.countDown();
+                for (int i = 0; i < 100_000; i++) {
+                    config.setSecret(VALUE);
+                    config.setSecret(null);
+                }
+            });
+            start.await();
+            for (int i = 0; i < 100_000; i++) {
+                val value = config.getSecret();
+                assertTrue(value == null || VALUE.equals(value));
+            }
+            writer.get();
+        }
+        assertNull(config.getSecret());
+    }
+
+    @Test
+    public void testClearAndRestoreSecretAfterInitialization() throws JOSEException {
+        val config = new SecretSignatureConfiguration(MAC_SECRET);
+        val claims = new JWTClaimsSet.Builder().subject(VALUE).build();
+        val signedJwt = config.sign(claims);
+        assertTrue(config.verify(signedJwt));
+
+        config.setSecret(null);
+        assertAll(
+            () -> TestsHelper.expectException(() -> config.sign(claims), TechnicalException.class, "secret cannot be null"),
+            () -> TestsHelper.expectException(() -> config.verify(signedJwt), TechnicalException.class, "secret cannot be null")
+        );
+
+        config.setSecret(MAC_SECRET);
+        assertTrue(config.verify(config.sign(claims)));
     }
 
     @Test

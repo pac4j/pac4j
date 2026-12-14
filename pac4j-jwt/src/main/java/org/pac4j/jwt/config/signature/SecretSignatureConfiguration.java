@@ -26,7 +26,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  */
 public class SecretSignatureConfiguration extends AbstractSignatureConfiguration {
 
-    private byte[] secret;
+    private volatile byte[] secret;
 
     /**
      * <p>Constructor for SecretSignatureConfiguration.</p>
@@ -78,7 +78,7 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
     @Override
     protected void internalInit(final boolean forceReinit) {
         CommonHelper.assertNotNull("algorithm", algorithm);
-        CommonHelper.assertNotNull("secret", secret);
+        requireSecret();
 
         if (!supports(this.algorithm)) {
             throw new TechnicalException("Only the HS256, HS384 and HS512 algorithms are supported for HMac signature");
@@ -97,7 +97,7 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
         init();
 
         try {
-            JWSSigner signer = new MACSigner(this.secret);
+            JWSSigner signer = new MACSigner(requireSecret());
             val signedJWT = new SignedJWT(new JWSHeader(algorithm), claims);
             signedJWT.sign(signer);
             return signedJWT;
@@ -111,8 +111,14 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
     public boolean verify(final SignedJWT jwt) throws JOSEException {
         init();
 
-        JWSVerifier verifier = new MACVerifier(this.secret);
+        JWSVerifier verifier = new MACVerifier(requireSecret());
         return jwt.verify(verifier);
+    }
+
+    private byte[] requireSecret() {
+        val currentSecret = secret;
+        CommonHelper.assertNotNull("secret", currentSecret);
+        return currentSecret;
     }
 
     /**
@@ -121,7 +127,8 @@ public class SecretSignatureConfiguration extends AbstractSignatureConfiguration
      * @return a {@link String} object
      */
     public String getSecret() {
-        return secret == null ? null : new String(secret, UTF_8);
+        val currentSecret = secret;
+        return currentSecret == null ? null : new String(currentSecret, UTF_8);
     }
 
     /**
