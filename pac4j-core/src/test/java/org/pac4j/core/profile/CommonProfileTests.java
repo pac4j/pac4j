@@ -70,6 +70,22 @@ public final class CommonProfileTests implements TestsConstants {
     }
 
     @Test
+    void readsOnlyTheFirstLocaleInAList() {
+        val profile = new CommonProfile();
+        profile.addAttribute(CommonProfileDefinition.LOCALE, List.of(Locale.CANADA_FRENCH, Locale.US));
+        assertEquals(Locale.CANADA_FRENCH, profile.getLocale());
+    }
+
+    @Test
+    void returnsNullWhenTheFirstLocaleIsMissingOrInvalid() {
+        for (val locales : List.of(List.of(), Arrays.asList(null, "fr-CA"), List.of(42, "fr-CA"))) {
+            val profile = new CommonProfile();
+            profile.addAttribute(CommonProfileDefinition.LOCALE, locales);
+            assertNull(profile.getLocale());
+        }
+    }
+
+    @Test
     public void testInvalidLocaleAttribute() {
         val userProfile = new CommonProfile();
         assertEquals(0, userProfile.getAttributes().size());

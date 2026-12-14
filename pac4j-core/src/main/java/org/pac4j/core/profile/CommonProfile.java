@@ -10,6 +10,7 @@ import org.pac4j.core.util.Pac4jConstants;
 import java.io.Serial;
 import java.net.URI;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -186,12 +187,16 @@ public class CommonProfile extends BasicUserProfile {
 
     /**
      * Read a locale attribute, including its string representation after JSON persistence.
+     * For a list, only the first element is considered.
      *
      * @param name the attribute name
      * @return the locale, or null if unavailable
      */
     protected Locale getAttributeAsLocale(final String name) {
-        val value = getAttribute(name);
+        var value = getAttribute(name);
+        if (value instanceof List<?> values) {
+            value = values.isEmpty() ? null : values.getFirst();
+        }
         if (value instanceof Locale || value instanceof String) {
             return (Locale) Converters.LOCALE.convert(value);
         }
