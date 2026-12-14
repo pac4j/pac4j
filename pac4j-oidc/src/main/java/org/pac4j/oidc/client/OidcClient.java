@@ -78,10 +78,23 @@ public class OidcClient extends IndirectClient {
         setLogoutActionBuilderIfUndefined(new OidcLogoutActionBuilder(configuration));
 
         val federation = configuration.getFederation();
-        if (federation.getEntityId() == null) {
-            federation.setEntityId(callbackUrl);
+        val defaultEntityId = federation.getEntityId() == null ? callbackUrl : null;
+        val previousClientId = configuration.getClientId();
+        if (defaultEntityId != null) {
+            federation.setEntityId(defaultEntityId);
         }
-        configuration.init(this.getClass().getSimpleName(), forceReinit);
+        try {
+            configuration.init(this.getClass().getSimpleName(), forceReinit);
+        } catch (final RuntimeException | Error e) {
+            // Automatic registration can also copy the callback into the client ID.
+            if (defaultEntityId != null && defaultEntityId.equals(federation.getEntityId())) {
+                federation.setEntityId(null);
+                if (defaultEntityId.equals(configuration.getClientId())) {
+                    configuration.setClientId(previousClientId);
+                }
+            }
+            throw e;
+        }
     }
 
     /** {@inheritDoc} */

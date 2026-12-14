@@ -9,6 +9,8 @@ import com.nimbusds.openid.connect.sdk.federation.registration.ClientRegistratio
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.val;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.config.Config;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.SessionKeyCredentials;
@@ -19,6 +21,7 @@ import org.pac4j.oidc.config.AzureAd2OidcConfiguration;
 import org.pac4j.oidc.config.KeycloakOidcConfiguration;
 import org.pac4j.oidc.config.OidcConfiguration;
 import org.pac4j.oidc.credentials.OidcCredentials;
+import org.pac4j.oidc.exceptions.OidcConfigurationException;
 import org.pac4j.oidc.federation.config.OidcFederationProperties;
 import org.pac4j.oidc.federation.entity.DefaultEntityConfigurationGenerator;
 import org.pac4j.oidc.federation.entity.EntityConfigurationGenerator;
@@ -106,6 +109,51 @@ class OidcClientTests {
         client.setCallbackUrl(CALLBACK);
         client.init();
         assertEquals(CALLBACK, config.getClientId());
+    }
+
+    @Test
+    void keepsExplicitFederationIdentifiersOnInitializationFailure() {
+        val config = new OidcConfiguration().setClientId("application").setResponseType("invalid");
+        config.getFederation().setEntityId("https://rp.example.org/entity");
+        val client = new OidcClient(config);
+        client.setCallbackUrl(CALLBACK);
+
+        assertThrows(OidcConfigurationException.class, client::init);
+        assertEquals("https://rp.example.org/entity", config.getFederation().getEntityId());
+        assertEquals("application", config.getClientId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void retriesFederationRegistrationWithTheUpdatedCallback(final boolean failAfterRegistration) {
+        val metadata = mock(OIDCProviderMetadata.class);
+        when(metadata.getClientRegistrationTypes()).thenReturn(List.of(ClientRegistrationType.AUTOMATIC));
+        val config = new OidcConfiguration() {
+            @Override
+            protected IOidcOpMetadataResolver createNewOpMetadataResolver() {
+                new FederationClientRegister().register(this, metadata, null);
+                if (failAfterRegistration && CALLBACK.equals(getClientId())) {
+                    throw new OidcConfigurationException("Metadata resolution failed after registration");
+                }
+                return mock(IOidcOpMetadataResolver.class);
+            }
+        };
+        config.getFederation().setTargetOp("https://op.example.org");
+        if (!failAfterRegistration) {
+            config.setResponseType("invalid");
+        }
+        val client = new OidcClient(config);
+        client.setCallbackUrl(CALLBACK);
+        assertThrows(OidcConfigurationException.class, client::init);
+        assertNull(config.getFederation().getEntityId());
+        assertNull(config.getClientId());
+
+        val updatedCallback = "https://rp.example.org/updated";
+        config.setResponseType("code");
+        client.setCallbackUrl(updatedCallback);
+        client.reinit();
+        assertEquals(updatedCallback, config.getFederation().getEntityId());
+        assertEquals(updatedCallback, config.getClientId());
     }
 
     @Test
