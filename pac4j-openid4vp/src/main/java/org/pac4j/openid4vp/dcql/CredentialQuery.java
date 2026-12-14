@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Pattern;
 
 import static org.pac4j.core.util.CommonHelper.assertNotNull;
@@ -85,17 +86,17 @@ public class CredentialQuery {
     private List<List<String>> claimSets = new ArrayList<>();
 
     public CredentialQuery setMeta(final Map<String, Object> meta) {
-        this.meta = meta == null ? null : new LinkedHashMap<>(meta);
+        this.meta = meta == null || meta instanceof ConcurrentMap<?, ?> ? meta : new LinkedHashMap<>(meta);
         return this;
     }
 
     public CredentialQuery setClaims(final List<ClaimsQuery> claims) {
-        this.claims = claims == null ? null : new ArrayList<>(claims);
+        this.claims = DcqlMembers.mutableList(claims);
         return this;
     }
 
     public CredentialQuery setTrustedAuthorities(final List<TrustedAuthority> trustedAuthorities) {
-        this.trustedAuthorities = trustedAuthorities == null ? null : new ArrayList<>(trustedAuthorities);
+        this.trustedAuthorities = DcqlMembers.mutableList(trustedAuthorities);
         return this;
     }
 

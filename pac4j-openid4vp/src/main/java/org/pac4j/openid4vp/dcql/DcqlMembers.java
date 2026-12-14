@@ -3,8 +3,10 @@ package org.pac4j.openid4vp.dcql;
 import lombok.experimental.UtilityClass;
 import org.pac4j.core.exception.TechnicalException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Reading the parsed JSON of a query: the members are typed here, so that a malformed query fails with a
@@ -15,6 +17,11 @@ import java.util.Map;
  */
 @UtilityClass
 class DcqlMembers {
+
+    /** Keep copy-on-write iteration semantics and make ordinary lists extensible by the builder. */
+    <T> List<T> mutableList(final List<T> items) {
+        return items == null || items instanceof CopyOnWriteArrayList<?> ? items : new ArrayList<>(items);
+    }
 
     @SuppressWarnings("unchecked")
     Map<String, Object> object(final Object value) {

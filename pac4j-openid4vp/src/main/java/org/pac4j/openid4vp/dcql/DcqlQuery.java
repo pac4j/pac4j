@@ -14,6 +14,7 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.val;
+import org.apache.commons.lang3.Strings;
 import org.pac4j.core.exception.TechnicalException;
 
 import java.util.ArrayList;
@@ -61,12 +62,12 @@ public class DcqlQuery {
     private List<CredentialSetQuery> credentialSets = new ArrayList<>();
 
     public DcqlQuery setCredentials(final List<CredentialQuery> credentials) {
-        this.credentials = credentials == null ? null : new ArrayList<>(credentials);
+        this.credentials = DcqlMembers.mutableList(credentials);
         return this;
     }
 
     public DcqlQuery setCredentialSets(final List<CredentialSetQuery> credentialSets) {
-        this.credentialSets = credentialSets == null ? null : new ArrayList<>(credentialSets);
+        this.credentialSets = DcqlMembers.mutableList(credentialSets);
         return this;
     }
 
@@ -158,7 +159,9 @@ public class DcqlQuery {
      */
     public static DcqlQuery parse(final String json) {
         try {
-            final Map<String, Object> object = json == null ? null : JSON_READER.readValue(json);
+            // A UTF-8 file read as a String can retain its leading byte order mark.
+            val content = Strings.CS.removeStart(json, "\uFEFF");
+            final Map<String, Object> object = content == null ? null : JSON_READER.readValue(content);
             if (object == null) {
                 throw new TechnicalException("dcqlQuery is not a JSON object: null");
             }

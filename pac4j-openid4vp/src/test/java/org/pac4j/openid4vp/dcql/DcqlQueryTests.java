@@ -10,6 +10,8 @@ import org.pac4j.openid4vp.verifier.VerifiedCredential;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.pac4j.openid4vp.profile.EudiPidProfileDefinition.*;
@@ -21,6 +23,46 @@ import static org.pac4j.openid4vp.profile.EudiPidProfileDefinition.*;
  * @since 6.6.0
  */
 class DcqlQueryTests {
+
+    @Test
+    void testAddingACredentialDuringIterationOverACopyOnWriteList() {
+        val pid = EudiPidQuery.sdJwtVcCredential();
+        val mdl = new CredentialQuery("mdl", CredentialFormat.MSO_MDOC).setDoctypeValue("org.iso.mDL");
+        val credentials = new CopyOnWriteArrayList<>(List.of(pid));
+        val query = new DcqlQuery().setCredentials(credentials);
+        val snapshot = query.getCredentials().stream();
+
+        query.addCredential(mdl);
+
+        assertEquals(List.of(pid), snapshot.toList());
+        assertEquals(List.of(pid, mdl), credentials);
+    }
+
+    @Test
+    void testConcurrentCollectionsArePreservedAcrossDcqlBuilders() {
+        val sets = new CopyOnWriteArrayList<CredentialSetQuery>();
+        val options = new CopyOnWriteArrayList<List<String>>();
+        val claims = new CopyOnWriteArrayList<ClaimsQuery>();
+        val authorities = new CopyOnWriteArrayList<TrustedAuthority>();
+        val meta = new ConcurrentHashMap<String, Object>();
+        val pid = EudiPidQuery.sdJwtVcCredential();
+
+        assertSame(sets, new DcqlQuery().setCredentialSets(sets).getCredentialSets());
+        assertSame(options, new CredentialSetQuery().setOptions(options).getOptions());
+        assertSame(claims, pid.setClaims(claims).getClaims());
+        assertSame(authorities, pid.setTrustedAuthorities(authorities).getTrustedAuthorities());
+        assertSame(meta, pid.setMeta(meta).getMeta());
+    }
+
+    @Test
+    void testOnlyALeadingByteOrderMarkIsRemoved() {
+        val query = new DcqlQuery().addCredential(EudiPidQuery.sdJwtVcCredential()
+            .addClaim(new ClaimsQuery("name").withValues("a\uFEFFb")));
+        val json = query.toJsonString();
+
+        assertEquals(query.toJson(), DcqlQuery.parse("\uFEFF" + json).toJson());
+        assertThrows(TechnicalException.class, () -> DcqlQuery.parse("\uFEFF\uFEFF" + json));
+    }
 
     @Test
     void testCredentialsAndTheirAlternativesCanBeExtendedAfterConfiguration() {

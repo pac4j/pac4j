@@ -48,7 +48,7 @@ public class CredentialSetQuery {
     private Object purpose;
 
     public CredentialSetQuery setOptions(final List<List<String>> options) {
-        this.options = options == null ? null : new ArrayList<>(options);
+        this.options = DcqlMembers.mutableList(options);
         return this;
     }
 
