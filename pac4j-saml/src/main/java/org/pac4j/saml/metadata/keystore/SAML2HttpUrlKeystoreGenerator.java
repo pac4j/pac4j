@@ -105,7 +105,7 @@ public class SAML2HttpUrlKeystoreGenerator extends BaseKeystoreGenerator {
                 throw new SAMLException("No response when storing keystore at " + url);
             }
             val code = response.getCode();
-            if (code == HttpStatus.SC_NOT_IMPLEMENTED) {
+            if (code == HttpStatus.SC_METHOD_NOT_ALLOWED || code == HttpStatus.SC_NOT_IMPLEMENTED) {
                 logger.info("Storing keystore is not supported by {}", url);
             } else if (code == HttpStatus.SC_NOT_MODIFIED) {
                 logger.info("Keystore was not modified/updated: {}", url);

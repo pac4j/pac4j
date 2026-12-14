@@ -134,7 +134,7 @@ public class SAML2HttpUrlKeystoreGeneratorTests {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {200, 501})
+    @ValueSource(ints = {200, 405, 501})
     public void verifyKeystoreGeneration(final int postStatus) throws Exception {
         final ConfigurationManager mgr = new DefaultConfigurationManager();
         mgr.configure();
@@ -173,6 +173,7 @@ public class SAML2HttpUrlKeystoreGeneratorTests {
             assertNotNull(provider.getCredential());
             assertNotNull(provider.getKeyInfo());
             wireMockServer.verify(postRequestedFor(urlPathEqualTo("/keystore")));
+            wireMockServer.verify(getRequestedFor(urlPathEqualTo("/keystore")));
         } finally {
             wireMockServer.stop();
         }
