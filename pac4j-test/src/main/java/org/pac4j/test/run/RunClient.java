@@ -106,8 +106,10 @@ public abstract class RunClient implements TestsConstants {
         val query = url.indexOf('?');
         val fragment = url.indexOf('#');
         if (fragment >= 0 && (query < 0 || fragment < query)) {
-            // Fragment parameters are available only in this manual simulation.
-            url = url.substring(fragment + 1);
+            // In a fragment, '?' can start a route's query or be part of a parameter value.
+            val firstEquals = url.indexOf('=', fragment + 1);
+            val routedQuery = query > fragment && query < firstEquals;
+            url = url.substring(routedQuery ? query + 1 : fragment + 1);
         } else if (query >= 0) {
             url = url.substring(query + 1, fragment < 0 ? url.length() : fragment);
         }

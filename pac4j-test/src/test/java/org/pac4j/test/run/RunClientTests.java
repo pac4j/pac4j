@@ -3,6 +3,8 @@ package org.pac4j.test.run;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.pac4j.core.client.IndirectClient;
 import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.exception.http.FoundAction;
@@ -77,11 +79,25 @@ class RunClientTests {
     }
 
     @Test
-    void readsFragmentAndFormInputs() {
+    void preservesQuestionMarksInFragmentValues() {
         val context = MockWebContext.create();
         runner.populateContextWithUrl(context, "https://example.org/cb#state=a?b=c");
         assertEquals(Optional.of("a?b=c"), context.getRequestParameter("state"));
+    }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"#/callback?", "#?"})
+    void readsQueryParametersInsideAFragment(final String fragment) {
+        val context = MockWebContext.create();
+        runner.populateContextWithUrl(context, "https://example.org/" + fragment + "lang=fr&theme=clair");
+
+        assertEquals(Optional.of("fr"), context.getRequestParameter("lang"));
+        assertEquals(Optional.of("clair"), context.getRequestParameter("theme"));
+    }
+
+    @Test
+    void readsFormInputs() {
+        val context = MockWebContext.create();
         runner.populateContextWithUrl(context, "code=abc%2Bdef==");
         assertEquals(Optional.of("abc+def=="), context.getRequestParameter("code"));
     }
