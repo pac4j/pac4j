@@ -136,37 +136,35 @@ public class SAML2ContextProvider implements SAMLContextProvider {
         val entityId = metadata.getEntityId();
         val criteria = new CriteriaSet(new EntityIdCriterion(entityId));
         val resolvers = metadata == spEntityId ? List.of(spEntityId, idpEntityId) : List.of(idpEntityId, spEntityId);
-        val entityDescriptor = resolveEntity(resolvers, criteria);
-        if (entityDescriptor == null) {
-            throw new SAMLException("Cannot find entity " + entityId + " in metadata provider");
-        }
-        val roles = entityDescriptor.getRoleDescriptors(elementName, SAMLConstants.SAML20P_NS);
-        val roleDescriptor = CommonHelper.isEmpty(roles) ? null : roles.get(0);
-        if (roleDescriptor == null) {
-            throw new SAMLException("Cannot find entity " + entityId + " or role "
-                    + elementName + " in metadata provider");
-        }
-
-        val mdCtx = parentContext.getSubcontext(SAMLMetadataContext.class, true);
-        mdCtx.setEntityDescriptor(entityDescriptor);
-        mdCtx.setRoleDescriptor(roleDescriptor);
-    }
-
-    private EntityDescriptor resolveEntity(final List<SAML2MetadataResolver> sources, final CriteriaSet criteria) {
-        for (val source : sources) {
-            val resolver = source.resolve();
-            if (resolver == null) {
+        boolean foundEntity = false;
+        for (val source : resolvers) {
+            val entity = resolveEntity(source, criteria);
+            if (entity == null) {
                 continue;
             }
-            try {
-                val entity = resolver.resolveSingle(criteria);
-                if (entity != null) {
-                    return entity;
-                }
-            } catch (final ResolverException e) {
-                LOGGER.warn("Error resolving SAML entity metadata", e);
+            foundEntity = true;
+            // The same entity can advertise different roles in the two metadata sources.
+            val roles = entity.getRoleDescriptors(elementName, SAMLConstants.SAML20P_NS);
+            if (!CommonHelper.isEmpty(roles)) {
+                val mdCtx = parentContext.getSubcontext(SAMLMetadataContext.class, true);
+                mdCtx.setEntityDescriptor(entity);
+                mdCtx.setRoleDescriptor(roles.getFirst());
+                return;
             }
         }
-        return null;
+        if (foundEntity) {
+            throw new SAMLException("Cannot find entity " + entityId + " or role " + elementName + " in metadata provider");
+        }
+        throw new SAMLException("Cannot find entity " + entityId + " in metadata provider");
+    }
+
+    private EntityDescriptor resolveEntity(final SAML2MetadataResolver source, final CriteriaSet criteria) {
+        val resolver = source.resolve();
+        try {
+            return resolver == null ? null : resolver.resolveSingle(criteria);
+        } catch (final ResolverException e) {
+            LOGGER.warn("Error resolving SAML entity metadata", e);
+            return null;
+        }
     }
 }

@@ -434,6 +434,26 @@ public final class SAML2ClientTests {
         assertEquals(client.getConfiguration().resolveAssertionConsumerServiceUrl(), context.getSPAssertionConsumerService().getLocation());
     }
 
+    @Test
+    public void findsTheRequestedRoleInTheSecondSourceWhenBothDescribeTheSameEntity() {
+        val client = getClient();
+        client.getConfiguration().setServiceProviderEntityId("https://idp.testshib.org/idp/shibboleth")
+            .setMetadataGenerator(new SAML2InMemoryMetadataGenerator());
+        client.init();
+        val idp = client.getIdentityProviderMetadataResolver();
+        val sp = client.getServiceProviderMetadataResolver();
+        assertEquals(idp.getEntityId(), sp.getEntityId());
+
+        // Each lookup encounters the right entity with the opposite role first.
+        val provider = new SAML2ContextProvider(sp, idp, null);
+        val context = provider.buildContext(new CallContext(MockWebContext.create(), new MockSessionStore()), client);
+
+        assertSame(sp.getEntityDescriptorElement(), context.getSAMLSelfMetadataContext().getEntityDescriptor());
+        assertSame(idp.getEntityDescriptorElement(), context.getSAMLPeerMetadataContext().getEntityDescriptor());
+        assertNotNull(context.getSPSSODescriptor());
+        assertNotNull(context.getIDPSSODescriptor());
+    }
+
     private static void internalTestIdpMetadataParsing(final Resource resource) {
         val client = getClient();
         client.getConfiguration().getIdentityProviderMetadata().setResource(resource);
