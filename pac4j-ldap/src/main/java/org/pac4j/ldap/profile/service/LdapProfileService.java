@@ -245,12 +245,14 @@ public class LdapProfileService extends AbstractProfileService<LdapProfile> {
 
         val credentials = (UsernamePasswordCredentials) cred;
         val username = credentials.getUsername();
-        assertNotBlank(Pac4jConstants.USERNAME, username);
+        val password = credentials.getPassword();
+        checkCredentialNotBlank(Pac4jConstants.USERNAME, username);
+        checkCredentialNotBlank(Pac4jConstants.PASSWORD, password);
         final AuthenticationResponse response;
         try {
             logger.debug("Attempting LDAP authentication for: {}", credentials);
             val attributesToRead = defineAttributesToRead();
-            val request = new AuthenticationRequest(username, new Credential(credentials.getPassword()),
+            val request = new AuthenticationRequest(username, new Credential(password),
                     attributesToRead.toArray(new String[attributesToRead.size()]));
             response = this.ldapAuthenticator.authenticate(request);
         } catch (final LdapException e) {

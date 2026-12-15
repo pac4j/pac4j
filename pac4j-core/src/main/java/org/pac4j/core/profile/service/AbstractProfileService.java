@@ -264,8 +264,8 @@ public abstract class AbstractProfileService<U extends CommonProfile> extends Pr
         val credentials = (UsernamePasswordCredentials) cred;
         val username = credentials.getUsername();
         val password = credentials.getPassword();
-        assertNotBlank(USERNAME, username);
-        assertNotBlank(PASSWORD, password);
+        checkCredentialNotBlank(USERNAME, username);
+        checkCredentialNotBlank(PASSWORD, password);
 
         val attributesToRead = defineAttributesToRead();
         // + password to check
@@ -294,5 +294,17 @@ public abstract class AbstractProfileService<U extends CommonProfile> extends Pr
         }
 
         return Optional.of(cred);
+    }
+
+    /**
+     * Check a value provided by the user: a blank one is an authentication failure, not a technical error.
+     *
+     * @param name the name of the value
+     * @param value the value to check
+     */
+    protected static void checkCredentialNotBlank(final String name, final String value) {
+        if (StringUtils.isBlank(value)) {
+            throw new BadCredentialsException(name + " cannot be blank");
+        }
     }
 }

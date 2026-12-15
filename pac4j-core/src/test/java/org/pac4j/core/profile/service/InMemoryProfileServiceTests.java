@@ -10,10 +10,13 @@ import org.pac4j.core.credentials.UsernamePasswordCredentials;
 import org.pac4j.core.credentials.password.PasswordEncoder;
 import org.pac4j.core.credentials.password.ShiroPasswordEncoder;
 import org.pac4j.core.exception.AccountNotFoundException;
+import org.pac4j.core.exception.BadCredentialsException;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.CommonProfile;
+import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.core.util.serializer.Serializer;
 import org.pac4j.test.util.TestsConstants;
+import org.pac4j.test.util.TestsHelper;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -76,6 +79,19 @@ public final class InMemoryProfileServiceTests implements TestsConstants {
             val credentials = new UsernamePasswordCredentials(BAD_USERNAME, PASSWORD);
             inMemoryProfileService.validate(new CallContext(null, null), credentials);
         });
+    }
+
+    @Test
+    public void rejectsBlankCredentials() {
+        val ctx = new CallContext(null, null);
+        for (val blank : new String[] {null, Pac4jConstants.EMPTY_STRING, " "}) {
+            TestsHelper.expectException(
+                () -> inMemoryProfileService.validate(ctx, new UsernamePasswordCredentials(blank, PASSWORD)),
+                BadCredentialsException.class, "username cannot be blank");
+            TestsHelper.expectException(
+                () -> inMemoryProfileService.validate(ctx, new UsernamePasswordCredentials(GOOD_USERNAME, blank)),
+                BadCredentialsException.class, "password cannot be blank");
+        }
     }
 
     @Test

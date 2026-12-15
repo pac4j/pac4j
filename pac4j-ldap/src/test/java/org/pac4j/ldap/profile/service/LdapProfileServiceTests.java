@@ -87,6 +87,17 @@ public final class LdapProfileServiceTests implements TestsConstants {
     }
 
     @Test
+    public void rejectsBlankCredentials() {
+        val ldapProfileService = new LdapProfileService(connectionFactory, authenticator, LdapServer.BASE_PEOPLE_DN);
+        for (val blank : new String[] {null, Pac4jConstants.EMPTY_STRING}) {
+            assertThrows(BadCredentialsException.class,
+                () -> ldapProfileService.validate(null, new UsernamePasswordCredentials(blank, PASSWORD)));
+            assertThrows(BadCredentialsException.class,
+                () -> ldapProfileService.validate(null, new UsernamePasswordCredentials(GOOD_USERNAME, blank)));
+        }
+    }
+
+    @Test
     public void testLegacyEntryWithoutSerializedProfile() {
         val service = new LdapProfileService(connectionFactory, authenticator, LdapServer.BASE_PEOPLE_DN);
         val credentials = new UsernamePasswordCredentials(GOOD_USERNAME, PASSWORD);

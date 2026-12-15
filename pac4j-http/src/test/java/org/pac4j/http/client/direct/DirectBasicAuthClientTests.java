@@ -6,9 +6,11 @@ import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.credentials.CredentialSource;
 import org.pac4j.core.credentials.UsernamePasswordCredentials;
+import org.pac4j.core.credentials.password.PasswordEncoder;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.UserProfile;
+import org.pac4j.core.profile.service.InMemoryProfileService;
 import org.pac4j.test.util.TestsHelper;
 import org.pac4j.http.credentials.authenticator.test.SimpleTestUsernamePasswordAuthenticator;
 import org.pac4j.test.context.MockWebContext;
@@ -19,6 +21,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 /**
  * This class tests the {@link DirectBasicAuthClient} class.
@@ -61,6 +65,20 @@ public final class DirectBasicAuthClientTests implements TestsConstants {
         val authnCredentials = client.validateCredentials(ctx, credentials).get();
         val profile = (CommonProfile) client.getUserProfile(ctx, authnCredentials).get();
         assertEquals(USERNAME, profile.getId());
+    }
+
+    @Test
+    public void testBlankPasswordIsAnAuthenticationFailure() {
+        val profileService = new InMemoryProfileService<CommonProfile>(x -> new CommonProfile());
+        profileService.setPasswordEncoder(mock(PasswordEncoder.class));
+        val client = new DirectBasicAuthClient(profileService);
+        val context = MockWebContext.create();
+        val header = USERNAME + ":";
+        context.addRequestHeader(HttpConstants.AUTHORIZATION_HEADER,
+            "Basic " + Base64.getEncoder().encodeToString(header.getBytes(StandardCharsets.UTF_8)));
+        val ctx = new CallContext(context, new MockSessionStore());
+        val credentials = client.getCredentials(ctx).orElseThrow();
+        assertTrue(client.validateCredentials(ctx, credentials).isEmpty());
     }
 
     @Test
