@@ -7,10 +7,12 @@ import org.bouncycastle.util.io.pem.PemObjectGenerator;
 import org.bouncycastle.util.io.pem.PemWriter;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.util.CommonHelper;
+import org.pac4j.core.util.FileHelper;
 import org.pac4j.core.util.Pac4jConstants;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
@@ -52,6 +54,18 @@ public class FileSystemKeystoreGenerator extends BaseKeystoreGenerator {
             new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8))) {
             PemObjectGenerator pemObject = new PemObject(type, encoded);
             pemWriter.writeObject(pemObject);
+        } catch (final Exception e) {
+            logger.error(e.getMessage(), e);
+        }
+    }
+
+    private void writePrivateKeyToFile(final File file, final PrivateKey privateKey) {
+        val pem = new StringWriter();
+        try (var pemWriter = new PemWriter(pem)) {
+            pemWriter.writeObject(new PemObject("PRIVATE KEY", privateKey.getEncoded()));
+            pemWriter.flush();
+            Files.deleteIfExists(file.toPath());
+            FileHelper.savePrivateFile(file.toPath(), pem.toString());
         } catch (final Exception e) {
             logger.error(e.getMessage(), e);
         }
@@ -104,10 +118,9 @@ public class FileSystemKeystoreGenerator extends BaseKeystoreGenerator {
             logger.warn("Could not construct the directory structure for keystore: {}", keystoreFile.getCanonicalPath());
         }
         val password = keystore.getKeystorePassword().toCharArray();
-        try (OutputStream fos = new FileOutputStream(keystoreFile.getCanonicalPath())) {
-            ks.store(fos, password);
-            fos.flush();
-        }
+        val keystoreContent = new ByteArrayOutputStream();
+        ks.store(keystoreContent, password);
+        FileHelper.savePrivateFile(keystoreFile.getCanonicalFile().toPath(), keystoreContent.toByteArray());
 
         val signingCertEncoded = getSigningBase64CertificatePath();
         writePemToFile(signingCertEncoded, "CERTIFICATE", certificate.getEncoded());
@@ -116,7 +129,7 @@ public class FileSystemKeystoreGenerator extends BaseKeystoreGenerator {
         writeBinaryCertificateToFile(signingCertBinary, certificate.getEncoded());
 
         val signingKeyEncoded = getSigningKeyFile();
-        writePemToFile(signingKeyEncoded, "PRIVATE KEY", privateKey.getEncoded());
+        writePrivateKeyToFile(signingKeyEncoded, privateKey);
     }
 
     /**
