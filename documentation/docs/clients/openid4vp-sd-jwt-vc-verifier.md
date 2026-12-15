@@ -26,7 +26,7 @@ The verifier relies on the EUDI SD-JWT library, which is **not included by defau
 <dependency>
     <groupId>eu.europa.ec.eudi</groupId>
     <artifactId>eudi-lib-jvm-sdjwt-kt</artifactId>
-    <version>0.20.2</version>
+    <version>1.0.0</version>
 </dependency>
 ```
 
@@ -38,15 +38,14 @@ Spring Boot 4.0.8 starter parent, align all three managed Kotlin runtime familie
 
 ```xml
 <properties>
-    <kotlin.version>2.4.21</kotlin.version>
+    <kotlin.version>2.5.0</kotlin.version>
     <kotlin-coroutines.version>1.11.0</kotlin-coroutines.version>
-    <kotlin-serialization.version>1.11.1-waltid-20260811</kotlin-serialization.version>
+    <kotlin-serialization.version>1.13.0</kotlin-serialization.version>
 </properties>
 ```
 
-The Serialization variant is published in the walt.id repository, so declare that repository even when you only
-verify SD-JWT VC credentials; see the [complete same-device demo POM](/blog/openid4vp_in_action_same_device.html#6-create-the-spring-boot-project).
-That POM also aligns the pac4j modules and the Java dependencies managed by Boot.
+The [complete same-device demo POM](/blog/openid4vp_in_action_same_device.html#6-create-the-spring-boot-project)
+also aligns the pac4j modules and the Java dependencies managed by Boot.
 
 A `NoSuchMethodError` mentioning `BuildersKt.runBlockingK$default` means an older Coroutines runtime was selected.
 Check the resolved versions with `mvn dependency:tree`.
