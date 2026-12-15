@@ -29,7 +29,8 @@ Nonetheless, building a `Client` requires extra efforts. Notice that:
 
 - all clients should implement the `IndirectClient` or `DirectClient` base class and define the appropriate `RedirectionActionBuilder`, `CredentialsExtractor`, `Authenticator` and `ProfileCreator` (and optional `LogoutActionBuilder`)
 
-- it may be required to create a new [`Credentials`](https://github.com/pac4j/pac4j/blob/master/pac4j-core/src/main/java/org/pac4j/core/credentials/Credentials.java) type (if it is not a simple string designed by the `TokenCredentials` or a username/password designed by the `UsernamePasswordCredentials`). These new credentials may inherit from the base credentials of the supported protocol (like `OAuthCredentials`)
+- it may be required to create a new [`Credentials`](https://github.com/pac4j/pac4j/blob/master/pac4j-core/src/main/java/org/pac4j/core/credentials/Credentials.java) type (if it is not a simple string designed by the `TokenCredentials` or a username/password designed by the `UsernamePasswordCredentials`). These new credentials may inherit from the base credentials of the supported protocol (like `OAuthCredentials`).
+The new class must define its `equals` and `hashCode` methods: read the [warning about the caches](authenticators.html#1-dealing-with-performance-issues)
 
 - it is generally a good practice to create a new profile for a new client (whether this profile will have or not specific data) to be able to distinguish between all the user profiles.
 The new user profile should certainly inherit from the base profile of the protocol support, like `OAuth20Profile`.
