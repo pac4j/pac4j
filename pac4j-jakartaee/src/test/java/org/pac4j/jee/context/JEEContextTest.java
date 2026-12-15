@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.test.context.session.MockSessionStore;
+import org.pac4j.core.matching.matcher.CacheControlMatcher;
 import org.pac4j.core.matching.matcher.PathMatcher;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.util.TestsConstants;
@@ -20,7 +21,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -238,5 +242,24 @@ public final class JEEContextTest implements TestsConstants {
         when(request.getContextPath()).thenReturn(CTX);
         val matcher = new PathMatcher().excludePath("/public");
         assertFalse(matcher.matches(new CallContext(new JEEContext(request, response), new MockSessionStore())));
+    }
+
+    @Test
+    public void testPathParameterDoesNotMakeAPageCacheable() {
+        callCacheControlMatcher("/ctx/account;x.css");
+        verify(response).setHeader("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate");
+    }
+
+    @Test
+    public void testPathParameterKeepsAStaticResourceCacheable() {
+        callCacheControlMatcher("/ctx/theme.css;jsessionid=ABC123");
+        verify(response, never()).setHeader(anyString(), anyString());
+    }
+
+    private void callCacheControlMatcher(final String uri) {
+        when(request.getRequestURI()).thenReturn(uri);
+        when(request.getRequestURL()).thenReturn(new StringBuffer("http://localhost" + uri));
+        when(request.getContextPath()).thenReturn(CTX);
+        new CacheControlMatcher().matches(new CallContext(new JEEContext(request, response), new MockSessionStore()));
     }
 }

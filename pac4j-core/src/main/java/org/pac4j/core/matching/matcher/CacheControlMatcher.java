@@ -17,15 +17,16 @@ public class CacheControlMatcher implements Matcher {
     @Override
     public boolean matches(final CallContext ctx) {
         val webContext = ctx.webContext();
-        val url = webContext.getRequestURL().toLowerCase(Locale.ROOT);
-        if (!url.endsWith(".css")
-                && !url.endsWith(".js")
-                && !url.endsWith(".png")
-                && !url.endsWith(".jpg")
-                && !url.endsWith(".ico")
-                && !url.endsWith(".jpeg")
-                && !url.endsWith(".bmp")
-                && !url.endsWith(".gif")) {
+        // the path has no path parameters, unlike the URL: "/account;x.css" serves "/account", which is not a static resource
+        val path = webContext.getPath().toLowerCase(Locale.ROOT);
+        if (!path.endsWith(".css")
+                && !path.endsWith(".js")
+                && !path.endsWith(".png")
+                && !path.endsWith(".jpg")
+                && !path.endsWith(".ico")
+                && !path.endsWith(".jpeg")
+                && !path.endsWith(".bmp")
+                && !path.endsWith(".gif")) {
             webContext.setResponseHeader("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate");
             webContext.setResponseHeader("Pragma", "no-cache");
             webContext.setResponseHeader("Expires", "0");

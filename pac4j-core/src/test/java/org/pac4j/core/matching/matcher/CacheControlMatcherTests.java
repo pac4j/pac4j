@@ -10,6 +10,7 @@ import org.pac4j.test.util.TestsConstants;
 
 import java.util.Locale;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -22,9 +23,18 @@ public final class CacheControlMatcherTests implements TestsConstants {
 
     @Test
     public void shouldKeepVersionedStylesheetCacheable() {
-        val context = MockWebContext.create().setFullRequestURL(PAC4J_BASE_URL + "theme.css?v=2");
+        val context = MockWebContext.create().setPath("/theme.css").setFullRequestURL(PAC4J_BASE_URL + "theme.css?v=2");
         new CacheControlMatcher().matches(new CallContext(context, null));
         assertTrue(context.getResponseHeaders().isEmpty());
+    }
+
+    @Test
+    public void shouldNotCachePageRequestedWithStaticExtensionAsPathParameter() {
+        val context = MockWebContext.create().setPath("/account").setFullRequestURL(PAC4J_BASE_URL + "account;x.css");
+        new CacheControlMatcher().matches(new CallContext(context, null));
+        assertEquals("no-cache, no-store, max-age=0, must-revalidate", context.getResponseHeaders().get("Cache-Control"));
+        assertEquals("no-cache", context.getResponseHeaders().get("Pragma"));
+        assertEquals("0", context.getResponseHeaders().get("Expires"));
     }
 
     @Test
@@ -35,7 +45,7 @@ public final class CacheControlMatcherTests implements TestsConstants {
         val format = Locale.getDefault(Locale.Category.FORMAT);
         try {
             Locale.setDefault(Locale.forLanguageTag("tr"));
-            val context = MockWebContext.create().setFullRequestURL(PAC4J_BASE_URL + "logo.GIF");
+            val context = MockWebContext.create().setPath("/logo.GIF");
             new CacheControlMatcher().matches(new CallContext(context, null));
             assertTrue(context.getResponseHeaders().isEmpty());
         } finally {
