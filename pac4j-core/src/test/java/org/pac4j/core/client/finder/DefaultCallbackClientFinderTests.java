@@ -3,6 +3,7 @@ package org.pac4j.core.client.finder;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.client.*;
+import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.http.callback.PathParameterCallbackUrlResolver;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.context.MockWebContext;
@@ -100,5 +101,21 @@ public final class DefaultCallbackClientFinderTests implements TestsConstants {
         val clients = new Clients(CALLBACK_URL, direct, indirect);
 
         assertEquals(List.of(indirect), new DefaultCallbackClientFinder().find(clients, MockWebContext.create(), direct.getName()));
+    }
+
+    @Test
+    public void findsTheClientWhileAnotherOneCannotBeInitialized() {
+        val unavailable = new IndirectClient() {
+            @Override
+            protected void internalInit(final boolean forceReinit) {
+                throw new TechnicalException("identity provider unavailable");
+            }
+        };
+        unavailable.setName("Unavailable");
+        val facebook = new MockIndirectClient("Facebook");
+        val clients = new Clients(CALLBACK_URL, unavailable, facebook);
+        val context = MockWebContext.create().addRequestParameter(Pac4jConstants.DEFAULT_CLIENT_NAME_PARAMETER, "Facebook");
+
+        assertEquals(List.of(facebook), new DefaultCallbackClientFinder().find(clients, context, null));
     }
 }

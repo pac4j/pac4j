@@ -36,7 +36,8 @@ public class DefaultCallbackClientFinder implements ClientFinder {
         for (val client : clients.findAllClients()) {
             if (client instanceof IndirectClient indirectClient) {
                 indirectClients.add(client);
-                indirectClient.init();
+                // no full initialization here: a client whose identity provider is down would block the callbacks of the others
+                indirectClient.initUrlResolvers();
                 if (indirectClient.getCallbackUrlResolver().matches(indirectClient.getName(), context)) {
                     result.add(indirectClient);
                 }
