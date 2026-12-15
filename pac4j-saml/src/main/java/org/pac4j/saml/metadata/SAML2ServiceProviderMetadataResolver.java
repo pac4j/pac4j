@@ -6,11 +6,8 @@ import net.shibboleth.shared.resolver.ResolverException;
 import org.opensaml.core.criterion.EntityIdCriterion;
 import org.opensaml.core.xml.XMLObject;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
-import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.pac4j.saml.config.SAML2Configuration;
 import org.pac4j.saml.exceptions.SAMLException;
-
-import java.util.Objects;
 
 /**
  * <p>SAML2ServiceProviderMetadataResolver class.</p>
@@ -64,19 +61,7 @@ public class SAML2ServiceProviderMetadataResolver implements SAML2MetadataResolv
     public String getMetadata() {
         try {
             val metadataGenerator = configuration.toMetadataGenerator();
-            val entity = getEntityDescriptorElement();
-            if (entity instanceof EntityDescriptor descriptor
-                && (descriptor.getSignature() == null || descriptor.getSignature().getDOM() != null)) {
-                val metadata = metadataGenerator.getMetadata(descriptor);
-                if (descriptor.getSignature() == null && configuration.isSignMetadata()) {
-                    // Sign the published XML without changing the stored descriptor or losing merged endpoints.
-                    val signer = Objects.requireNonNullElseGet(configuration.getMetadataSigner(),
-                        () -> new DefaultSAML2MetadataSigner(configuration));
-                    return signer.sign(metadata);
-                }
-                return metadata;
-            }
-            // Some external resolvers discard the signed XML. Generate it as before in that case.
+            // built from the configuration: the stored metadata can have the certificate and the options of a previous start
             return metadataGenerator.getMetadata(metadataGenerator.buildEntityDescriptor());
         } catch (final Exception e) {
             throw new SAMLException("Unable to fetch metadata", e);

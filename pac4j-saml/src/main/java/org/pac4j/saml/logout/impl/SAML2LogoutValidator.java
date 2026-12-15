@@ -7,7 +7,6 @@ import lombok.val;
 import net.shibboleth.shared.net.URIComparator;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.saml.common.SAMLObject;
-import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.core.*;
 import org.opensaml.saml.saml2.encryption.Decrypter;
 import org.opensaml.xmlsec.signature.support.SignatureTrustEngine;
@@ -19,13 +18,14 @@ import org.pac4j.saml.context.SAML2MessageContext;
 import org.pac4j.saml.credentials.SAML2AuthenticationCredentials;
 import org.pac4j.saml.credentials.SAML2Credentials;
 import org.pac4j.saml.crypto.SAML2SignatureTrustEngineProvider;
-import org.pac4j.saml.exceptions.SAMLEndpointMismatchException;
 import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.profile.impl.AbstractSAML2ResponseValidator;
 import org.pac4j.saml.replay.ReplayCacheProvider;
 import org.pac4j.saml.util.Configuration;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Validator for SAML logout requests/responses from the IdP.
@@ -187,25 +187,13 @@ public class SAML2LogoutValidator extends AbstractSAML2ResponseValidator {
      * @param context a {@link SAML2MessageContext} object
      */
     protected void validateDestinationEndpoint(final StatusResponseType logoutResponse, final SAML2MessageContext context) {
-        var expected = this.expectedDestination;
-        if (StringUtils.isBlank(expected)) {
-            val binding = context.getSAMLBindingContext().getBindingUri();
-            val services = context.getSPSSODescriptor().getSingleLogoutServices();
-            var match = services.stream()
-                .filter(service -> binding == null || binding.equals(service.getBinding()))
-                .findFirst();
-            // The POST decoder reports HTTP-POST for SimpleSign responses too.
-            if (match.isEmpty() && SAMLConstants.SAML2_POST_BINDING_URI.equals(binding)) {
-                match = services.stream()
-                    .filter(service -> SAMLConstants.SAML2_POST_SIMPLE_SIGN_BINDING_URI.equals(service.getBinding()))
-                    .findFirst();
-            }
-            val endpoint = match.orElseThrow(() -> new SAMLEndpointMismatchException("No single logout service for binding " + binding));
-            expected = StringUtils.defaultIfEmpty(endpoint.getResponseLocation(), endpoint.getLocation());
-        }
+        val expected = StringUtils.isNotBlank(this.expectedDestination) ? List.of(this.expectedDestination)
+            : context.getSPSSODescriptor().getSingleLogoutServices().stream()
+                .flatMap(service -> Stream.of(service.getLocation(), service.getResponseLocation()))
+                .filter(Objects::nonNull).toList();
 
         val isDestinationMandatory = context.getSaml2Configuration().isResponseDestinationAttributeMandatory();
-        verifyEndpoint(List.of(expected), logoutResponse.getDestination(), isDestinationMandatory);
+        verifyEndpoint(expected, logoutResponse.getDestination(), isDestinationMandatory);
     }
 
     /** {@inheritDoc} */

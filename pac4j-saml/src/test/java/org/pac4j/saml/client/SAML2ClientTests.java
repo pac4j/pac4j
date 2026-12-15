@@ -352,12 +352,11 @@ public final class SAML2ClientTests {
         if (!regenerate) {
             assertEquals(firstCallback, context.getSPAssertionConsumerService("0").getLocation());
         }
-        assertEquals(regenerate ? "https://sp.example.org/second" : "https://sp.example.org/first",
-            configuration.getServiceProviderEntityId());
+        assertEquals("https://sp.example.org/first", configuration.getServiceProviderEntityId());
     }
 
     @Test
-    public void reinitDerivesANewEntityIdForANewMetadataFile(@TempDir final Path directory) {
+    public void reinitKeepsTheDerivedEntityIdForANewMetadataFile(@TempDir final Path directory) {
         val client = getClient();
         val configuration = client.getConfiguration().setServiceProviderEntityId(null);
         configuration.getServiceProviderMetadata().setResource(new FileSystemResource(directory.resolve("first.xml")));
@@ -368,7 +367,7 @@ public final class SAML2ClientTests {
         client.setCallbackUrl("https://sp.example.org/second");
         client.reinit();
 
-        assertEquals("https://sp.example.org/second", configuration.getServiceProviderEntityId());
+        assertEquals("https://sp.example.org/first", configuration.getServiceProviderEntityId());
         assertNotNull(client.getServiceProviderMetadataResolver().getEntityDescriptorElement());
     }
 

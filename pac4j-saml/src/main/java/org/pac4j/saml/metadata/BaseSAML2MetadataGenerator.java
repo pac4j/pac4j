@@ -9,7 +9,6 @@ import net.shibboleth.shared.resolver.CriteriaSet;
 import net.shibboleth.shared.xml.SerializeSupport;
 import org.apache.commons.lang3.StringUtils;
 import org.opensaml.core.criterion.EntityIdCriterion;
-import org.opensaml.core.xml.XMLObject;
 import org.opensaml.core.xml.XMLObjectBuilderFactory;
 import org.opensaml.core.xml.io.MarshallerFactory;
 import org.opensaml.core.xml.io.UnmarshallerFactory;
@@ -56,7 +55,6 @@ import org.opensaml.xmlsec.signature.KeyInfo;
 import org.opensaml.xmlsec.signature.SignableXMLObject;
 import org.pac4j.saml.config.SAML2Configuration;
 import org.pac4j.saml.crypto.CredentialProvider;
-import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.util.Configuration;
 import org.pac4j.saml.util.SAML2Utils;
 import org.springframework.core.io.Resource;
@@ -249,11 +247,10 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
                     }
                 });
                 if (currentEntityHasChanged.get()) {
+                    // the existing signature does not match the merged metadata
+                    existingEntity.setSignature(null);
                     if (signMetadata) {
-                        existingEntity.setSignature(null);
                         signMetadata(existingEntity);
-                    } else {
-                        checkMetadataIsUnsigned(existingSP);
                     }
                     var metadata = getMetadata(existingEntity);
                     logger.debug("Storing metadata after the merge: {}", metadata);
@@ -268,14 +265,6 @@ public abstract class BaseSAML2MetadataGenerator implements SAML2MetadataGenerat
                 } catch (final Exception e) {
                     logger.error("Error destroying metadata resolver", e);
                 }
-            }
-        }
-    }
-
-    private void checkMetadataIsUnsigned(final SPSSODescriptor descriptor) {
-        for (XMLObject element = descriptor; element instanceof SignableXMLObject signable; element = element.getParent()) {
-            if (signable.getSignature() != null) {
-                throw new SAMLException("Cannot merge signed metadata for " + entityId + " with signMetadata=false");
             }
         }
     }

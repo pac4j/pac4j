@@ -214,16 +214,19 @@ public class SAML2ConfigurationTests {
     }
 
     @Test
-    public void derivesTheEntityIdFromTheCurrentCallbackUntilExplicitlyConfigured() {
+    public void derivesTheEntityIdFromTheFirstCallback() {
         val configuration = new SAML2Configuration();
         configuration.setCallbackUrl("https://sp.example.org/first?client=saml");
         assertEquals("https://sp.example.org/first", configuration.getServiceProviderEntityId());
         configuration.setCallbackUrl("https://sp.example.org/second?client=saml");
-        assertEquals("https://sp.example.org/second", configuration.getServiceProviderEntityId());
+        assertEquals("https://sp.example.org/first", configuration.getServiceProviderEntityId());
+    }
 
-        configuration.setServiceProviderEntityId("https://sp.example.org/second");
-        configuration.setCallbackUrl("https://sp.example.org/third?client=saml");
-        assertEquals("https://sp.example.org/second", configuration.getServiceProviderEntityId());
+    @Test
+    public void keepsTheConfiguredEntityId() {
+        val configuration = new SAML2Configuration().setServiceProviderEntityId("urn:pac4j:sp");
+        configuration.setCallbackUrl("https://sp.example.org/first?client=saml");
+        assertEquals("urn:pac4j:sp", configuration.getServiceProviderEntityId());
     }
 
     @Test

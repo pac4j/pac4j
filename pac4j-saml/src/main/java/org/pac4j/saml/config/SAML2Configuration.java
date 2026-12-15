@@ -36,7 +36,6 @@ import org.pac4j.saml.store.EmptyStoreFactory;
 import org.pac4j.saml.store.SAMLMessageStoreFactory;
 import org.pac4j.saml.util.SAML2HttpClientBuilder;
 import org.pac4j.saml.util.SAML2UrlResource;
-import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 
 import javax.net.ssl.HostnameVerifier;
@@ -149,10 +148,7 @@ public class SAML2Configuration extends BaseClientConfiguration {
 
     private static class Defaults {
         private CredentialProvider credentialProvider;
-        private volatile FileEntityId fileEntityId;
     }
-
-    private record FileEntityId(Resource resource, String entityId) { }
 
     private SAML2ObjectBuilder<AuthnRequest> samlAuthnRequestBuilder = new SAML2AuthnRequestBuilder();
 
@@ -280,32 +276,18 @@ public class SAML2Configuration extends BaseClientConfiguration {
      */
     public SAML2Configuration setCallbackUrl(final String callbackUrl) {
         this.callbackUrl = callbackUrl;
-        val entityId = getServiceProviderEntityId();
-        if (callbackUrl == null && StringUtils.isBlank(entityId)) {
-            throw new SAMLException("Cannot derive the service provider entity ID without a callback URL");
-        }
-        LOGGER.info("Using service provider entity ID {}", entityId);
-        return this;
-    }
-
-    public String getServiceProviderEntityId() {
-        if (StringUtils.isNotBlank(serviceProviderEntityId) || callbackUrl == null) {
-            return serviceProviderEntityId;
-        }
-        // Merging a new callback into existing metadata requires the entity ID used to generate that file.
-        val saved = defaults.fileEntityId;
-        if (saved != null && !forceServiceProviderMetadataGeneration && serviceProviderMetadata != null
-            && (metadataGenerator == null || metadataGenerator instanceof SAML2FileSystemMetadataGenerator)
-            && saved.resource().equals(serviceProviderMetadata.getResource()) && saved.resource().exists()) {
-            return saved.entityId();
-        }
         try {
-            val url = new URL(callbackUrl);
-            return url.getQuery() == null ? url.toString()
-                : Strings.CS.replaceOnce(url.toString(), '?' + url.getQuery(), Pac4jConstants.EMPTY_STRING);
+            // derived only once: the identity provider knows the application by this entity ID, even after a change of callback URL
+            if (StringUtils.isBlank(getServiceProviderEntityId())) {
+                val url = new URL(callbackUrl);
+                setServiceProviderEntityId(url.getQuery() == null ? url.toString()
+                    : Strings.CS.replaceOnce(url.toString(), '?' + url.getQuery(), Pac4jConstants.EMPTY_STRING));
+            }
         } catch (final MalformedURLException e) {
             throw new SAMLException(e);
         }
+        LOGGER.info("Using service provider entity ID {}", getServiceProviderEntityId());
+        return this;
     }
 
     /**
@@ -445,15 +427,7 @@ public class SAML2Configuration extends BaseClientConfiguration {
                 generator.setRequestedAttributes(getRequestedServiceProviderAttributes());
                 generator.setCredentialProvider(getCredentialProvider());
                 generator.setMetadataSigner(getMetadataSigner());
-                val entityId = getServiceProviderEntityId();
-                generator.setEntityId(entityId);
-                val resource = serviceProviderMetadata == null ? null : serviceProviderMetadata.getResource();
-                if (generator instanceof SAML2FileSystemMetadataGenerator && resource != null && resource.isFile()
-                    && entityId != null && StringUtils.isBlank(serviceProviderEntityId)) {
-                    defaults.fileEntityId = new FileEntityId(resource, entityId);
-                } else {
-                    defaults.fileEntityId = null;
-                }
+                generator.setEntityId(getServiceProviderEntityId());
 
                 generator.setRequestInitiatorLocation(resolveRequestInitiatorLocation());
                 generator.setAssertionConsumerServiceUrl(resolveAssertionConsumerServiceUrl());

@@ -187,6 +187,7 @@ public class SAML2Authenticator extends ProfileDefinitionAware implements Authen
             .filter(attribute -> attributeAsId.equalsIgnoreCase(attribute.getName())
                 || attributeAsId.equalsIgnoreCase(attribute.getFriendlyName()))
             .flatMap(attribute -> attribute.getAttributeValues().stream())
+            .distinct()
             .limit(2)
             .toList();
         if (values.size() == 1 && StringUtils.isNotBlank(values.getFirst())) {

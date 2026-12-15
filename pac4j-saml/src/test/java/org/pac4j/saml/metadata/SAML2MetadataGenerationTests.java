@@ -14,11 +14,11 @@ import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
 import org.opensaml.saml.saml2.metadata.SPSSODescriptor;
 import org.opensaml.saml.saml2.metadata.impl.EntitiesDescriptorBuilder;
+import org.opensaml.xmlsec.keyinfo.KeyInfoSupport;
 import org.opensaml.xmlsec.signature.support.SignatureValidator;
 import org.pac4j.core.config.properties.KeystoreProperties;
 import org.pac4j.core.config.properties.ResourceProperties;
 import org.pac4j.saml.config.SAML2Configuration;
-import org.pac4j.saml.exceptions.SAMLException;
 import org.pac4j.saml.util.Configuration;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
@@ -113,21 +113,25 @@ public class SAML2MetadataGenerationTests {
     }
 
     @Test
-    public void signsStoredMetadataForPublicationWithoutReplacingItsEndpoints(@TempDir final Path directory) throws Exception {
-        val configuration = configuration(directory);
-        new SAML2ServiceProviderMetadataResolver(configuration);
-        configuration.setCallbackUrl("https://sp.example.org/second");
-        new SAML2ServiceProviderMetadataResolver(configuration);
+    public void publishesTheCurrentConfigurationWhenTheMetadataFileExists(@TempDir final Path directory) throws Exception {
+        new SAML2ServiceProviderMetadataResolver(configuration(directory));
         val file = directory.resolve("metadata.xml");
-        val original = Files.readString(file);
+        val stored = Files.readString(file);
 
-        configuration.setSignMetadata(true);
-        val resolver = new SAML2ServiceProviderMetadataResolver(configuration);
-        val xml = resolver.getMetadata();
+        // the application restarts with a new certificate and other options
+        val configuration = configuration(directory);
+        configuration.getKeystore().setResource(new FileSystemResource(directory.resolve("renewed.jks")));
+        configuration.setAuthnRequestSigned(true).setWantsAssertionsSigned(true).setSignMetadata(true).reinit();
+        val xml = new SAML2ServiceProviderMetadataResolver(configuration).getMetadata();
+
         verifySignature(configuration, xml);
-        val descriptor = (EntityDescriptor) Configuration.deserializeSamlObject(xml).orElseThrow();
-        assertEquals(2, sp(descriptor).getAssertionConsumerServices().size());
-        assertEquals(original, Files.readString(file));
+        val descriptor = sp((EntityDescriptor) Configuration.deserializeSamlObject(xml).orElseThrow());
+        val publishedKey = KeyInfoSupport.getCertificates(descriptor.getKeyDescriptors().getFirst().getKeyInfo()).getFirst().getPublicKey();
+        assertAll(
+            () -> assertEquals(configuration.getCredentialProvider().getCredential().getPublicKey(), publishedKey),
+            () -> assertTrue(descriptor.isAuthnRequestsSigned()),
+            () -> assertTrue(descriptor.getWantAssertionsSigned()),
+            () -> assertEquals(stored, Files.readString(file)));
     }
 
     @ParameterizedTest
@@ -183,13 +187,13 @@ public class SAML2MetadataGenerationTests {
     }
 
     @Test
-    public void publishesTheMergedEndpoints(@TempDir final Path directory) throws Exception {
+    public void mergesTheNewCallbackIntoTheStoredMetadata(@TempDir final Path directory) {
         val configuration = configuration(directory);
         configuration.setCallbackUrl("https://sp.example.org/first");
         new SAML2ServiceProviderMetadataResolver(configuration);
         configuration.setCallbackUrl("https://sp.example.org/second");
         val resolver = new SAML2ServiceProviderMetadataResolver(configuration);
-        val descriptor = (EntityDescriptor) Configuration.deserializeSamlObject(resolver.getMetadata()).orElseThrow();
+        val descriptor = (EntityDescriptor) resolver.getEntityDescriptorElement();
         assertEquals(1, sp(descriptor).getAssertionConsumerServices().stream().filter(acs -> Boolean.TRUE.equals(acs.isDefault())).count());
         assertEquals(List.of("https://sp.example.org/first", "https://sp.example.org/second"),
             sp(descriptor).getAssertionConsumerServices().stream().map(service -> service.getLocation()).toList());
@@ -210,8 +214,7 @@ public class SAML2MetadataGenerationTests {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    public void onlyRejectsChangesToSignedMetadataWhenSigningIsDisabled(final boolean signGroup, @TempDir final Path directory)
-        throws Exception {
+    public void mergesIntoMetadataSignedByAThirdParty(final boolean signGroup, @TempDir final Path directory) throws Exception {
         val configuration = configuration(directory);
         val entity = configuration.toMetadataGenerator().buildEntityDescriptor();
         val group = new EntitiesDescriptorBuilder().buildObject();
@@ -224,13 +227,15 @@ public class SAML2MetadataGenerationTests {
         val signedXml = SerializeSupport.nodeToString(root.getDOM());
         Files.writeString(file, signedXml);
 
-        assertDoesNotThrow(() -> new SAML2ServiceProviderMetadataResolver(configuration));
+        new SAML2ServiceProviderMetadataResolver(configuration);
         assertEquals(signedXml, Files.readString(file));
 
         configuration.setCallbackUrl("https://sp.example.org/new-callback");
-        val error = assertThrows(SAMLException.class, () -> new SAML2ServiceProviderMetadataResolver(configuration));
-        assertTrue(error.getCause().getMessage().contains("signMetadata=false"));
-        assertEquals(signedXml, Files.readString(file));
+        new SAML2ServiceProviderMetadataResolver(configuration);
+        val merged = (EntityDescriptor) Configuration.deserializeSamlObject(Files.readString(file)).orElseThrow();
+        assertNull(merged.getSignature());
+        assertEquals(List.of("https://sp.example.org/callback", "https://sp.example.org/new-callback"),
+            sp(merged).getAssertionConsumerServices().stream().map(service -> service.getLocation()).toList());
     }
 
     @Test

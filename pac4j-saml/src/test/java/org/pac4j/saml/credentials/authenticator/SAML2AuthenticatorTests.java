@@ -76,6 +76,19 @@ public class SAML2AuthenticatorTests {
     }
 
     @Test
+    public void usesTheIdentifierSentTwiceWithTheSameValue() {
+        val credentials = createCredentialsForTest(false, false);
+        credentials.setAttributes(List.of(
+            new SAMLAttribute().setName("mail").setAttributeValues(List.of("alice@example.org")),
+            new SAMLAttribute().setName("urn:oid:0.9.2342.19200300.100.1.3").setFriendlyName("mail")
+                .setAttributeValues(List.of("alice@example.org"))));
+        val authenticator = new SAML2Authenticator(null, null, "mail");
+        authenticator.init();
+        authenticator.buildProfile(credentials);
+        assertEquals("alice@example.org", credentials.getUserProfile().getId());
+    }
+
+    @Test
     public void usesTheSingleIdentifierSelectedByFriendlyName() {
         val credentials = createCredentialsForTest(false, false);
         val authenticator = new SAML2Authenticator(null, null, "givenName");
