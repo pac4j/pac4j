@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.Credentials;
+import org.pac4j.core.profile.ProfileHelper;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.store.GuavaStore;
 import org.pac4j.core.store.Store;
@@ -81,12 +82,13 @@ public class LocalCachingProfileCreator extends InitializableObject implements P
             val profile = delegate.create(ctx, credentials);
             if (profile.isPresent()) {
                 LOGGER.debug("Caching credential. Using profile {}...", profile.get());
-                store.set(credentials, profile.get());
+                // each request changes its profile (client name, roles...): it only works on a copy of the cached one
+                store.set(credentials, ProfileHelper.copy(profile.get()));
             }
             return profile;
         } else {
             LOGGER.debug("Found cached credential. Using cached profile {}...", optProfile.get());
-            return optProfile;
+            return optProfile.map(ProfileHelper::copy);
         }
     }
 

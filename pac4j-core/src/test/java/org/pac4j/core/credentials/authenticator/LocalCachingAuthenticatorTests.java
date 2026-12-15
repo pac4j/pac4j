@@ -117,8 +117,23 @@ public class LocalCachingAuthenticatorTests {
         val second = authenticator.validate(null, new TokenCredentials("token")).orElseThrow();
 
         assertNotSame(first, second);
-        assertSame(first.getUserProfile(), second.getUserProfile());
+        assertEquals(first.getUserProfile(), second.getUserProfile());
         assertFalse(authenticator.isCached(new TokenCredentials("other")));
+    }
+
+    @Test
+    public void keepsTheChangesMadeByARequestOutOfTheCachedProfile() {
+        val authenticator = new LocalCachingAuthenticator(delegate, 10, 1, TimeUnit.MINUTES);
+
+        for (var request = 1; request <= 3; request++) {
+            val profile = authenticator.validate(null, new UsernamePasswordCredentials("a", "a")).orElseThrow().getUserProfile();
+            assertEquals("a", profile.getId());
+            assertNull(profile.getClientName());
+            assertTrue(profile.getRoles().isEmpty());
+
+            profile.setClientName("client");
+            profile.addRole("role");
+        }
     }
 
     @Test

@@ -9,6 +9,7 @@ import lombok.val;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.TokenCredentials;
+import org.pac4j.core.profile.ProfileHelper;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.store.GuavaStore;
 import org.pac4j.core.store.Store;
@@ -78,7 +79,7 @@ public class LocalCachingAuthenticator extends InitializableObject implements Au
 
         val optProfile = this.store.get(credentials);
         if (optProfile.isPresent()) {
-            credentials.setUserProfile(optProfile.get());
+            credentials.setUserProfile(ProfileHelper.copy(optProfile.get()));
             LOGGER.debug("Found cached credential. Using cached profile {}...", optProfile.get());
             return Optional.of(credentials);
         }
@@ -90,7 +91,8 @@ public class LocalCachingAuthenticator extends InitializableObject implements Au
             .map(Credentials::getUserProfile)
             .ifPresent(profile -> {
                 LOGGER.debug("Caching credential. Using profile {}...", profile);
-                store.set(credentials, profile);
+                // each request changes its profile (client name, roles...): it only works on a copy of the cached one
+                store.set(credentials, ProfileHelper.copy(profile));
             });
         return result;
     }

@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 @EqualsAndHashCode
 @ToString
 @Accessors(chain = true)
-public class BasicUserProfile implements UserProfile, Externalizable {
+public class BasicUserProfile implements UserProfile, Externalizable, Cloneable {
 
     @Serial
     private static final long serialVersionUID = 9020114478664816338L;
@@ -395,6 +395,21 @@ public class BasicUserProfile implements UserProfile, Externalizable {
         this.roles = new LinkedHashSet<>((Set<String>) in.readObject());
         this.clientName = (String) in.readObject();
         this.linkedId = (String) in.readObject();
+    }
+
+    /**
+     * Copy this profile with its own roles and attributes. See {@link ProfileHelper#copy(UserProfile)}.
+     *
+     * @return the copy
+     */
+    @Override
+    @SneakyThrows(CloneNotSupportedException.class)
+    protected BasicUserProfile clone() {
+        val copy = (BasicUserProfile) super.clone();
+        copy.attributes = new HashMap<>(attributes);
+        copy.authenticationAttributes = new HashMap<>(authenticationAttributes);
+        copy.roles = new LinkedHashSet<>(roles);
+        return copy;
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.pac4j.core.profile;
 
+import lombok.RequiredArgsConstructor;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.util.Pac4jConstants;
@@ -7,8 +8,10 @@ import org.pac4j.test.util.TestsConstants;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 
 /**
  * Tests {@link ProfileHelper}.
@@ -17,6 +20,12 @@ import static org.junit.jupiter.api.Assertions.*;
  * @since 1.9.0
  */
 public final class ProfileHelperTests implements TestsConstants {
+
+    @RequiredArgsConstructor
+    private static final class CustomProfile extends CommonProfile {
+
+        private final String customField;
+    }
 
     @Test
     public void testIsTypedIdOf() {
@@ -34,6 +43,43 @@ public final class ProfileHelperTests implements TestsConstants {
         profile.addAttribute(NAME, VALUE);
         val profile2 = ProfileHelper.buildUserProfileByClassCompleteName(CommonProfile.class.getName());
         assertNotNull(profile2);
+    }
+
+    @Test
+    public void testCopyHasItsOwnState() {
+        val profile = new CommonProfile();
+        profile.setId(ID);
+        profile.setClientName(NAME);
+        profile.addAttribute(NAME, VALUE);
+        profile.addAuthenticationAttribute(NAME, VALUE);
+        profile.addRole(ROLE);
+
+        val copy = (CommonProfile) ProfileHelper.copy(profile);
+        assertNotSame(profile, copy);
+        assertEquals(profile, copy);
+
+        copy.setClientName(VALUE);
+        copy.removeAttribute(NAME);
+        copy.removeAuthenticationAttribute(NAME);
+        copy.addRole(VALUE);
+        assertEquals(NAME, profile.getClientName());
+        assertEquals(VALUE, profile.getAttribute(NAME));
+        assertEquals(VALUE, profile.getAuthenticationAttribute(NAME));
+        assertEquals(Set.of(ROLE), profile.getRoles());
+    }
+
+    @Test
+    public void testCopyKeepsTheFieldsOfACustomProfile() {
+        val profile = new CustomProfile(VALUE);
+
+        assertEquals(VALUE, ((CustomProfile) ProfileHelper.copy(profile)).customField);
+    }
+
+    @Test
+    public void testCopyReturnsAnotherKindOfProfileAsItIs() {
+        val profile = mock(UserProfile.class);
+
+        assertSame(profile, ProfileHelper.copy(profile));
     }
 
     @Test

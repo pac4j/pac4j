@@ -109,4 +109,19 @@ public class LocalCachingProfileCreatorTests {
             assertEquals(badge, creator.create(ctx, validated).orElseThrow().getId());
         }
     }
+
+    @Test
+    public void testChangesMadeByARequestAreKeptOutOfTheCachedProfile() {
+        val creator = new LocalCachingProfileCreator(SimpleProfileCreator.INSTANCE, 10, 1, TimeUnit.MINUTES);
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+
+        for (var request = 1; request <= 3; request++) {
+            val profile = creator.create(ctx, new TokenCredentials("token")).orElseThrow();
+            assertNull(profile.getClientName());
+            assertTrue(profile.getRoles().isEmpty());
+
+            profile.setClientName("client");
+            profile.addRole("role");
+        }
+    }
 }

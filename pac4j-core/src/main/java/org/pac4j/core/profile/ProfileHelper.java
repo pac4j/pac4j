@@ -63,6 +63,16 @@ public final class ProfileHelper {
     }
 
     /**
+     * Copy a profile, so that its client name, roles and attributes can be changed without altering the original.
+     *
+     * @param profile the profile to copy
+     * @return the copy, or the same profile if it does not inherit from {@link BasicUserProfile}
+     */
+    public static UserProfile copy(final UserProfile profile) {
+        return profile instanceof BasicUserProfile basicProfile ? basicProfile.clone() : profile;
+    }
+
+    /**
      * Flat the list of profiles into a single optional profile (skip any anonymous profile unless it's the only one).
      *
      * @param profiles the list of profiles
