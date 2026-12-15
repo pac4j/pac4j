@@ -341,6 +341,9 @@ public class SdJwtVcVerifier extends AbstractCredentialVerifier {
         val request = JSONObjectUtils.parse(transaction.getRequestParameters());
         val nonce = JSONObjectUtils.getString(request, NONCE);
         val claims = proof.getJWTClaimsSet();
+        // exp and nbf, no longer checked by EUDI: the proof must be "a valid JWT in all other respects"
+        // https://www.rfc-editor.org/rfc/rfc9901.html#section-7.3
+        new DefaultJWTClaimsVerifier<>(new JWTClaimsSet.Builder().build(), Set.of()).verify(claims, null);
         if (nonce == null || nonce.isBlank() || !nonce.equals(transaction.getNonce()) || !nonce.equals(claims.getStringClaim(NONCE))) {
             throw new OpenId4VpException("the SD-JWT VC holder proof nonce does not match the saved request");
         }

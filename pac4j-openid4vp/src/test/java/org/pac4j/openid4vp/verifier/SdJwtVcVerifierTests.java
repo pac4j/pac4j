@@ -845,6 +845,17 @@ class SdJwtVcVerifierTests {
     }
 
     @Test
+    void rejectsExpiredProofAndFutureNotBefore() throws Exception {
+        proofClaims.put("exp", Instant.now().minusSeconds(120).getEpochSecond());
+        val expired = presentation();
+        assertThrows(OpenId4VpException.class, () -> verify(expired));
+        proofClaims.remove("exp");
+        proofClaims.put("nbf", Instant.now().plusSeconds(120).getEpochSecond());
+        val future = presentation();
+        assertThrows(OpenId4VpException.class, () -> verify(future));
+    }
+
+    @Test
     void rejectsExpiredCredentialAndFutureNotBefore() throws Exception {
         issuerClaims.put("exp", Instant.now().minusSeconds(120).getEpochSecond());
         val expired = presentation();
