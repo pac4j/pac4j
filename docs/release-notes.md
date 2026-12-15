@@ -20,6 +20,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - Removed `WindowsLiveClient` and its profile classes from `pac4j-oauth` because Microsoft retired the Live Connect API.
 - Removed `YahooClient` and its profile classes from `pac4j-oauth` because Yahoo retired the Social Directory API.
 - In custom subclasses of `OidcOpMetadataResolver`, override `createTokenValidator(OIDCProviderMetadata metadata)` and use the supplied metadata to build the validator.
+- Removed the shared `INSTANCE` constants of `AnonymousClient`, `AnonymousCredentials` and `AnonymousProfile`. Use their constructors instead. The credentials and the profile are now created for each request, so that roles and attributes are never shared between anonymous users.
 - Removed `Config.withClients(Clients)`. Use `new Config(clients)` to create a configuration or `config.setClients(clients)` to update an existing one.
 - Removed the `with…` copy methods from `OAuth20Configuration` and its provider-specific subclasses. Use the corresponding setters on the existing instance, for example `config.setWithState(true)` or `facebookConfig.setLimit(50)`.
 - Removed the `with…` copy methods from `OidcConfiguration`, `AppleOidcConfiguration`, `AzureAd2OidcConfiguration` and `KeycloakOidcConfiguration`. Use the corresponding setters on the existing instance, for example `azureConfig.setTenant(tenant)`.
