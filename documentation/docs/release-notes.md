@@ -17,7 +17,6 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - With OpenID Federation, client authentication JWTs now use the provider issuer as their sole audience.
 - SAML authentication requests now ask for the response at the callback URL, even if your service provider metadata file declares another URL. Use `SAML2Configuration.setAssertionConsumerServiceUrl(...)` to keep the declared one.
 - SAML identity provider metadata are now downloaded through the JVM proxy (`http.proxyHost` or `https.proxyHost`) when one is defined. If this proxy cannot reach the identity provider, add its host to `http.nonProxyHosts`.
-- The parameters of the CAS login and logout URLs are now inserted before the fragment. A login page with a route after the `#` (like `https://sso/#/login`) must read `service` from the query string of the page instead of its route.
 - With the `GenericOAuth20Client`, an attribute mapped to a path is now left out when this path is missing from the response. It no longer takes the value of the property with the same name.
 - `QQClient` now rejects the login when the QQ profile API returns an error.
 - `toString()` now only returns the identifier and the client name of an OAuth or OpenID Connect profile. Use `getAttributes()` and `getRoles()` to display the other data.

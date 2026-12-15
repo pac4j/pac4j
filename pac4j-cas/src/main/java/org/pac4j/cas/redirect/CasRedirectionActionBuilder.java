@@ -1,7 +1,6 @@
 package org.pac4j.cas.redirect;
 
 import lombok.val;
-import org.apache.commons.lang3.StringUtils;
 import org.apereo.cas.client.Protocol;
 import org.apereo.cas.client.util.CommonUtils;
 import org.pac4j.cas.client.CasClient;
@@ -86,8 +85,7 @@ public class CasRedirectionActionBuilder implements RedirectionActionBuilder {
      */
     public static String constructRedirectUrl(final String casServerLoginUrl, final String serviceParameterName,
                                               final String serviceUrl, final boolean renew, final boolean gateway, final String method) {
-        val loginUrl = StringUtils.substringBefore(casServerLoginUrl, '#');
-        val fragment = casServerLoginUrl.substring(loginUrl.length());
-        return CommonUtils.constructRedirectUrl(loginUrl, serviceParameterName, serviceUrl, renew, gateway, method) + fragment;
+        // at the end, even after a '#': a login page with a hash route (https://sso/#/login) only reads the parameters of its route
+        return CommonUtils.constructRedirectUrl(casServerLoginUrl, serviceParameterName, serviceUrl, renew, gateway, method);
     }
 }
