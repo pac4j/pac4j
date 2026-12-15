@@ -51,12 +51,11 @@ public class AzureAd2OidcConfiguration extends OidcConfiguration {
         return resolver;
     }
 
+    /**
+     * Always built from the tenant, which restricts who can log in: a configured discovery URI is ignored.
+     */
     @Override
     public String getDiscoveryURI() {
-        val configuredURI = super.getDiscoveryURI();
-        if (StringUtils.isNotBlank(configuredURI)) {
-            return configuredURI;
-        }
         return "https://login.microsoftonline.com/" + getTenant() + "/v2.0/.well-known/openid-configuration";
     }
 

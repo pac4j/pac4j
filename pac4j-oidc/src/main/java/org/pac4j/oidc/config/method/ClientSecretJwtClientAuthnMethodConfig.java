@@ -15,23 +15,13 @@ import java.net.URI;
 @Getter
 @Setter
 @NoArgsConstructor
+@AllArgsConstructor
 @ToString
 @Accessors(chain = true)
 public class ClientSecretJwtClientAuthnMethodConfig {
 
-    /** @deprecated The JWT audience is always the provider issuer. */
-    @Deprecated
+    /** The audience of the JWT. By default: the token endpoint of the provider, or its issuer with OpenID Federation. */
     private URI audience;
 
     private JWSAlgorithm jwsAlgorithm = JWSAlgorithm.HS256;
-
-    /**
-     * @deprecated Use the no-argument constructor and {@code setJwsAlgorithm(...)}.
-     * The provider issuer supplies the JWT audience.
-     */
-    @Deprecated
-    public ClientSecretJwtClientAuthnMethodConfig(final URI audience, final JWSAlgorithm jwsAlgorithm) {
-        this.audience = audience;
-        this.jwsAlgorithm = jwsAlgorithm;
-    }
 }

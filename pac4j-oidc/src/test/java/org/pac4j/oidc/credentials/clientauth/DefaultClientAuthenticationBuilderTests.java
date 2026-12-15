@@ -195,15 +195,16 @@ public final class DefaultClientAuthenticationBuilderTests {
         assertEquals("clientSecretJwtConfig.getJwsAlgorithm() cannot be null", e.getMessage());
     }
 
-    @Test
-    @SuppressWarnings("deprecation")
-    public void testLegacyAudienceCannotOverrideIssuerForClientSecretJwt() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    public void testAudienceOfClientSecretJwt(final boolean configured) throws Exception {
         val configuration = new OidcConfiguration();
         configuration.setClientId("myClient");
         configuration.setSecret("12345678901234567890123456789012");
         configuration.setClientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_JWT);
+        val audience = URI.create(configured ? "https://op.example.org" : "https://op.example.org/token");
         configuration.setClientSecretJwtClientAuthnMethodConfig(
-            new ClientSecretJwtClientAuthnMethodConfig(URI.create("https://op.example.org/token"), JWSAlgorithm.HS256));
+            new ClientSecretJwtClientAuthnMethodConfig(configured ? audience : null, JWSAlgorithm.HS256));
 
         val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_JWT);
 
@@ -212,14 +213,13 @@ public final class DefaultClientAuthenticationBuilderTests {
 
         val first = assertInstanceOf(ClientSecretJWT.class, builder.getClientAuthentication()).getJWTAuthenticationClaimsSet();
         val second = assertInstanceOf(ClientSecretJWT.class, builder.getClientAuthentication()).getJWTAuthenticationClaimsSet();
-        val expectedAudience = List.of(new Audience(metadata.getIssuer().getValue()));
+        val expectedAudience = List.of(new Audience(audience));
         assertEquals(expectedAudience, first.getAudience());
         assertEquals(expectedAudience, second.getAudience());
         assertNotEquals(first.getJWTID(), second.getJWTID());
     }
 
     @Test
-    @SuppressWarnings("deprecation")
     public void testGetClientAuthnRenewsExpiredPrivateKeyJwtWhenEnabled(@TempDir Path tempDir) throws Exception {
         val configuration = new OidcConfiguration();
         configuration.setClientId("myClient");
@@ -253,6 +253,6 @@ public final class DefaultClientAuthenticationBuilderTests {
         val jwtId2 = ((PrivateKeyJWT) auth2).getJWTAuthenticationClaimsSet().getJWTID().toString();
         assertNotEquals(jwtId1, jwtId2);
         val renewedClaims = ((PrivateKeyJWT) auth2).getJWTAuthenticationClaimsSet();
-        assertEquals(List.of(new Audience(metadata.getIssuer().getValue())), renewedClaims.getAudience());
+        assertEquals(List.of(new Audience(parEndpoint)), renewedClaims.getAudience());
     }
 }

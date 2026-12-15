@@ -16,7 +16,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.http.interceptor.HttpInterceptor;
-import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.oidc.client.OidcClient;
 import org.pac4j.oidc.exceptions.OidcConfigurationException;
 import org.pac4j.oidc.metadata.IOidcOpMetadataResolver;
@@ -200,8 +199,13 @@ public class OidcConfigurationTests implements TestsConstants {
               "id_token_signing_alg_values_supported": ["RS256"]
             }
             """);
-        val azure = new AzureAd2OidcConfiguration();
-        azure.setDiscoveryURI(metadata.toString()).setClientId(KEY).setOidcClient(mock(OidcClient.class));
+        val azure = new AzureAd2OidcConfiguration() {
+            @Override
+            public String getDiscoveryURI() {
+                return metadata.toString();
+            }
+        };
+        azure.setClientId(KEY).setOidcClient(mock(OidcClient.class));
         azure.init();
         val resolver = azure.getOpMetadataResolver();
         assertNotNull(resolver.getTokenValidator());
@@ -262,15 +266,10 @@ public class OidcConfigurationTests implements TestsConstants {
     }
 
     @Test
-    void testAzureDiscoveryFallsBackToTenantForBlankUris() {
+    void testAzureDiscoveryAlwaysUsesTheTenant() {
         val azure = new AzureAd2OidcConfiguration("example");
-        val expected = "https://login.microsoftonline.com/example/v2.0/.well-known/openid-configuration";
-        azure.setDiscoveryURI(Pac4jConstants.EMPTY_STRING);
-        assertEquals(expected, azure.getDiscoveryURI());
-        azure.setDiscoveryURI("  ");
-        assertEquals(expected, azure.getDiscoveryURI());
-        azure.setDiscoveryURI("https://op.example.org/discovery");
-        assertEquals("https://op.example.org/discovery", azure.getDiscoveryURI());
+        azure.setDiscoveryURI("https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration");
+        assertEquals("https://login.microsoftonline.com/example/v2.0/.well-known/openid-configuration", azure.getDiscoveryURI());
     }
 
     @Test

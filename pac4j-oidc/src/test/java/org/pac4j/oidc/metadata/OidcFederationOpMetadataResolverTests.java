@@ -7,6 +7,8 @@ import com.nimbusds.jose.util.ResourceRetriever;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
 import com.nimbusds.oauth2.sdk.auth.ClientSecretBasic;
+import com.nimbusds.oauth2.sdk.auth.PrivateKeyJWT;
+import com.nimbusds.oauth2.sdk.id.Audience;
 import com.nimbusds.openid.connect.sdk.federation.registration.ClientRegistrationType;
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata;
 import lombok.val;
@@ -14,8 +16,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
+import org.pac4j.core.config.properties.JwksProperties;
 import org.pac4j.core.util.JwkHelper;
 import org.pac4j.oidc.config.OidcConfiguration;
+import org.pac4j.oidc.config.method.PrivateKeyJwtClientAuthnMethodConfig;
 import org.pac4j.oidc.exceptions.OidcException;
 import org.pac4j.oidc.exceptions.OidcUnsupportedClientAuthMethodException;
 import org.pac4j.oidc.federation.entity.EntityConfigurationGenerator;
@@ -102,6 +106,32 @@ public final class OidcFederationOpMetadataResolverTests {
         val parEndpointAuth = resolver.getClientAuthenticationPAREndpoint();
         assertNotNull(parEndpointAuth);
         assertTrue(parEndpointAuth instanceof ClientSecretBasic);
+    }
+
+    @Test
+    public void shouldUseTheProviderIssuerAsTheAudienceOfClientJwts() throws Exception {
+        configuration.setClientAuthenticationMethod(ClientAuthenticationMethod.PRIVATE_KEY_JWT);
+        configuration.setPrivateKeyJwtClientAuthnMethodConfig(
+            new PrivateKeyJwtClientAuthnMethodConfig(new JwksProperties(tmp.resolve("client.jwks").toString())));
+        val metadata = OIDCProviderMetadata.parse(METADATA_CLIENT_SECRET_BASIC);
+        metadata.setTokenEndpointAuthMethods(List.of(ClientAuthenticationMethod.PRIVATE_KEY_JWT));
+        val resolver = new OidcFederationOpMetadataResolver(configuration) {
+            @Override
+            protected FederationChainResolver.ResolutionResult resolveMetadata() {
+                return new FederationChainResolver.ResolutionResult(metadata, new JWKSet(), null, Instant.now().plusSeconds(180));
+            }
+
+            @Override
+            protected TokenValidator createTokenValidator(final OIDCProviderMetadata providerMetadata) {
+                return mockedTokenValidator;
+            }
+        };
+        resolver.load();
+
+        for (val authentication : List.of(resolver.getClientAuthenticationTokenEndpoint(), resolver.getClientAuthenticationPAREndpoint())) {
+            val claims = assertInstanceOf(PrivateKeyJWT.class, authentication).getJWTAuthenticationClaimsSet();
+            assertEquals(List.of(new Audience("https://op.example.org")), claims.getAudience());
+        }
     }
 
     @Test

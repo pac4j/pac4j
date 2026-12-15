@@ -17,6 +17,7 @@ import org.pac4j.oidc.metadata.chain.FederationChainResolver;
 import org.pac4j.oidc.metadata.registration.FederationClientRegister;
 import org.pac4j.oidc.profile.creator.TokenValidator;
 
+import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -109,9 +110,11 @@ public class OidcFederationOpMetadataResolver extends InitializableObject implem
         val result = checkResultExpired(resolveMetadata());
         registerClient(result);
         val metadata = result.metadata();
-        val tokenAuth = new DefaultClientAuthenticationBuilder(configuration, metadata);
+        // OpenID Federation 1.0, section 12.1.1.2: the sole audience of a client JWT is the entity identifier of the provider
+        val audience = URI.create(metadata.getIssuer().getValue());
+        val tokenAuth = new DefaultClientAuthenticationBuilder(configuration, metadata, audience);
         tokenAuth.buildClientAuthentication();
-        val parAuth = new DefaultClientAuthenticationBuilder(configuration, metadata);
+        val parAuth = new DefaultClientAuthenticationBuilder(configuration, metadata, audience);
         parAuth.buildClientAuthentication();
         val validator = createTokenValidator(metadata);
 

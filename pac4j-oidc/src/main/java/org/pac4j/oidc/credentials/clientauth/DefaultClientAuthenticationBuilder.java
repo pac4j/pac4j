@@ -49,16 +49,19 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
 
     private final OIDCProviderMetadata metadata;
 
+    private final URI audience;
+
     private final AtomicReference<ClientAuthentication> clientAuthenticationRef = new AtomicReference<>();
 
     /**
-     * @deprecated Use {@link #DefaultClientAuthenticationBuilder(OidcConfiguration, OIDCProviderMetadata)}.
-     * The provider issuer supplies the JWT audience.
+     * Uses the token endpoint as the audience of the JWTs: RFC 10070, section 4 requires the issuer,
+     * but some providers only accept their token endpoint.
+     *
+     * @param configuration the OIDC configuration
+     * @param metadata the provider metadata
      */
-    @Deprecated
-    public DefaultClientAuthenticationBuilder(final OidcConfiguration configuration, final OIDCProviderMetadata metadata,
-                                              final URI audience) {
-        this(configuration, metadata);
+    public DefaultClientAuthenticationBuilder(final OidcConfiguration configuration, final OIDCProviderMetadata metadata) {
+        this(configuration, metadata, metadata.getTokenEndpointURI());
     }
 
     @Override
@@ -146,8 +149,9 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
             val jwsAlgo = clientSecretJwtConfig.getJwsAlgorithm();
             assertNotNull("clientSecretJwtConfig.getJwsAlgorithm()", jwsAlgo);
             val clientSecret = new Secret(secret);
+            val configuredAudience = clientSecretJwtConfig.getAudience();
             try {
-                return new ClientSecretJWT(clientId, clientAssertionAudience(), jwsAlgo, clientSecret);
+                return new ClientSecretJWT(clientId, configuredAudience == null ? audience : configuredAudience, jwsAlgo, clientSecret);
             } catch (final JOSEException e) {
                 throw new OidcException("Cannot instantiate client secret JWT client authentication method", e);
             }
@@ -170,11 +174,6 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
         } else {
             throw new OidcUnsupportedClientAuthMethodException("Unsupported client authentication method: " + chosenMethod);
         }
-    }
-
-    private URI clientAssertionAudience() {
-        // RFC 10070, sections 4 and 5: the authorization server's issuer is the sole audience at both the token and PAR endpoints.
-        return URI.create(metadata.getIssuer().getValue());
     }
 
     private ClientAuthenticationMethod getPreferredAuthenticationMethod(OidcConfiguration config) {
@@ -246,7 +245,7 @@ public class DefaultClientAuthenticationBuilder implements ClientAuthenticationB
                                               final String keyID,
                                               final long keyValidity) throws JOSEException {
 
-        var aud = new Audience(clientAssertionAudience());
+        var aud = new Audience(audience);
         var expirationDate = new Date(new Date().getTime() + keyValidity * 1000L);
         var claimSet = new JWTAuthenticationClaimsSet(clientID, aud.toSingleAudienceList(), expirationDate, null, new Date(), new JWTID());
 

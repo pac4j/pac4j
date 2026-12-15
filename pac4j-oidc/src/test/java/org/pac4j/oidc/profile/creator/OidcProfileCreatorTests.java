@@ -162,29 +162,29 @@ public class OidcProfileCreatorTests implements TestsConstants {
     }
 
     @Test
-    public void shouldKeepClaimPrecedenceAfterMapping() throws Exception {
+    public void shouldApplyTheMappingEvenIfTheAttributeAlreadyExists() throws Exception {
         when(configuration.isCallUserInfoEndpoint()).thenReturn(true);
-        when(configuration.isIncludeAccessTokenClaimsInProfile()).thenReturn(true);
-        when(configuration.getMappedClaims()).thenReturn(Map.of("name", "displayName", "nickname", "alias"));
+        when(configuration.getMappedClaims()).thenReturn(Map.of("upn", "email"));
         when(metadata.getUserInfoEndpointURI()).thenReturn(java.net.URI.create("https://op.example/userinfo"));
-        val response = new UserInfoSuccessResponse(UserInfo.parse("{\"sub\":\"pac4j\",\"name\":\"UserInfo name\"}")).toHTTPResponse();
-        when(configuration.send(any(), any())).thenReturn(response);
-        val credentials = new OidcCredentials();
+        val userInfo = UserInfo.parse("""
+            {"sub":"pac4j","email":"alice@example.org","name":"UserInfo name"}
+            """);
+        when(configuration.send(any(), any())).thenReturn(new UserInfoSuccessResponse(userInfo).toHTTPResponse());
         val idClaims = new JWTClaimsSet.Builder(idTokenClaims.toJWTClaimsSet())
-            .claim("name", "ID name").claim("nickname", "ID nickname").build();
+            .claim("upn", "alice@corp.example.org").claim("name", "ID name").build();
+        val credentials = new OidcCredentials();
         credentials.setIdToken(new PlainJWT(idClaims).serialize());
-        val accessClaims = new JWTClaimsSet.Builder(idTokenClaims.toJWTClaimsSet()).claim("nickname", "access nickname").build();
-        credentials.setAccessTokenObject(new BearerAccessToken(new PlainJWT(accessClaims).serialize()));
+        credentials.setAccessTokenObject(new BearerAccessToken("access-token"));
 
         val creator = new OidcProfileCreator(configuration, new OidcClient(configuration));
         val profile = creator.create(new CallContext(MockWebContext.create(), new MockSessionStore()), credentials).orElseThrow();
         assertAll(
-            () -> assertEquals("UserInfo name", profile.getAttribute("displayName")),
-            () -> assertEquals("ID nickname", profile.getAttribute("alias")));
+            () -> assertEquals("alice@corp.example.org", profile.getAttribute("email")),
+            () -> assertEquals("UserInfo name", profile.getAttribute("name")));
     }
 
     @Test
-    public void shouldMergeMappedListsOnlyWithinTheHighestPrioritySource() throws Exception {
+    public void shouldMergeTheListsMappedToTheSameAttribute() throws Exception {
         when(configuration.isCallUserInfoEndpoint()).thenReturn(true);
         when(configuration.isIncludeAccessTokenClaimsInProfile()).thenReturn(true);
         when(configuration.getMappedClaims()).thenReturn(Map.of(
@@ -209,12 +209,14 @@ public class OidcProfileCreatorTests implements TestsConstants {
 
         val creator = new OidcProfileCreator(configuration, new OidcClient(configuration));
         val profile = creator.create(new CallContext(MockWebContext.create(), new MockSessionStore()), credentials).orElseThrow();
+        val cities = (Collection<?>) profile.getAttribute("cities");
         val teams = (Collection<?>) profile.getAttribute("teams");
         val languages = (Collection<?>) profile.getAttribute("languages");
         assertAll(
-            () -> assertEquals(List.of("Paris"), profile.getAttribute("cities")),
-            () -> assertEquals(3, teams.size()),
-            () -> assertTrue(teams.containsAll(List.of("A", "B", "C"))),
+            () -> assertEquals(3, cities.size()),
+            () -> assertTrue(cities.containsAll(List.of("Paris", "Lyon", "Nice"))),
+            () -> assertEquals(4, teams.size()),
+            () -> assertTrue(teams.containsAll(List.of("A", "B", "C", "D"))),
             () -> assertEquals(2, languages.size()),
             () -> assertTrue(languages.containsAll(List.of("fr", "en"))));
     }
