@@ -168,6 +168,38 @@ public final class ProfileManagerTests {
     }
 
     @Test
+    public void testGetProfileByTypeIgnoresTheOtherTypes() {
+        val typedProfile = new TypedProfile();
+        profiles.put(CLIENT1, profile1);
+        profiles.put(CLIENT2, typedProfile);
+        sessionStore.set(context, Pac4jConstants.USER_PROFILES, profiles);
+        assertSame(typedProfile, profileManager.getProfile(TypedProfile.class).orElseThrow());
+        assertSame(profile1, profileManager.getProfile(CommonProfile.class).orElseThrow());
+    }
+
+    @Test
+    public void testGetProfileByTypeIsEmptyWithoutProfileOfThisType() {
+        profiles.put(CLIENT1, profile1);
+        sessionStore.set(context, Pac4jConstants.USER_PROFILES, profiles);
+        assertTrue(profileManager.getProfile(TypedProfile.class).isEmpty());
+    }
+
+    @Test
+    public void testGetProfileByTypeIgnoresTheAnonymousProfileIfPossible() {
+        val anonymousProfile = new AnonymousProfile();
+        profiles.put("first", anonymousProfile);
+        sessionStore.set(context, Pac4jConstants.USER_PROFILES, profiles);
+        assertSame(anonymousProfile, profileManager.getProfile(CommonProfile.class).orElseThrow());
+
+        profiles.put(CLIENT1, profile1);
+        sessionStore.set(context, Pac4jConstants.USER_PROFILES, profiles);
+        assertSame(profile1, profileManager.getProfile(CommonProfile.class).orElseThrow());
+    }
+
+    private static final class TypedProfile extends CommonProfile {
+    }
+
+    @Test
     public void testGetOneExpiredProfileFromSession() {
         profile1 = Mockito.mock(CommonProfile.class);
         Mockito.when(profile1.getId()).thenReturn(ID1);

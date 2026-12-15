@@ -66,14 +66,15 @@ public class ProfileManager {
     }
 
     /**
-     * <p>getProfile.</p>
+     * Retrieve the first user profile of the given type if it exists, ignoring any {@link AnonymousProfile} if possible.
      *
-     * @param clazz a {@link Class} object
-     * @param <U> a U class
-     * @return a {@link Optional} object
+     * @param clazz the type of the user profile
+     * @param <U> the type of the user profile
+     * @return the user profile, or empty if there is no user profile of this type
      */
     public <U extends UserProfile> Optional<U> getProfile(final Class<U> clazz) {
-        return (Optional<U>) getProfile();
+        val matchingProfiles = retrieveAll(true).values().stream().filter(clazz::isInstance).map(clazz::cast).toList();
+        return ProfileHelper.flatIntoOneProfile(matchingProfiles);
     }
 
     /**
