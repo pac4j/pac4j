@@ -35,7 +35,9 @@ public class DefaultCsrfTokenGenerator implements CsrfTokenGenerator {
         String token = null;
 
         val optCurrentToken = sessionStore.get(context, Pac4jConstants.CSRF_TOKEN);
-        if (optCurrentToken.isPresent()) {
+        val expired = isExpired(context, sessionStore);
+        // an expired token must not be accepted as the previous one, as the expiration date is the one of the new token
+        if (optCurrentToken.isPresent() && !expired) {
             token = (String) optCurrentToken.get();
             LOGGER.debug("previous CSRF token: {}", token);
             sessionStore.set(context, Pac4jConstants.PREVIOUS_CSRF_TOKEN, token);
@@ -44,7 +46,7 @@ public class DefaultCsrfTokenGenerator implements CsrfTokenGenerator {
         }
 
         // without rotation, the current token must still be renewed once it has expired
-        if (optCurrentToken.isEmpty() || rotateTokens || isExpired(context, sessionStore)) {
+        if (optCurrentToken.isEmpty() || rotateTokens || expired) {
             token = CommonHelper.randomString(32);
             LOGGER.debug("generated CSRF token: {} for current URL: {}", token, context.getFullRequestURL());
             val expirationDate = new Date().getTime() + ttlInSeconds * 1000L;

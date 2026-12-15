@@ -70,7 +70,7 @@ public final class DefaultCsrfTokenGeneratorTests {
 
         assertNotEquals(token, newToken);
         assertEquals(newToken, sessionStore.get(context, Pac4jConstants.CSRF_TOKEN).orElse(null));
-        assertEquals(token, sessionStore.get(context, Pac4jConstants.PREVIOUS_CSRF_TOKEN).orElse(null));
+        assertTrue(sessionStore.get(context, Pac4jConstants.PREVIOUS_CSRF_TOKEN).isEmpty());
         final long expirationDate = (Long) sessionStore.get(context, Pac4jConstants.CSRF_TOKEN_EXPIRATION_DATE).orElse(null);
         assertTrue(expirationDate > new Date().getTime());
     }
@@ -89,6 +89,29 @@ public final class DefaultCsrfTokenGeneratorTests {
         postContext.addRequestParameter(Pac4jConstants.CSRF_TOKEN, token);
 
         assertTrue(new CsrfAuthorizer().isAuthorized(postContext, sessionStore, null));
+    }
+
+    @Test
+    public void testPostedTokenIsOnlyAcceptedBeforeItsExpiration() {
+        for (val rotate : new boolean[] {true, false}) {
+            assertTrue(isPostAuthorized(rotate, 60_000), "valid token, rotate: " + rotate);
+            assertFalse(isPostAuthorized(rotate, -60_000), "expired token, rotate: " + rotate);
+        }
+    }
+
+    private boolean isPostAuthorized(final boolean rotate, final long remainingTimeInMs) {
+        val generator = new DefaultCsrfTokenGenerator();
+        generator.setRotateTokens(rotate);
+        final SessionStore sessionStore = new MockSessionStore();
+        final WebContext formContext = MockWebContext.create();
+        val formToken = generator.get(formContext, sessionStore);
+        sessionStore.set(formContext, Pac4jConstants.CSRF_TOKEN_EXPIRATION_DATE, new Date().getTime() + remainingTimeInMs);
+
+        val postContext = MockWebContext.create().setRequestMethod(HttpConstants.HTTP_METHOD.POST.name());
+        postContext.addRequestParameter(Pac4jConstants.CSRF_TOKEN, formToken);
+        // the matcher generates a token before the authorizer checks the posted one
+        generator.get(postContext, sessionStore);
+        return new CsrfAuthorizer().isAuthorized(postContext, sessionStore, null);
     }
 
     private void internalTest(final DefaultCsrfTokenGenerator generator, final boolean rotate) {

@@ -11,7 +11,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - Updated to JDK21
 - Full code review with AI:
   - dead code is removed and Lombok syntax sugars are used as much as possible
-  - bug fixes across client reinitialization, callback and logout redirects, session renewal, profile serialization (including dates and other typed attributes), [profile loading after a direct authentication](security-filter.html#3-authentication-cases), [token caching](authenticators.html#1-dealing-with-performance-issues), rejection of blank usernames and passwords in `*ProfileService`, and malformed profile attributes (ignored instead of failing the login)
+  - bug fixes across client reinitialization, callback and logout redirects, session renewal, profile serialization (including dates and other typed attributes), [profile loading after a direct authentication](security-filter.html#3-authentication-cases), [token caching](authenticators.html#1-dealing-with-performance-issues), rejection of blank usernames and passwords in `*ProfileService`, malformed profile attributes (ignored instead of failing the login), and CSRF token expiration
   - security hardening across resource type detection, token and client secret redaction in logs, token and signature validation, JDBC parameter binding for SAML metadata, and permissions of the generated keystore and private key files (run `chmod 600` on the existing ones)
   - the test suite grew from 1,662 to 2,455 tests (+48%)
 - OIDC client authentication JWTs now use the provider issuer as their sole audience at the token and PAR endpoints (RFC 10070). The default builder ignores legacy audience settings.
