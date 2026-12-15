@@ -38,6 +38,10 @@ This can be done using the [`LocalCachingAuthenticator`](https://github.com/pac4
 LocalCachingAuthenticator authent = new LocalCachingAuthenticator(new JwtAuthenticator(secret), 10000, 15, TimeUnit.MINUTES);
 ```
 
+While a result is cached, the credentials are not validated again: a token which has expired or has been revoked in the meantime is still accepted until the end of the cache timeout (15 minutes in the example). Choose this timeout accordingly.
+
+The tokens identified as [DPoP](clients/dpop.html)-bound by the authenticator (like the `JwtAuthenticator` does) are not cached: they are validated for each request.
+
 By default, the `LocalCachingAuthenticator` uses Guava as its internal [`Store`](store.html) but you can provide your own store via the `setStore` method.
 
 <div class="warning"><i class="fa fa-exclamation-triangle fa-2x" aria-hidden="true"></i> Notice that this <code>LocalCachingAuthenticator</code> requires the additional <i>guava</i> dependency.</div>
