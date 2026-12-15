@@ -50,9 +50,8 @@ outside Maven Central:
 ### 1.2) Kotlin alignment
 
 **Align the Kotlin dependencies in your application's `dependencyManagement`, especially when you also use the
-[SD-JWT VC verifier](openid4vp-sd-jwt-vc-verifier.html).** The versions below match `pac4j-openid4vp`: Kotlin 2.4.21,
-Coroutines 1.11.0, Serialization 1.11.1-waltid-20260811 and Datetime 0.8.0-0.6.x-compat.
-The Serialization variant also requires the walt.id repository declared above:
+[SD-JWT VC verifier](openid4vp-sd-jwt-vc-verifier.html).** The versions below match `pac4j-openid4vp`: Kotlin 2.5.0,
+Coroutines 1.11.0, Serialization 1.13.0 and Datetime 0.8.0-0.6.x-compat:
 
 ```xml
 <dependencyManagement>
@@ -60,7 +59,7 @@ The Serialization variant also requires the walt.id repository declared above:
         <dependency>
             <groupId>org.jetbrains.kotlin</groupId>
             <artifactId>kotlin-bom</artifactId>
-            <version>2.4.21</version>
+            <version>2.5.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -74,7 +73,7 @@ The Serialization variant also requires the walt.id repository declared above:
         <dependency>
             <groupId>org.jetbrains.kotlinx</groupId>
             <artifactId>kotlinx-serialization-bom</artifactId>
-            <version>1.11.1-waltid-20260811</version>
+            <version>1.13.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -96,7 +95,7 @@ The Serialization variant also requires the walt.id repository declared above:
 - **Datetime:** use `0.8.0-0.6.x-compat`, the compatibility artifact used by pac4j. Plain 0.7.x and newer
   versions without that compatibility API remove `kotlinx.datetime.Instant`, which walt.id 0.12.0 still uses.
 - **Spring Boot:** its starter parent also manages Kotlin and Serialization. Override `kotlin.version` with
-  `2.4.21` and `kotlin-serialization.version` with `1.11.1-waltid-20260811`, in addition to the Coroutines
+  `2.5.0` and `kotlin-serialization.version` with `1.13.0`, in addition to the Coroutines
   property above. The [demo POM](/blog/openid4vp_in_action_another_device.html#6-create-the-spring-boot-project)
   shows the complete setup, including alignment of the pac4j modules and shared Java libraries.
 
