@@ -13,9 +13,6 @@ public final class AnonymousCredentials extends Credentials {
     @Serial
     private static final long serialVersionUID = 7526472295622776147L;
 
-    /** Constant <code>INSTANCE</code> */
-    public final static AnonymousCredentials INSTANCE = new AnonymousCredentials();
-
     /** {@inheritDoc} */
     @Override
     public boolean equals(Object o) {

@@ -78,14 +78,14 @@ public final class ProfileHelperTests implements TestsConstants {
 
     @Test
     public void testFlatIntoOneProfileOneAnonymousProfile() {
-        final List<CommonProfile> profiles = List.of(AnonymousProfile.INSTANCE);
-        assertEquals(AnonymousProfile.INSTANCE, ProfileHelper.flatIntoOneProfile(profiles).get());
+        final List<CommonProfile> profiles = List.of(new AnonymousProfile());
+        assertEquals(new AnonymousProfile(), ProfileHelper.flatIntoOneProfile(profiles).get());
     }
 
     @Test
     public void testFlatIntoOneProfileNAnonymousProfiles() {
-        final List<CommonProfile> profiles = Arrays.asList( null, AnonymousProfile.INSTANCE, null, AnonymousProfile.INSTANCE );
-        assertEquals(AnonymousProfile.INSTANCE, ProfileHelper.flatIntoOneProfile(profiles).get());
+        final List<CommonProfile> profiles = Arrays.asList( null, new AnonymousProfile(), null, new AnonymousProfile() );
+        assertEquals(new AnonymousProfile(), ProfileHelper.flatIntoOneProfile(profiles).get());
     }
 
     @Test
@@ -100,7 +100,7 @@ public final class ProfileHelperTests implements TestsConstants {
     public void testFlatIntoOneProfileNProfiles() {
         val profile2 = new CommonProfile();
         profile2.setId("TWO");
-        val profiles = Arrays.asList( AnonymousProfile.INSTANCE, null, profile2 );
+        val profiles = Arrays.asList( new AnonymousProfile(), null, profile2 );
         assertEquals(profile2, ProfileHelper.flatIntoOneProfile(profiles).get());
     }
 }

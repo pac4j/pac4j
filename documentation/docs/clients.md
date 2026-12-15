@@ -207,7 +207,7 @@ For that, you can return a custom profile instead of no profile by using the `se
 **Example:**
 
 ```java
-myClient.setProfileFactoryWhenNotAuthenticated(p -> AnonymousProfile.INSTANCE);
+myClient.setProfileFactoryWhenNotAuthenticated(p -> new AnonymousProfile());
 ```
 
 <div class="warning"><i class="fa fa-exclamation-triangle fa-2x" aria-hidden="true"></i> In that case, the access is granted to all secured resources for the whole web session unless the proper authorizers have been defined.</div>

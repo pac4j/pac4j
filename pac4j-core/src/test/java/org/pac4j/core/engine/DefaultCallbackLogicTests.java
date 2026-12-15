@@ -174,11 +174,12 @@ public final class DefaultCallbackLogicTests implements TestsConstants {
     @Test
     public void testCallbackUsesConfiguredAnonymousProfileForCancelledLogin() {
         val client = new MockIndirectClient(NAME, null, Optional.empty(), null);
-        client.setProfileFactoryWhenNotAuthenticated(p -> AnonymousProfile.INSTANCE);
+        val anonymousProfile = new AnonymousProfile();
+        client.setProfileFactoryWhenNotAuthenticated(p -> anonymousProfile);
         config.setClients(new Clients(CALLBACK_URL, client));
         call();
         val profiles = (Map<?, ?>) sessionStore.get(context, Pac4jConstants.USER_PROFILES).orElseThrow();
-        assertTrue(profiles.containsValue(AnonymousProfile.INSTANCE));
+        assertTrue(profiles.containsValue(anonymousProfile));
     }
 
     @Test

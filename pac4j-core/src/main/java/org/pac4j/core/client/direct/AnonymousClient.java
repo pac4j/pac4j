@@ -19,19 +19,13 @@ public class AnonymousClient extends DirectClient {
     private static final Announcement ANNOUNCEMENT = new Announcement("Be careful when using the 'AnonymousClient': an 'AnonymousProfile'"
         + " is returned and the access is granted for the request.").announce();
 
-    /** Constant <code>INSTANCE</code> */
-    public static final AnonymousClient INSTANCE = new AnonymousClient();
-
-    /** Creates a client for a custom anonymous client implementation. */
-    protected AnonymousClient() {}
-
     /** {@inheritDoc} */
     @Override
     protected void internalInit(final boolean forceReinit) {
-        setCredentialsExtractorIfUndefined(ctx -> Optional.of(AnonymousCredentials.INSTANCE));
+        setCredentialsExtractorIfUndefined(ctx -> Optional.of(new AnonymousCredentials()));
         setAuthenticatorIfUndefined((ctx, cred) -> {
-            cred.setUserProfile(AnonymousProfile.INSTANCE);
-            return Optional.of(AnonymousCredentials.INSTANCE);
+            cred.setUserProfile(new AnonymousProfile());
+            return Optional.of(cred);
         });
     }
 }

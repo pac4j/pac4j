@@ -283,7 +283,7 @@ public final class DefaultAuthorizationCheckerTests implements TestsConstants {
 
     @Test
     public void testDefaultAuthorizersAnonymousClient() {
-        final List<Client> clients = List.of(AnonymousClient.INSTANCE);
+        final List<Client> clients = List.of(new AnonymousClient());
         assertEquals(0, checker.computeDefaultAuthorizers(MockWebContext.create(), new ArrayList<>(), clients, new HashMap<>()).size());
     }
 
@@ -303,7 +303,7 @@ public final class DefaultAuthorizationCheckerTests implements TestsConstants {
 
     @Test
     public void testDefaultAuthorizersIndirectAndAnonymousClients() {
-        final List<Client> clients = Arrays.asList(new MockIndirectClient("test"), AnonymousClient.INSTANCE);
+        final List<Client> clients = Arrays.asList(new MockIndirectClient("test"), new AnonymousClient());
         assertEquals(List.of(DefaultAuthorizationChecker.CSRF_AUTHORIZER),
             checker.computeDefaultAuthorizers(MockWebContext.create(), new ArrayList<>(), clients, new HashMap<>()));
     }

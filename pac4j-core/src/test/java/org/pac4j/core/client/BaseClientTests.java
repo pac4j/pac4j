@@ -94,11 +94,12 @@ public final class BaseClientTests implements TestsConstants {
     public void testNullCredentialsButForceAnonymous() {
         val client =
             new MockIndirectClient(TYPE, new FoundAction(LOGIN_URL), Optional.empty(), new CommonProfile());
-        client.setProfileFactoryWhenNotAuthenticated(p -> AnonymousProfile.INSTANCE);
-        client.setProfileFactoryWhenNotAuthenticated(p -> AnonymousProfile.INSTANCE);
+        val anonymousProfile = new AnonymousProfile();
+        client.setProfileFactoryWhenNotAuthenticated(p -> anonymousProfile);
+        client.setProfileFactoryWhenNotAuthenticated(p -> anonymousProfile);
         val context = MockWebContext.create();
         client.setCallbackUrl(CALLBACK_URL);
-        assertEquals(AnonymousProfile.INSTANCE, client.getUserProfile(new CallContext(context, null), null).get());
+        assertEquals(anonymousProfile, client.getUserProfile(new CallContext(context, null), null).get());
     }
 
     @Test

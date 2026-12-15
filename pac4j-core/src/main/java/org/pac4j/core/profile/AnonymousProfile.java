@@ -16,9 +16,6 @@ public class AnonymousProfile extends CommonProfile {
     @Serial
     private static final long serialVersionUID = -7377022639833719511L;
 
-    /** Constant <code>INSTANCE</code> */
-    public static final AnonymousProfile INSTANCE = new AnonymousProfile();
-
     /**
      * <p>Constructor for AnonymousProfile.</p>
      */

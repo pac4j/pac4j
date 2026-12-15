@@ -419,9 +419,9 @@ public final class ProfileManagerTests {
 
     @Test
     public void testIsAuthenticatedAnonymousProfile() {
-        profiles.put(CLIENT1, AnonymousProfile.INSTANCE);
+        profiles.put(CLIENT1, new AnonymousProfile());
         sessionStore.set(context, Pac4jConstants.USER_PROFILES, profiles);
-        assertEquals(AnonymousProfile.INSTANCE, profileManager.getProfiles().get(0));
+        assertEquals(new AnonymousProfile(), profileManager.getProfiles().get(0));
         assertFalse(profileManager.isAuthenticated());
     }
 }

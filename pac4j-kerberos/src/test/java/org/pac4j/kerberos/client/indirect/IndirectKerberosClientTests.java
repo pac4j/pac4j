@@ -40,10 +40,11 @@ final class IndirectKerberosClientTests implements TestsConstants {
 
     @Test
     void allowsTheConfiguredFallbackProfileWhenValidationReturnsNoCredentials() {
-        client.setProfileFactoryWhenNotAuthenticated(p -> AnonymousProfile.INSTANCE);
+        val anonymousProfile = new AnonymousProfile();
+        client.setProfileFactoryWhenNotAuthenticated(p -> anonymousProfile);
         val credentials = client.getCredentials(ctx).orElseThrow();
         val validated = client.validateCredentials(ctx, credentials);
         assertTrue(validated.isEmpty());
-        assertSame(AnonymousProfile.INSTANCE, client.getUserProfile(ctx, validated.orElse(null)).orElseThrow());
+        assertSame(anonymousProfile, client.getUserProfile(ctx, validated.orElse(null)).orElseThrow());
     }
 }
