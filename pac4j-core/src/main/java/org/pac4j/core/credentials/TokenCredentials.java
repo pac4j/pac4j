@@ -17,7 +17,7 @@ import java.util.Objects;
  * @author Jerome Leleu
  * @since 1.7.0
  */
-@EqualsAndHashCode(callSuper = true)
+@EqualsAndHashCode(callSuper = false)
 @ToString(exclude = "token")
 @NoArgsConstructor
 @Getter

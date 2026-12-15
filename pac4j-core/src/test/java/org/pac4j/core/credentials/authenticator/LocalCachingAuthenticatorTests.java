@@ -3,6 +3,7 @@ package org.pac4j.core.credentials.authenticator;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.context.CallContext;
+import org.pac4j.core.credentials.BadgeCredentials;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.credentials.UsernamePasswordCredentials;
@@ -11,6 +12,7 @@ import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.store.Store;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -132,6 +134,27 @@ public class LocalCachingAuthenticatorTests {
             assertTrue(validated.getDpopBound());
         }
         assertFalse(authenticator.isCached(new TokenCredentials("token")));
+    }
+
+    @Test
+    public void distinguishesTheUsersWhenTheCredentialsDoNotDefineTheirEquality() {
+        val authenticator = new LocalCachingAuthenticator((ctx, input) -> {
+            val badge = ((BadgeCredentials) input).getBadge();
+            if ("unknown".equals(badge)) {
+                return Optional.empty();
+            }
+            val profile = new CommonProfile();
+            profile.setId(badge);
+            input.setUserProfile(profile);
+            return Optional.of(input);
+        }, 10, 1, TimeUnit.MINUTES);
+
+        for (val badge : List.of("alice", "bob")) {
+            val validated = authenticator.validate(null, new BadgeCredentials(badge)).orElseThrow();
+            assertEquals(badge, validated.getUserProfile().getId());
+        }
+        assertTrue(authenticator.validate(null, new BadgeCredentials("unknown")).isEmpty());
+        assertFalse(authenticator.isCached(new BadgeCredentials("alice")));
     }
 
     @Test

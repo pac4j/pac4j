@@ -50,6 +50,16 @@ In some cases, you may also rely on the session by using: `client.setSaveProfile
 
 In case of a "noop" authenticator (`Authenticator.ALWAYS_VALIDATE`) where only the profile creation matters, you should use the [`LocalCachingProfileCreator`](https://github.com/pac4j/pac4j/blob/master/pac4j-core/src/main/java/org/pac4j/core/profile/creator/LocalCachingProfileCreator.java) instead.
 
+<div class="warning">
+    <i class="fa fa-exclamation-triangle fa-2x" aria-hidden="true"></i>
+    <b>Both caches use the credentials as their key. If you create your own credentials class, you must define its <code>equals</code> and <code>hashCode</code> methods:</b>
+    <ul>
+        <li>They must compare all the values sent by the user. Otherwise, a user may get the profile of another user.</li>
+        <li>They must ignore the <code>userProfile</code>, which is set by the authenticator. Otherwise, the <code>LocalCachingAuthenticator</code> never finds the credentials of the next requests and calls the authenticator each time.</li>
+        <li>With Lombok, use <code>@EqualsAndHashCode(callSuper = false)</code> if your class directly extends <code>Credentials</code>, but <code>@EqualsAndHashCode(callSuper = true)</code> if it extends <code>TokenCredentials</code> or <code>UsernamePasswordCredentials</code>.</li>
+    </ul>
+</div>
+
 ## 2) `PasswordEncoder`
 
 Regarding the IP address authenticator, there is no need for password protection. Regarding the LDAP authenticator, the password protection is handled by the system itself.

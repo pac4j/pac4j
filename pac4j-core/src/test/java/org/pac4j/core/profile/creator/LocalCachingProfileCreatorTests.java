@@ -3,6 +3,7 @@ package org.pac4j.core.profile.creator;
 import lombok.val;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.context.CallContext;
+import org.pac4j.core.credentials.BadgeCredentials;
 import org.pac4j.core.credentials.Credentials;
 import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.profile.CommonProfile;
@@ -11,6 +12,7 @@ import org.pac4j.test.util.TestsHelper;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -93,5 +95,18 @@ public class LocalCachingProfileCreatorTests {
         val profileId3 = optProfile3.get().getId();
         assertEquals(profileId3, pc.getStore().get(c1).get().getId());
         assertNotEquals(profileId3, profileId2);
+    }
+
+    @Test
+    public void testDistinguishTheUsersWhenTheCredentialsDoNotDefineTheirEquality() {
+        val creator = new LocalCachingProfileCreator(AuthenticatorProfileCreator.INSTANCE, 10, 1, TimeUnit.MINUTES);
+        val ctx = new CallContext(MockWebContext.create(), new MockSessionStore());
+
+        for (val badge : List.of("alice", "bob")) {
+            val profile = new CommonProfile();
+            profile.setId(badge);
+            val validated = new BadgeCredentials(badge).setUserProfile(profile);
+            assertEquals(badge, creator.create(ctx, validated).orElseThrow().getId());
+        }
     }
 }
