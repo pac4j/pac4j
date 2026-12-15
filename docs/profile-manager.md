@@ -18,6 +18,14 @@ var manager = config.getProfileManagerFactory().build(config, parameters);
 
 You can use the `getProfile()` method to return only one profile and the `getProfiles()` method to retrieve all profiles.
 
+Both methods read the profiles from the current request and from the web session. The ability to ignore the web session is back in pac4j 7.0 (it was `getAll(false)` in pac4j 4.x): use `getProfiles(false)` to only retrieve the profiles of the current request:
+
+```java
+List<UserProfile> profiles = manager.getProfiles(false);
+```
+
+This is useful when the [security filter](security-filter.html#3-authentication-cases) is configured to ignore the web session (`loadProfilesFromSession` set to `false`), as this setting does not apply to the profile manager.
+
 The returned profiles are of type `UserProfile`, but they should be at least cast as `CommonProfile` to retrieve the most common attributes that all profiles share
 or to their real types like a `FacebookProfile` in case of a Facebook authentication.
 

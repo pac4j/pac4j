@@ -12,6 +12,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
 - Full code review with AI:
   - dead code is removed and Lombok syntax sugars are used as much as possible
   - bug fixes across client reinitialization, callback and logout redirects, session renewal, and profile serialization (including dates and other typed attributes)
+  - fix the reloading of the profiles in the `DefaultSecurityLogic`: after a successful direct authentication, the session profiles are no longer read when `loadProfilesFromSession` is `false` (see the [authentication cases](security-filter.html#3-authentication-cases))
   - security hardening across resource type detection, token and client secret redaction in logs, token and signature validation, and JDBC parameter binding for SAML metadata
   - the test suite grew from 1,662 to 2,455 tests (+48%)
 - OIDC client authentication JWTs now use the provider issuer as their sole audience at the token and PAR endpoints (RFC 10070). The default builder ignores legacy audience settings.
