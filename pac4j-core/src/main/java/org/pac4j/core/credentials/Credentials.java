@@ -26,8 +26,10 @@ public abstract class Credentials implements Serializable {
     @Serial
     private static final long serialVersionUID = 1197047159413927875L;
 
+    /** The profile resulting from the validation: it does not identify the credentials. */
     @Getter
     @Setter
+    @EqualsAndHashCode.Exclude
     private UserProfile userProfile;
 
     @Getter

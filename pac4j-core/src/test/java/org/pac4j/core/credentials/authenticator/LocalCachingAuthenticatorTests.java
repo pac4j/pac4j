@@ -11,6 +11,7 @@ import org.pac4j.core.profile.CommonProfile;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.store.Store;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -105,6 +106,32 @@ public class LocalCachingAuthenticatorTests {
         localCachingAuthenticator.validate(null, credentials1);
         final Credentials credentials2 = new UsernamePasswordCredentials("a", "a");
         localCachingAuthenticator.validate(null, credentials2);
+    }
+
+    @Test
+    public void validatesATokenOnlyOnce() {
+        val authenticator = new LocalCachingAuthenticator(new OnlyOneCallAuthenticator(), 10, 1, TimeUnit.MINUTES);
+        val first = authenticator.validate(null, new TokenCredentials("token")).orElseThrow();
+        val second = authenticator.validate(null, new TokenCredentials("token")).orElseThrow();
+
+        assertNotSame(first, second);
+        assertSame(first.getUserProfile(), second.getUserProfile());
+        assertFalse(authenticator.isCached(new TokenCredentials("other")));
+    }
+
+    @Test
+    public void validatesADPoPBoundTokenEachTime() {
+        val authenticator = new LocalCachingAuthenticator((ctx, input) -> {
+            ((TokenCredentials) input).setTokenConfirmation(Map.of("jkt", "thumbprint"));
+            input.setUserProfile(new CommonProfile());
+            return Optional.of(input);
+        }, 10, 1, TimeUnit.MINUTES);
+
+        for (var i = 0; i < 2; i++) {
+            val validated = (TokenCredentials) authenticator.validate(null, new TokenCredentials("token")).orElseThrow();
+            assertTrue(validated.getDpopBound());
+        }
+        assertFalse(authenticator.isCached(new TokenCredentials("token")));
     }
 
     @Test

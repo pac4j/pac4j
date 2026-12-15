@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.credentials.Credentials;
+import org.pac4j.core.credentials.TokenCredentials;
 import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.store.GuavaStore;
 import org.pac4j.core.store.Store;
@@ -84,12 +85,18 @@ public class LocalCachingAuthenticator extends InitializableObject implements Au
 
         LOGGER.debug("No cached credentials found. Delegating authentication to {}...", delegate);
         val result = delegate.validate(ctx, credentials);
-        // A profile alone cannot reconstruct replacement credentials on a subsequent cache hit.
-        result.filter(validated -> validated == credentials).map(Credentials::getUserProfile).ifPresent(profile -> {
-            LOGGER.debug("Caching credential. Using profile {}...", profile);
-            store.set(credentials, profile);
-        });
+        // A profile alone cannot reconstruct replacement credentials or the DPoP binding of a token on a subsequent cache hit.
+        result.filter(validated -> validated == credentials && !isDPoPBound(validated))
+            .map(Credentials::getUserProfile)
+            .ifPresent(profile -> {
+                LOGGER.debug("Caching credential. Using profile {}...", profile);
+                store.set(credentials, profile);
+            });
         return result;
+    }
+
+    private static boolean isDPoPBound(final Credentials credentials) {
+        return credentials instanceof TokenCredentials token && Boolean.TRUE.equals(token.getDpopBound());
     }
 
     /** {@inheritDoc} */
