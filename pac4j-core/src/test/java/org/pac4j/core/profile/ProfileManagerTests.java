@@ -101,6 +101,16 @@ public final class ProfileManagerTests {
     }
 
     @Test
+    public void testGetProfilesWithOrWithoutSession() {
+        context.setRequestAttribute(Pac4jConstants.USER_PROFILES, new LinkedHashMap<>(Map.of(CLIENT1, profile1)));
+        sessionStore.set(context, Pac4jConstants.USER_PROFILES, new LinkedHashMap<>(Map.of(CLIENT2, profile2)));
+
+        assertEquals(List.of(profile1), profileManager.getProfiles(false));
+        assertEquals(List.of(profile1, profile2), profileManager.getProfiles(true));
+        assertEquals(List.of(profile1, profile2), profileManager.getProfiles());
+    }
+
+    @Test
     public void testGetNullProfile() {
         assertFalse(profileManager.getProfile().isPresent());
     }

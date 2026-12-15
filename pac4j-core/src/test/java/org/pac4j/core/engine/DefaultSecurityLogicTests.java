@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.pac4j.core.adapter.FrameworkAdapter;
 import org.pac4j.core.client.*;
 import org.pac4j.core.config.Config;
+import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.FrameworkParameters;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.context.session.SessionStore;
@@ -15,13 +16,17 @@ import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.exception.http.HttpAction;
 import org.pac4j.core.exception.http.StatusAction;
 import org.pac4j.core.profile.CommonProfile;
+import org.pac4j.core.profile.ProfileManager;
+import org.pac4j.core.profile.UserProfile;
 import org.pac4j.core.util.Pac4jConstants;
 import org.pac4j.test.context.MockWebContext;
 import org.pac4j.test.context.session.MockSessionStore;
 import org.pac4j.test.util.TestsConstants;
 import org.pac4j.test.util.TestsHelper;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -156,6 +161,44 @@ public final class DefaultSecurityLogicTests implements TestsConstants {
         call();
         assertNotNull(action);
         assertEquals(302, action.getCode());
+    }
+
+    @Test
+    public void testDirectAuthenticationIgnoresSessionProfiles() {
+        logic.setLoadProfilesFromSession(false);
+        assertEquals(List.of(ID), idsGrantedAfterDirectAuthenticationWithSessionProfile());
+    }
+
+    @Test
+    public void testDirectAuthenticationSharesSessionProfilesWhenLoadProfilesIsOverridden() {
+        logic = new DefaultSecurityLogic() {
+            @Override
+            protected List<UserProfile> loadProfiles(final CallContext ctx, final ProfileManager manager, final List<Client> clients) {
+                return manager.getProfiles();
+            }
+        }.setLoadProfilesFromSession(false);
+        assertEquals(List.of(ID, USERNAME), idsGrantedAfterDirectAuthenticationWithSessionProfile());
+    }
+
+    private List<String> idsGrantedAfterDirectAuthenticationWithSessionProfile() {
+        val sessionProfile = new CommonProfile();
+        sessionProfile.setId(USERNAME);
+        val sessionProfiles = new LinkedHashMap<String, CommonProfile>();
+        sessionProfiles.put(NAME, sessionProfile);
+        sessionStore.set(context, Pac4jConstants.USER_PROFILES, sessionProfiles);
+        val requestProfile = new CommonProfile();
+        requestProfile.setId(ID);
+        config.setClients(new Clients(CALLBACK_URL, new MockDirectClient(VALUE, Optional.of(new MockCredentials()), requestProfile)));
+        clients = VALUE;
+        val ids = new ArrayList<String>();
+        securityGrantedAccessAdapter = (ctx, store, profiles) -> {
+            profiles.forEach(profile -> ids.add(profile.getId()));
+            return null;
+        };
+        call();
+        assertNull(action);
+        assertEquals(sessionProfiles, sessionStore.get(context, Pac4jConstants.USER_PROFILES).orElseThrow());
+        return ids;
     }
 
     @Test

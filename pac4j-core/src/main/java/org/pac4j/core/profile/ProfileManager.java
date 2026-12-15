@@ -82,7 +82,17 @@ public class ProfileManager {
      * @return the user profiles
      */
     public List<UserProfile> getProfiles() {
-        val profiles = retrieveAll(true);
+        return getProfiles(true);
+    }
+
+    /**
+     * Retrieve all user profiles from the request and optionally from the session.
+     *
+     * @param readFromSession if the user profiles must also be read from the session
+     * @return the user profiles
+     */
+    public List<UserProfile> getProfiles(final boolean readFromSession) {
+        val profiles = retrieveAll(readFromSession);
         return ProfileHelper.flatIntoAProfileList(profiles);
     }
 

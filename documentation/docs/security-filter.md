@@ -55,3 +55,76 @@ By default, if the `matchers` is blank or not defined, the [`securityHeaders`](m
 
 You can also use the [out-of-the-box matchers](matchers.html#5-other-matchers), already available without defining them in the security configuration.
 Start the `matchers` string by "+" to add other matchers to the default ones or without to replace them.
+
+## 3) Authentication cases
+
+The security filter can find the user in two places:
+
+- the **web session**, which contains the profile saved by a previous login
+- the **current request**, when a direct client authenticates it (from a bearer token, for example).
+
+### a) Which profiles are used?
+
+The `loadProfilesFromSession` property of the `DefaultSecurityLogic` defines whether the web session is read. It is `true` by default.
+
+In the following table, Mary is the user already saved in the web session and Paul is the user authenticated for the current request by a direct client with its default settings:
+
+| Case | `loadProfilesFromSession` | Profile in session | Direct authentication | Result |
+|:---:|---|---|---|---|
+| 1 | `true` (default) | none | fails or no credentials | not authenticated |
+| 2 | `true` (default) | none | succeeds for Paul | Paul |
+| 3 | `true` (default) | Mary | not tried (no or invalid credentials) | Mary |
+| 4 | `true` (default) | Mary | not tried, even with valid credentials for Paul | Mary |
+| 5 | `false` | none | fails or no credentials | not authenticated |
+| 6 | `false` | none | succeeds for Paul | Paul |
+| 7 | `false` | Mary (ignored) | fails or no credentials | not authenticated |
+| 8 | `false` | Mary (ignored) | succeeds for Paul | Paul |
+
+The resulting profiles are then checked by the authorizers. When the user is not authenticated, a 401 error is returned or a login is started if the first client is an indirect one.
+
+In short:
+
+- with `true`, the web session comes first: the direct clients are only tried if it contains no profile
+- with `false`, the web session is ignored: the direct clients are tried for each request.
+
+To ignore the web session, for a web service for example:
+
+```java
+config.setSecurityLogic(new DefaultSecurityLogic().setLoadProfilesFromSession(false));
+```
+
+Do not use `false` with an indirect client: the profile saved in the web session after the login would be ignored and the login would start again for each request.
+
+### b) What happens to the web session?
+
+After a successful direct authentication (cases 2, 6 and 8), two properties of the direct client define how its profile is saved:
+
+| `saveProfileInSession` | `multiProfile` | Web session afterwards | Profiles used in case 8 |
+|---|---|---|---|
+| `false` (default) | `false` (default) or `true` | unchanged | Paul |
+| `true` | `false` (default) | Paul, who replaces Mary | Paul |
+| `true` | `true` | Mary and Paul | Mary and Paul |
+
+In the last row, Mary is also used although `loadProfilesFromSession` is `false`, because the direct client is explicitly configured to add its profile to the ones of the web session.
+
+### c) Using both profiles without saving
+
+Before version 7, case 8 used both Paul and Mary. If you need this behavior, override the `loadProfiles` method, which is called after a successful direct authentication:
+
+```java
+val securityLogic = new DefaultSecurityLogic() {
+    @Override
+    protected List<UserProfile> loadProfiles(final CallContext ctx, final ProfileManager manager, final List<Client> clients) {
+        return manager.getProfiles(); // from the request and the web session
+    }
+}.setLoadProfilesFromSession(false);
+```
+
+Be careful: most authorizers only need one matching profile. A role of Mary can then grant access to a request authenticated for Paul.
+
+### d) In your application
+
+The `loadProfilesFromSession` property only applies to the security filter. In your application, the [`ProfileManager`](profile-manager.html) still reads the web session by default:
+
+- `getProfiles()` returns the profiles of the request and of the web session
+- `getProfiles(false)` only returns the profiles of the request.

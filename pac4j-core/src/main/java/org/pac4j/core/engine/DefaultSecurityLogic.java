@@ -71,6 +71,10 @@ public class DefaultSecurityLogic extends AbstractExceptionAwareLogic implements
 
     private SavedRequestHandler savedRequestHandler = new DefaultSavedRequestHandler();
 
+    /**
+     * Whether the profiles are read from the session. If <code>false</code>, the direct clients are always tried
+     * and only the profiles of the current request are used for the authorizations.
+     */
     private boolean loadProfilesFromSession = true;
 
     /** {@inheritDoc} */
@@ -182,7 +186,9 @@ public class DefaultSecurityLogic extends AbstractExceptionAwareLogic implements
     }
 
     /**
-     * Load the profiles.
+     * Load the profiles: before the authentication when <code>loadProfilesFromSession</code> is <code>true</code>,
+     * and after a successful authentication by a direct client. The session is only read
+     * when <code>loadProfilesFromSession</code> is <code>true</code>.
      *
      * @param ctx the context
      * @param manager the profile manager
@@ -190,7 +196,7 @@ public class DefaultSecurityLogic extends AbstractExceptionAwareLogic implements
      * @return a {@link List} object
      */
     protected List<UserProfile> loadProfiles(final CallContext ctx, final ProfileManager manager, final List<Client> clients) {
-        return manager.getProfiles();
+        return manager.getProfiles(this.loadProfilesFromSession);
     }
 
     /**
