@@ -35,6 +35,8 @@ You may also use the `getProfile(class)` if you already know the type of the use
 CasProfile profile = manager.getProfile(CasProfile.class).get();
 ```
 
+It returns the first profile of this type, or an empty `Optional` if there is none, even if the user is authenticated with another type of profile.
+
 ## 2) Custom profile managers
 
 By default, the profile manager is the [`ProfileManager`](https://github.com/pac4j/pac4j/blob/master/pac4j-core/src/main/java/org/pac4j/core/profile/ProfileManager.java) component.
