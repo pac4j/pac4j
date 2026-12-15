@@ -42,9 +42,10 @@ public final class HttpActionHelper {
      * @return the appropriate HTTP action
      */
     public static HttpAction buildUnauthenticatedAction(final WebContext context) {
-        val hasHeader = context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).isPresent();
+        // the direct clients blank this header when they find credentials: a blank value is not a challenge
+        val hasHeader = context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).filter(StringUtils::isNotBlank).isPresent();
         if (alwaysUse401ForUnauthenticated) {
-            // add the WWW-Authenticate header to be compliant with the HTTP spec if it does not already exist
+            // add the WWW-Authenticate header if it does not already exist: a 401 must have a challenge (RFC 9110, section 15.5.2)
             if (!hasHeader) {
                 context.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER,
                     CommonHelper.buildAuthenticationChallenge(HttpConstants.BEARER_HEADER_PREFIX, "pac4j"));

@@ -170,4 +170,21 @@ public final class HttpActionHelperTest implements TestsConstants {
         assertTrue(action instanceof ForbiddenAction);
         assertTrue(context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).isEmpty());
     }
+
+    @Test
+    public void testBuildUnauthenticated401WithBlankHeader() {
+        final WebContext context = MockWebContext.create();
+        context.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, Pac4jConstants.EMPTY_STRING);
+        val action = HttpActionHelper.buildUnauthenticatedAction(context);
+        assertTrue(action instanceof UnauthorizedAction);
+        assertEquals("Bearer realm=\"pac4j\"", context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).get());
+    }
+
+    @Test
+    public void testBuildUnauthenticated403WithBlankHeader() {
+        HttpActionHelper.setAlwaysUse401ForUnauthenticated(false);
+        final WebContext context = MockWebContext.create();
+        context.setResponseHeader(HttpConstants.AUTHENTICATE_HEADER, Pac4jConstants.EMPTY_STRING);
+        assertTrue(HttpActionHelper.buildUnauthenticatedAction(context) instanceof ForbiddenAction);
+    }
 }

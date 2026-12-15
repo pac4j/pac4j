@@ -11,6 +11,7 @@ import org.pac4j.core.context.FrameworkParameters;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.context.session.SessionStore;
 import org.pac4j.core.credentials.MockCredentials;
+import org.pac4j.core.credentials.authenticator.Authenticator;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.exception.http.FoundAction;
 import org.pac4j.core.exception.http.HttpAction;
@@ -199,6 +200,17 @@ public final class DefaultSecurityLogicTests implements TestsConstants {
         assertNull(action);
         assertEquals(sessionProfiles, sessionStore.get(context, Pac4jConstants.USER_PROFILES).orElseThrow());
         return ids;
+    }
+
+    @Test
+    public void testRejectedDirectCredentialsReturnAChallenge() {
+        val client = new MockDirectClient(NAME, Optional.of(new MockCredentials()), null);
+        client.setAuthenticator(Authenticator.NEVER_VALIDATE);
+        config.setClients(new Clients(CALLBACK_URL, client));
+        clients = NAME;
+        call();
+        assertEquals(401, action.getCode());
+        assertEquals("Bearer realm=\"pac4j\"", context.getResponseHeader(HttpConstants.AUTHENTICATE_HEADER).orElseThrow());
     }
 
     @Test
