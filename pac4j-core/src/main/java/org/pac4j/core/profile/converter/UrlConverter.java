@@ -1,8 +1,9 @@
 package org.pac4j.core.profile.converter;
 
-import org.pac4j.core.util.CommonHelper;
+import lombok.extern.slf4j.Slf4j;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 
 /**
  * URL converter.
@@ -10,6 +11,7 @@ import java.net.URI;
  * @author Jerome Leleu
  * @since 2.0.0
  */
+@Slf4j
 public class UrlConverter extends AbstractAttributeConverter {
 
     /**
@@ -23,7 +25,11 @@ public class UrlConverter extends AbstractAttributeConverter {
     @Override
     protected URI internalConvert(final Object attribute) {
         if (attribute instanceof String sAttribute) {
-            return CommonHelper.asURI(sAttribute);
+            try {
+                return new URI(sAttribute);
+            } catch (final URISyntaxException e) {
+                LOGGER.warn("Ignoring a malformed attribute: it cannot be converted into an URI");
+            }
         }
         return null;
     }

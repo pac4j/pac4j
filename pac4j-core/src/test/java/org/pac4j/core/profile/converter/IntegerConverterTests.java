@@ -3,6 +3,8 @@ package org.pac4j.core.profile.converter;
 import org.junit.jupiter.api.Test;
 import org.pac4j.core.util.Pac4jConstants;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -20,6 +22,13 @@ public final class IntegerConverterTests {
     @Test
     public void testNull() {
         assertNull(this.converter.convert(null));
+    }
+
+    @Test
+    public void testMalformedString() {
+        assertNull(this.converter.convert("abc"));
+        assertNull(this.converter.convert(Pac4jConstants.EMPTY_STRING));
+        assertNull(this.converter.convert(List.of("abc")));
     }
 
     @Test

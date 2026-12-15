@@ -33,9 +33,9 @@ public abstract class AbstractAttributeConverter implements AttributeConverter {
             } else if (attribute instanceof List l) {
                 if (l.size() > 0) {
                     val element = l.get(0);
-                    if (clazz.isAssignableFrom(element.getClass())) {
+                    if (clazz.isInstance(element)) {
                         t = element;
-                    }else {
+                    } else if (element != null) {
                         t = internalConvert(element);
                     }
                 }

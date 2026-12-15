@@ -2,6 +2,7 @@ package org.pac4j.core.profile.converter;
 
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
+import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.profile.Color;
 
 /**
@@ -32,7 +33,7 @@ public final class ColorConverter extends AbstractAttributeConverter {
                 hex = s.substring(4, 6);
                 val b = Integer.parseInt(hex, 16);
                 return new Color(r, g, b);
-            } catch (final NumberFormatException e) {
+            } catch (final NumberFormatException | TechnicalException e) {
                 LOGGER.error("Cannot convert " + s + " into color", e);
             }
         }
