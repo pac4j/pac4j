@@ -1,6 +1,6 @@
 package org.pac4j.core.resource;
 
-import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.util.CommonHelper;
@@ -95,7 +95,8 @@ public final class SpringResourceHelper {
             if (path.startsWith(CLASSPATH_PREFIX)) {
                 return new ClassPathResource(path.substring(CLASSPATH_PREFIX.length()));
             }
-            if (Strings.CI.startsWithAny(path, HttpConstants.HTTP_URL_PREFIX, HttpConstants.HTTPS_URL_PREFIX)) {
+            if (StringUtils.startsWithIgnoreCase(path, HttpConstants.HTTP_URL_PREFIX)
+                || StringUtils.startsWithIgnoreCase(path, HttpConstants.HTTPS_URL_PREFIX)) {
                 return new UrlResource(new URL(path));
             }
             if (path.startsWith(FILE_PREFIX)) {

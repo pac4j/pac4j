@@ -14,7 +14,7 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.val;
-import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.exception.TechnicalException;
 
 import java.util.ArrayList;
@@ -160,7 +160,7 @@ public class DcqlQuery {
     public static DcqlQuery parse(final String json) {
         try {
             // A UTF-8 file read as a String can retain its leading byte order mark.
-            val content = Strings.CS.removeStart(json, "\uFEFF");
+            val content = StringUtils.removeStart(json, "\uFEFF");
             final Map<String, Object> object = content == null ? null : JSON_READER.readValue(content);
             if (object == null) {
                 throw new TechnicalException("dcqlQuery is not a JSON object: null");

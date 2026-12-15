@@ -2,7 +2,6 @@ package org.pac4j.core.http.callback;
 
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.http.url.UrlResolver;
 import org.pac4j.core.util.CommonHelper;
@@ -32,7 +31,7 @@ public class PathParameterCallbackUrlResolver implements CallbackUrlResolver {
         val suffix = resolved.substring(path.length());
         val name = ENCODE_IN_SEGMENT.matcher(String.valueOf(clientName))
             .replaceAll(match -> CommonHelper.urlEncode(match.group()).replace("+", "%20"));
-        return Strings.CS.appendIfMissing(path, "/") + name + suffix;
+        return StringUtils.appendIfMissing(path, "/") + name + suffix;
     }
 
     /** {@inheritDoc} */

@@ -6,11 +6,12 @@ import lombok.ToString;
 import lombok.experimental.Accessors;
 import lombok.val;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.pac4j.core.util.CommonHelper.assertTrue;
 
@@ -56,7 +57,8 @@ public class OpenId4VpDcApiConfiguration extends OpenId4VpConfiguration {
             "expectedOrigins cannot be empty: a signed request sent over the digital credentials API must tell the wallet "
                 + "which origins it may come from");
         expectedOrigins.forEach(origin -> {
-            assertTrue(!Strings.CI.startsWithAny(origin, "ftp:", "javascript:", "data:", "ws:", "wss:"),
+            assertTrue(Stream.of("ftp:", "javascript:", "data:", "ws:", "wss:")
+                .noneMatch(scheme -> StringUtils.startsWithIgnoreCase(origin, scheme)),
                 "unsafe scheme for an expected origin: " + origin);
             // the wallet compares it to the browser origin by plain string equality, which never carries a path
             val uri = URI.create(origin);

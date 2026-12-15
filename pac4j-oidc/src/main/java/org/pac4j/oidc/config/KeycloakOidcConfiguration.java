@@ -6,7 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
-import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 
 import static org.pac4j.core.util.CommonHelper.*;
 
@@ -41,6 +41,6 @@ public class KeycloakOidcConfiguration extends OidcConfiguration {
 
     @Override
     public String getDiscoveryURI() {
-        return Strings.CS.removeEnd(baseUri, "/") + "/realms/" + realm + "/.well-known/openid-configuration";
+        return StringUtils.removeEnd(baseUri, "/") + "/realms/" + realm + "/.well-known/openid-configuration";
     }
 }

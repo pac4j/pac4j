@@ -3,7 +3,7 @@ package org.pac4j.core.engine;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
-import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.client.Client;
 import org.pac4j.core.client.DirectClient;
 import org.pac4j.core.config.Config;
@@ -115,7 +115,8 @@ public class DefaultLogoutLogic extends AbstractExceptionAwareLogic implements L
                             String targetUrl = null;
                             if (redirectUrl != null) {
                                 redirectUrl = enhanceRedirectUrl(ctx, config, client.get(), redirectUrl);
-                                if (Strings.CI.startsWithAny(redirectUrl, HTTP_URL_PREFIX, HTTPS_URL_PREFIX)) {
+                                if (StringUtils.startsWithIgnoreCase(redirectUrl, HTTP_URL_PREFIX)
+                                    || StringUtils.startsWithIgnoreCase(redirectUrl, HTTPS_URL_PREFIX)) {
                                     targetUrl = redirectUrl;
                                 }
                             }

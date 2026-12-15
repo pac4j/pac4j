@@ -6,7 +6,6 @@ import lombok.extern.slf4j.Slf4j;
 import net.shibboleth.shared.net.URIComparator;
 import net.shibboleth.shared.net.impl.BasicURLComparator;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.opensaml.core.xml.schema.XSAny;
 import org.opensaml.saml.common.xml.SAMLConstants;
@@ -260,7 +259,7 @@ public class SAML2Configuration extends BaseClientConfiguration {
     }
 
     private static boolean isHttpUrl(final UrlResource resource) {
-        return Strings.CI.equalsAny(resource.getURL().getProtocol(), HttpConstants.SCHEME_HTTP, HttpConstants.SCHEME_HTTPS);
+        return StringUtils.equalsAnyIgnoreCase(resource.getURL().getProtocol(), HttpConstants.SCHEME_HTTP, HttpConstants.SCHEME_HTTPS);
     }
 
     private void configureIdentityProviderUrl(final UrlResource resource) {
@@ -281,7 +280,7 @@ public class SAML2Configuration extends BaseClientConfiguration {
             if (StringUtils.isBlank(getServiceProviderEntityId())) {
                 val url = new URL(callbackUrl);
                 setServiceProviderEntityId(url.getQuery() == null ? url.toString()
-                    : Strings.CS.replaceOnce(url.toString(), '?' + url.getQuery(), Pac4jConstants.EMPTY_STRING));
+                    : StringUtils.replaceOnce(url.toString(), '?' + url.getQuery(), Pac4jConstants.EMPTY_STRING));
             }
         } catch (final MalformedURLException e) {
             throw new SAMLException(e);

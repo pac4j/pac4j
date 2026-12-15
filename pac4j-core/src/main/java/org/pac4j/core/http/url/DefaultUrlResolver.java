@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.val;
-import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.context.WebContext;
 import org.pac4j.core.context.WebContextHelper;
@@ -43,7 +43,8 @@ public class DefaultUrlResolver implements UrlResolver {
     @Override
     public String compute(final String url, final WebContext context) {
         if (!completeRelativeUrl || url == null || context == null
-            || Strings.CI.startsWithAny(url, HttpConstants.HTTP_URL_PREFIX, HttpConstants.HTTPS_URL_PREFIX)) {
+            || StringUtils.startsWithIgnoreCase(url, HttpConstants.HTTP_URL_PREFIX)
+            || StringUtils.startsWithIgnoreCase(url, HttpConstants.HTTPS_URL_PREFIX)) {
             return url;
         }
         if (url.startsWith("//") && hasHost(url)) {

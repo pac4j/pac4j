@@ -1,7 +1,7 @@
 package org.pac4j.oauth.profile.weibo;
 
 import lombok.val;
-import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.profile.Gender;
 import org.pac4j.core.profile.converter.Converters;
 import org.pac4j.core.util.CommonHelper;
@@ -67,6 +67,6 @@ public class WeiboProfile extends OAuth20Profile {
         if (url == null || url.isAbsolute()) {
             return url;
         }
-        return CommonHelper.asURI("http://weibo.com/" + Strings.CS.removeStart(url.toString(), "/"));
+        return CommonHelper.asURI("http://weibo.com/" + StringUtils.removeStart(url.toString(), "/"));
     }
 }

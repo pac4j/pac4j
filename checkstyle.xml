@@ -14,5 +14,9 @@
       <property name="arrayInitIndent" value="8"/>
     </module>
     <module name="NoWhitespaceAfter"/>
+    <!-- Spring Boot 3 imposes commons-lang3 v3.17.0 or older, without this class: use StringUtils -->
+    <module name="IllegalImport">
+      <property name="illegalClasses" value="org.apache.commons.lang3.Strings"/>
+    </module>
   </module>
 </module>

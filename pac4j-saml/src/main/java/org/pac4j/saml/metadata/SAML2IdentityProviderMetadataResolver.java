@@ -17,7 +17,7 @@ import org.opensaml.saml.metadata.resolver.impl.DOMMetadataResolver;
 import org.opensaml.saml.metadata.resolver.index.impl.RoleMetadataIndex;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
-import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.StringUtils;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.exception.TechnicalException;
 import org.pac4j.core.resource.SpringResourceHelper;
@@ -102,7 +102,7 @@ public class SAML2IdentityProviderMetadataResolver extends SpringResourceLoader<
         val metadata = configuration.getIdentityProviderMetadata().getResource();
         if (metadata instanceof UrlResource urlResource) {
             val url = urlResource.getURL();
-            if (Strings.CI.equalsAny(url.getProtocol(), HttpConstants.SCHEME_HTTP, HttpConstants.SCHEME_HTTPS)) {
+            if (StringUtils.equalsAnyIgnoreCase(url.getProtocol(), HttpConstants.SCHEME_HTTP, HttpConstants.SCHEME_HTTPS)) {
                 try {
                     val size = getRangeDownloadSize(url);
                     if (size > 0) {

@@ -4,7 +4,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.val;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 import org.pac4j.core.context.CallContext;
 import org.pac4j.core.context.HttpConstants;
 import org.pac4j.core.credentials.Credentials;
@@ -91,7 +90,7 @@ public class HeaderExtractor implements CredentialsExtractor {
             return Optional.empty();
         }
         val actualScheme = value.substring(0, separator);
-        if (StringUtils.isAsciiPrintable(actualScheme) && Strings.CI.equalsAny(actualScheme, schemes)) {
+        if (StringUtils.isAsciiPrintable(actualScheme) && StringUtils.equalsAnyIgnoreCase(actualScheme, schemes)) {
             return Optional.of(StringUtils.stripStart(value.substring(separator + 1), " "));
         }
         return Optional.empty();
@@ -99,7 +98,7 @@ public class HeaderExtractor implements CredentialsExtractor {
 
     private String removePrefix(final String value) {
         if (HttpConstants.AUTHORIZATION_HEADER.equalsIgnoreCase(headerName)
-            && Strings.CI.equalsAny(prefixHeader, AUTHENTICATION_PREFIXES)) {
+            && StringUtils.equalsAnyIgnoreCase(prefixHeader, AUTHENTICATION_PREFIXES)) {
             val token = tokenAfterScheme(value, prefixHeader.trim());
             if (token.isPresent()) {
                 return token.get();
