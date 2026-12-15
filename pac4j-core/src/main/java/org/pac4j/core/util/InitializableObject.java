@@ -31,8 +31,9 @@ public abstract class InitializableObject {
     private final AtomicBoolean initialized = new AtomicBoolean(false);
     private volatile boolean initializing;
 
+    /** Not limited by default (-1): otherwise, an identity provider unavailable at startup would block its client until a restart. */
     @Setter
-    private volatile int maxAttempts = 3;
+    private volatile int maxAttempts = -1;
 
     private final AtomicInteger nbAttempts = new AtomicInteger(0);
 

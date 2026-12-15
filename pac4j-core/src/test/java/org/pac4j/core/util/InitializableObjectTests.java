@@ -76,6 +76,20 @@ public final class InitializableObjectTests {
     }
 
     @Test
+    public void testNumberOfAttemptsIsNotLimitedByDefault() {
+        val io = new CustomInitializableObject(true);
+        io.setMinTimeIntervalBetweenAttemptsInMilliseconds(-1);
+        for (var attempt = 1; attempt <= 10; attempt++) {
+            assertThrows(TechnicalException.class, io::init);
+            assertEquals(attempt, io.getNbAttempts());
+        }
+
+        io.fails = false;
+        io.init();
+        assertTrue(io.isInitialized());
+    }
+
+    @Test
     public void testFailedReinitKeepsPreviouslyInitializedObjectUsable() {
         val io = new CustomInitializableObject(false);
         io.init();
