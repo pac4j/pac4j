@@ -392,10 +392,10 @@ public class SAML2AuthnResponseValidator extends AbstractSAML2ResponseValidator 
      * Validate the given assertion:
      * - issueInstant
      * - issuer
+     * - signature
      * - subject
      * - conditions
      * - authnStatements
-     * - signature
      *
      * @param assertion the assertion
      * @param context   the context
@@ -413,6 +413,9 @@ public class SAML2AuthnResponseValidator extends AbstractSAML2ResponseValidator 
 
         validateIssuer(assertion.getIssuer(), context);
 
+        // before the subject, whose validation decrypts the EncryptedID, reads the message store and fills the replay cache
+        validateAssertionSignature(assertion.getSignature(), context, engine);
+
         if (assertion.getSubject() != null) {
             validateSubject(assertion.getSubject(), context, decrypter);
         } else {
@@ -422,8 +425,6 @@ public class SAML2AuthnResponseValidator extends AbstractSAML2ResponseValidator 
         validateAssertionConditions(assertion.getConditions(), context);
 
         validateAuthenticationStatements(assertion.getAuthnStatements(), context);
-
-        validateAssertionSignature(assertion.getSignature(), context, engine);
     }
 
     /**

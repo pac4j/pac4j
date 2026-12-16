@@ -50,8 +50,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 public class SAML2DefaultResponseValidatorTests {
 
@@ -364,6 +363,24 @@ public class SAML2DefaultResponseValidatorTests {
 
         val validator = createResponseValidatorWithSigningValidationOf(saml2Configuration);
         assertThrows(SAMLInResponseToMismatchException.class, () -> validator.validate(context));
+    }
+
+    @Test
+    public void checksTheAssertionSignatureBeforeTheSubject() throws Exception {
+        val saml2Configuration = getInResponseToConfiguration();
+        saml2Configuration.setAllSignatureValidationDisabled(false);
+        val validator = createResponseValidatorWithSigningValidationOf(saml2Configuration);
+        val store = storeWithRequest();
+
+        // the same assertion twice, in two responses: the replay cache must not know it the second time
+        for (val responseId : List.of("_response1", "_response2")) {
+            val response = getUnsignedResponse(null, REQUEST_ID);
+            response.setID(responseId);
+            val context = buildInResponseToContext(saml2Configuration, response);
+            context.setSamlMessageStore(store);
+            assertThrows(SAMLSignatureRequiredException.class, () -> validator.validate(context));
+        }
+        verify(store, never()).get(any());
     }
 
     @Test
