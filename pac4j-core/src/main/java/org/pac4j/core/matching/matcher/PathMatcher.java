@@ -23,8 +23,8 @@ import java.util.regex.Pattern;
 @ToString
 public class PathMatcher implements Matcher {
 
-    private static final Announcement ANNOUNCE_REGEXP = new Announcement("Be careful when using the 'excludeBranch' or 'excludeRegex' "
-        + "methods. They use regular expressions and their definitions may be error prone. You could exclude more URLs than expected.");
+    private static final Announcement ANNOUNCE_REGEXP = new Announcement("Be careful when using the 'excludeRegex' method. "
+        + "It uses regular expressions and their definitions may be error prone. You could exclude more URLs than expected.");
     private static final Announcement ANNOUNCE_INCLUDE = new Announcement("Be careful when using the 'includePath' or 'includePaths' "
         + "methods. The security will only apply on these paths. It could not be secure enough.");
 
@@ -96,14 +96,14 @@ public class PathMatcher implements Matcher {
 
     /**
      * Convenience method for excluding all paths starting with a prefix e.g. "/foo" would exclude "/foo", "/foo/bar", etc.
+     * The prefix is a literal path, not a regular expression: use {@link #excludeRegex(String)} for that.
      *
      * @param path the prefix for the paths to be excluded
      * @return this path matcher
      */
     public PathMatcher excludeBranch(final String path) {
-        ANNOUNCE_REGEXP.announce();
         validatePath(path);
-        excludedPatterns.add(Pattern.compile("^" + path + "(/.*)?$", Pattern.DOTALL));
+        excludedPatterns.add(Pattern.compile("^" + Pattern.quote(path) + "(/.*)?$", Pattern.DOTALL));
         return this;
     }
 

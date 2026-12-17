@@ -45,6 +45,20 @@ public class PathMatcherTests {
     }
 
     @Test
+    public void testBranchIsNotARegexp() {
+        assertBranch("/api/v1.0/public", "/api/v1.0/public/doc", "/api/v1x0/public/doc");
+        assertBranch("/public+docs", "/public+docs", "/publicdocs");
+        assertBranch("/(css|js)", "/(css|js)/app", "/css/app");
+        assertBranch("/foo(", "/foo(/bar", "/foo");
+    }
+
+    private static void assertBranch(final String branch, final String excludedPath, final String protectedPath) {
+        val pathMatcher = new PathMatcher().excludeBranch(branch);
+        assertFalse(pathMatcher.matches(new CallContext(MockWebContext.create().setPath(excludedPath), new MockSessionStore())));
+        assertTrue(pathMatcher.matches(new CallContext(MockWebContext.create().setPath(protectedPath), new MockSessionStore())));
+    }
+
+    @Test
     public void testMissingStartCharacterInRegexp() {
         TestsHelper.expectException(() -> new PathMatcher().excludeRegex("/img/.*$"), TechnicalException.class,
                 "Your regular expression: '/img/.*$' must start with a ^ and end with a $ to define a full path matching");

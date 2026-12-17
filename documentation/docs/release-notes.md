@@ -65,6 +65,7 @@ description: "Review pac4j release notes for supported Java lines, including aut
   - `SAML2Utils.logProtocolMessage(XMLObject)`. Use `SAML2ProtocolMessages.sent(message)` for outgoing messages and `SAML2ProtocolMessages.received(message)` for incoming messages.
   - `org.pac4j.jwt.util.JWKHelper`. Use `org.pac4j.core.util.JwkHelper` with the same method names.
 - `JwtAuthenticator` now requires encrypted JWTs by default when an encryption configuration is defined. Call `setEncryptionRequired(false)` to restore the previous behavior.
+- `PathMatcher.excludeBranch(...)` now takes a literal path instead of a regular expression. Use `excludeRegex(...)` for a regular expression.
 
 
 ### JDK17:
